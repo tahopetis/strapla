@@ -18,9 +18,10 @@ It is built for the people who run the portfolio, not for a procurement suite: o
 forms that fit the way the plan is actually reviewed, and reports finance can export to CSV/XLSX or
 print.
 
-- **Public beta.** The latest published release is **v0.5.0**; the **v0.7.0** release is in
-  preparation on `main`. The `0.x` line is the supported beta — releases may add, change or remove
-  behaviour (see [versioning](docs/VERSIONING.md)).
+- **Public beta.** The `0.x` line is the supported beta: a minor release may add, change or remove
+  behaviour (see [versioning](docs/VERSIONING.md)). The newest release is the one on the badge above;
+  every release and its notes are listed in the [changelog](CHANGELOG.md) and on
+  [GitHub Releases](https://github.com/tahopetis/strapla/releases).
 - **Self-hosted.** One Docker Compose stack: the app, PostgreSQL 18 and a nightly backup container.
   Multi-arch images (`linux/amd64`, `linux/arm64`) are published to public GHCR.
 - **Auditable by construction.** Every mutation writes an audit entry in the same transaction. There
@@ -83,7 +84,7 @@ curl -fsSLO https://raw.githubusercontent.com/tahopetis/strapla/main/docker-comp
 cat > .env <<'EOF'
 POSTGRES_PASSWORD=change-me
 APP_BASE_URL=http://localhost:3000
-STRAPLA_TAG=0.5.0
+STRAPLA_TAG=<version>   # the newest release, from the badge above
 EOF
 docker compose pull app
 docker compose up -d
@@ -195,7 +196,7 @@ end-year final close.
 | [`docs/USER-GUIDE.md`](docs/USER-GUIDE.md) | The administrator's guide, also available in-app as **Help** |
 | [`docs/REGRESSION.md`](docs/REGRESSION.md) | The Playwright regression: tiers, coverage map, known gaps |
 | [`docs/VERSIONING.md`](docs/VERSIONING.md) | SemVer policy, release checklist, hotfix procedure |
-| [`CHANGELOG.md`](CHANGELOG.md) · [`docs/RELEASE-NOTES-0.5.0.md`](docs/RELEASE-NOTES-0.5.0.md) | Release history and the last published release notes |
+| [`CHANGELOG.md`](CHANGELOG.md) · [GitHub Releases](https://github.com/tahopetis/strapla/releases) | The release history, and the published release notes for every tag |
 | [`docs/operations.md`](docs/operations.md) | Deployment, backup/restore, upgrades, troubleshooting |
 | [`docs/GO-LIVE-CHECKLIST.md`](docs/GO-LIVE-CHECKLIST.md) · [`docs/UAT-PLAN.md`](docs/UAT-PLAN.md) | Production go-live and acceptance |
 | [`docs/OPENING-BALANCE-LOAD.md`](docs/OPENING-BALANCE-LOAD.md) | Loading and reconciling the pre-app figures |

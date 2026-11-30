@@ -48,7 +48,7 @@ how to run it; use this page to find the rest.
 | --- | --- |
 | [`../CHANGELOG.md`](../CHANGELOG.md) | Every release, newest first |
 | [`VERSIONING.md`](VERSIONING.md) | SemVer policy, the release checklist, patch and hotfix procedure |
-| [`RELEASE-NOTES-0.5.0.md`](RELEASE-NOTES-0.5.0.md) | The last published release notes (the release body is published from this file) |
+| [GitHub Releases](https://github.com/tahopetis/strapla/releases) | Every tagged release, whose body is published from `docs/RELEASE-NOTES-<version>.md` |
 
 ## Working agreements
 
