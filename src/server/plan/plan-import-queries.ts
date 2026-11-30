@@ -106,8 +106,9 @@ export async function getPlanImportScene(annualPlanId: string): Promise<PlanImpo
     carryCountRows,
     initiativeRows,
     programRows,
+    occupiedProgramRows,
     projectRows,
-    allocatedProjectRows,
+    occupiedAllocationRows,
   ] = await Promise.all([
     // The previous fiscal year's annual plan in this strategic plan.
     db
@@ -166,6 +167,12 @@ export async function getPlanImportScene(annualPlanId: string): Promise<PlanImpo
       .where(
         and(eq(annualPlans.planId, strategicPlan.id), isNull(annualPrograms.voidedAt)),
       ),
+    // Every program code already recorded in the target year, voided included:
+    // the unique index is not partial, so a voided program still owns its code.
+    db
+      .select({ code: annualPrograms.code })
+      .from(annualPrograms)
+      .where(eq(annualPrograms.annualPlanId, annualPlan.id)),
     // Every project of the deployment with the SI of its originating program.
     db
       .select({
@@ -179,17 +186,13 @@ export async function getPlanImportScene(annualPlanId: string): Promise<PlanImpo
       .from(projects)
       .innerJoin(annualPrograms, eq(projects.originatingProgramId, annualPrograms.id))
       .innerJoin(strategicInitiatives, eq(annualPrograms.siId, strategicInitiatives.id)),
-    // Project codes that already hold a live allocation in the target year.
+    // Every project code that already holds an allocation in the target year,
+    // voided included: the unique index is not partial.
     db
       .select({ code: projects.code })
       .from(projectYearAllocations)
       .innerJoin(projects, eq(projectYearAllocations.projectId, projects.id))
-      .where(
-        and(
-          eq(projectYearAllocations.annualPlanId, annualPlan.id),
-          isNull(projectYearAllocations.voidedAt),
-        ),
-      ),
+      .where(eq(projectYearAllocations.annualPlanId, annualPlan.id)),
   ]);
 
   const previousAnnualPlan = previousRows[0] ?? null;
@@ -198,7 +201,6 @@ export async function getPlanImportScene(annualPlanId: string): Promise<PlanImpo
   for (const initiative of initiativeRows) {
     initiativeIdByCode.set(initiative.code, initiative.id);
   }
-  const initiativeCodes = new Set(initiativeIdByCode.keys());
 
   const programsByCode = new Map<string, PlanProgramRef>();
   const targetProgramCodes = new Set<string>();
@@ -210,6 +212,8 @@ export async function getPlanImportScene(annualPlanId: string): Promise<PlanImpo
     }
   }
 
+  const occupiedProgramCodes = new Set(occupiedProgramRows.map((row) => row.code));
+
   const existingProjectCodes = new Set<string>();
   const projectsByCode = new Map<string, PlanProjectRef>();
   for (const project of projectRows) {
@@ -217,8 +221,8 @@ export async function getPlanImportScene(annualPlanId: string): Promise<PlanImpo
     projectsByCode.set(project.code, project);
   }
 
-  const projectCodesWithTargetAllocation = new Set(
-    allocatedProjectRows.map((row) => row.code),
+  const occupiedAllocationProjectCodes = new Set(
+    occupiedAllocationRows.map((row) => row.code),
   );
 
   const surface: PlanImportSurfaceState = {
@@ -250,16 +254,15 @@ export async function getPlanImportScene(annualPlanId: string): Promise<PlanImpo
     context: {
       annualPlanId: annualPlan.id,
       fiscalYear,
-      planId: strategicPlan.id,
       planStartFiscalYear: strategicPlan.startFiscalYear,
       planEndFiscalYear: strategicPlan.endFiscalYear,
-      initiativeCodes,
       initiativeIdByCode,
       programsByCode,
       targetProgramCodes,
+      occupiedProgramCodes,
       existingProjectCodes,
       projectsByCode,
-      projectCodesWithTargetAllocation,
+      occupiedAllocationProjectCodes,
     },
   };
 }

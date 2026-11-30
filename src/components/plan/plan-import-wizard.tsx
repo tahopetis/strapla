@@ -3,28 +3,20 @@
 import { startTransition, useActionState, useState, type FormEvent } from 'react';
 import { inputClass, labelClass, primaryButtonClass, secondaryButtonClass } from '@/components/ui';
 import {
+  PLAN_IMPORT_DATA_SET_ORDER,
   PLAN_IMPORT_DATA_SETS,
   type PlanImportDataSetId,
 } from '@/lib/plan-import/field-list';
 import { planImportAction } from '@/server/plan/plan-import-actions';
 import type { PlanImportState } from '@/server/plan/plan-import-types';
 
-const DATA_SET_ORDER: readonly PlanImportDataSetId[] = [
-  'annual-programs',
-  'projects',
-  'project-year-allocations',
-];
-
-const DATA_SETS = DATA_SET_ORDER.map((id) => ({
+const DATA_SETS = PLAN_IMPORT_DATA_SET_ORDER.map((id) => ({
   value: id,
   label: PLAN_IMPORT_DATA_SETS[id].title,
   description: PLAN_IMPORT_DATA_SETS[id].description,
 }));
 
-export interface PlanImportDataSetStatus {
-  available: boolean;
-  message: string | null;
-}
+import type { PlanImportDataSetStatus } from '@/server/plan/plan-import-queries';
 
 /**
  * The plan-data import wizard (issue #110): template download, upload/validate,

@@ -46,10 +46,8 @@ const SI_ID = '33333333-3333-4333-8333-333333333333';
 const CONTEXT: PlanImportContext = {
   annualPlanId: ANNUAL_PLAN_ID,
   fiscalYear: 2028,
-  planId: PLAN_ID,
   planStartFiscalYear: 2026,
   planEndFiscalYear: 2030,
-  initiativeCodes: new Set(['SI-01']),
   initiativeIdByCode: new Map([['SI-01', SI_ID]]),
   programsByCode: new Map([
     [
@@ -64,9 +62,10 @@ const CONTEXT: PlanImportContext = {
     ],
   ]),
   targetProgramCodes: new Set(['PRG-1']),
+  occupiedProgramCodes: new Set(['PRG-1']),
   existingProjectCodes: new Set<string>(),
   projectsByCode: new Map(),
-  projectCodesWithTargetAllocation: new Set<string>(),
+  occupiedAllocationProjectCodes: new Set<string>(),
 };
 
 const EMPTY_SURFACE: PlanImportSurfaceState = {
@@ -287,7 +286,7 @@ describe('planImportAction: scene and ordering guards', () => {
     expect(state).toEqual({
       status: 'error',
       message:
-        'FY2028 already has 2 annual programs. The plan-data import only fills an empty fiscal year.',
+        'FY2028 already has 2 annual programs. The annual-programs load runs once, before the year has programs.',
     });
     expect(mocks.parsePlanImport).not.toHaveBeenCalled();
   });
@@ -305,7 +304,7 @@ describe('planImportAction: scene and ordering guards', () => {
     expect(state).toEqual({
       status: 'error',
       message:
-        'FY2028 already has 1 project year allocation. The plan-data import only fills an empty fiscal year.',
+        'FY2028 already has 1 project year allocation. The project-year-allocations load runs once, before the year has allocations.',
     });
   });
 

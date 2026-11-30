@@ -9,6 +9,13 @@ import {
   type CustomFieldValues,
 } from '@/domain/custom-fields';
 import {
+  allocationCreateSchema,
+  ijinPrinsipSaveSchema,
+  programCreateSchema,
+  projectCreateSchema,
+  projectUpdateSchema,
+} from '@/domain/inputs';
+import {
   PLAN_IMPORT_DATA_SETS,
   type PlanImportDataSetId,
 } from '@/lib/plan-import/field-list';
@@ -64,20 +71,30 @@ export interface PlanProjectRef {
  * plan: a code repeats year over year through the continuation link, so the
  * scene keeps the target year's program when it exists (projects and
  * allocations refer to it) and otherwise the most recent earlier year.
+ *
+ * The code lookup is deliberately live-only (a voided record is not a valid
+ * reference), but the unique indexes on annual programs and allocations are not
+ * partial: a voided row still owns its key. The `occupied…` sets therefore
+ * include voided rows of the target year, so a collision is reported per line
+ * instead of failing later as a database constraint violation.
  */
 export interface PlanImportContext {
   annualPlanId: string;
   fiscalYear: number;
-  planId: string;
   planStartFiscalYear: number;
   planEndFiscalYear: number;
-  initiativeCodes: ReadonlySet<string>;
   initiativeIdByCode: ReadonlyMap<string, string>;
+  /** Live (not voided) programs of the plan across every year, keyed by code. */
   programsByCode: ReadonlyMap<string, PlanProgramRef>;
+  /** Live (not voided) program codes of the target year. */
   targetProgramCodes: ReadonlySet<string>;
+  /** Every program code already recorded in the target year, voided included. */
+  occupiedProgramCodes: ReadonlySet<string>;
+  /** Every project code of the deployment; projects are never deleted. */
   existingProjectCodes: ReadonlySet<string>;
   projectsByCode: ReadonlyMap<string, PlanProjectRef>;
-  projectCodesWithTargetAllocation: ReadonlySet<string>;
+  /** Every project that already holds an allocation in the target year, voided included. */
+  occupiedAllocationProjectCodes: ReadonlySet<string>;
 }
 
 /** One record the load will create, with its registry values keyed by field id. */
@@ -113,7 +130,37 @@ export interface PlanImportPlanResult {
   errors: ParseError[];
 }
 
-const CODE_PATTERN = /^[A-Za-z0-9-]+$/;
+/**
+ * The record form's text rules, reused verbatim (#110, review): a value the
+ * import accepts must be a value the record form accepts, so an imported record
+ * is editable afterwards. Only the text columns go through the form schemas; the
+ * money and year columns stay on the parser's money/year rules (the form schemas
+ * expect their typed strings).
+ */
+const FORM_TEXT = {
+  programCode: programCreateSchema.shape.code,
+  programName: programCreateSchema.shape.name,
+  programNotes: programCreateSchema.shape.notes,
+  projectCode: projectUpdateSchema.shape.code,
+  projectName: projectCreateSchema.shape.name,
+  projectExternalReference: projectCreateSchema.shape.externalReference,
+  projectOwner: projectCreateSchema.shape.owner,
+  projectDescription: projectCreateSchema.shape.description,
+  ijinDocumentNumber: ijinPrinsipSaveSchema.shape.documentNumber,
+  ijinApprover: ijinPrinsipSaveSchema.shape.approver,
+  ijinDocumentUrl: ijinPrinsipSaveSchema.shape.documentUrl,
+  ijinNotes: ijinPrinsipSaveSchema.shape.notes,
+  allocationNotes: allocationCreateSchema.shape.notes,
+} as const;
+
+/** Enough of a Zod text schema for the planner; the real schemas satisfy it. */
+interface FormTextSchema {
+  safeParse(value: unknown):
+    | { success: true; data: string | null }
+    | { success: false; error: { issues: ReadonlyArray<{ message: string }> } };
+}
+
+type FormTextResult = { ok: true; value: string | null } | { ok: false };
 
 /** The project form's ijin fields; any filled value means the row carries an ijin record. */
 const IJIN_FIELDS = [
@@ -173,39 +220,31 @@ function validMoney(
   return true;
 }
 
-function validCode(
-  code: string | null,
-  maxLength: number,
+/**
+ * Parses one text cell through the record form's own schema and reports every
+ * issue as a row error under the declared column header. A blank cell resolves
+ * through the schema (null for an optional column); a blank required column is
+ * named as missing. The transformed value is what the load stores, so the stored
+ * text is exactly what the form would have saved.
+ */
+function formText(
+  schema: FormTextSchema,
+  raw: string | null,
   row: ParsedRow,
   column: string,
   errors: ParseError[],
-): code is string {
-  if (!code) {
+): FormTextResult {
+  if (raw === null || raw.trim() === '') {
+    const blank = schema.safeParse(null);
+    if (blank.success) return { ok: true, value: blank.data ?? null };
     pushError(errors, row, column, `${column} is required.`);
-    return false;
+    return { ok: false };
   }
-  if (code.length > maxLength || !CODE_PATTERN.test(code)) {
-    pushError(
-      errors,
-      row,
-      column,
-      `${column} may only contain letters, digits and hyphens (at most ${maxLength}).`,
-    );
-    return false;
-  }
-  return true;
-}
 
-function validName(name: string | null, label: string, row: ParsedRow, errors: ParseError[]): name is string {
-  if (!name) {
-    pushError(errors, row, label, `${label} is required.`);
-    return false;
-  }
-  if (name.length > 160) {
-    pushError(errors, row, label, `${label} must be at most 160 characters.`);
-    return false;
-  }
-  return true;
+  const parsed = schema.safeParse(raw);
+  if (parsed.success) return { ok: true, value: parsed.data ?? null };
+  for (const issue of parsed.error.issues) pushError(errors, row, column, issue.message);
+  return { ok: false };
 }
 
 /**
@@ -249,18 +288,38 @@ function planPrograms(
 ): { plan: PlanImportLoadPlan; errors: ParseError[] } {
   const dataSet = 'annual-programs' as const;
   const errors: ParseError[] = [];
-  const seen = new Set(context.targetProgramCodes);
+  // The unique index is not partial, so a voided program still owns its code.
+  const seen = new Set(context.occupiedProgramCodes);
   const programs: PlannedPlanRecord<NewAnnualProgram>[] = [];
 
   for (const row of rows) {
-    const code = text(row, 'code');
-    const name = text(row, 'name');
+    const codeResult = formText(
+      FORM_TEXT.programCode,
+      text(row, 'code'),
+      row,
+      labelFor(dataSet, 'code'),
+      errors,
+    );
+    const nameResult = formText(
+      FORM_TEXT.programName,
+      text(row, 'name'),
+      row,
+      labelFor(dataSet, 'name'),
+      errors,
+    );
+    const notesResult = formText(
+      FORM_TEXT.programNotes,
+      text(row, 'notes'),
+      row,
+      labelFor(dataSet, 'notes'),
+      errors,
+    );
+    const code = codeResult.ok ? codeResult.value : null;
+    const name = nameResult.ok ? nameResult.value : null;
     const siCode = text(row, 'siCode');
-    let valid = true;
+    let valid = codeResult.ok && nameResult.ok && notesResult.ok;
 
-    if (!validCode(code, 40, row, labelFor(dataSet, 'code'), errors)) {
-      valid = false;
-    } else if (seen.has(code)) {
+    if (code !== null && seen.has(code)) {
       pushError(
         errors,
         row,
@@ -269,8 +328,6 @@ function planPrograms(
       );
       valid = false;
     }
-
-    if (!validName(name, labelFor(dataSet, 'name'), row, errors)) valid = false;
 
     let siId: string | null = null;
     const initiativeLabel = labelFor(dataSet, 'siCode');
@@ -352,7 +409,7 @@ function planPrograms(
         capexBudget: capexBudget ?? 0,
         opexBudget: opexBudget ?? 0,
         prevProgramId,
-        notes: text(row, 'notes'),
+        notes: notesResult.ok ? notesResult.value : null,
       },
       customFieldValues: custom,
     });
@@ -373,28 +430,65 @@ function planProjects(
   const ijins: PlannedIjin[] = [];
 
   for (const row of rows) {
-    const suppliedCode = text(row, 'code');
-    const name = text(row, 'name');
+    const codeResult = formText(
+      FORM_TEXT.projectCode,
+      text(row, 'code'),
+      row,
+      labelFor(dataSet, 'code'),
+      errors,
+    );
+    const nameResult = formText(
+      FORM_TEXT.projectName,
+      text(row, 'name'),
+      row,
+      labelFor(dataSet, 'name'),
+      errors,
+    );
+    const externalReferenceResult = formText(
+      FORM_TEXT.projectExternalReference,
+      text(row, 'externalReference'),
+      row,
+      labelFor(dataSet, 'externalReference'),
+      errors,
+    );
+    const ownerResult = formText(
+      FORM_TEXT.projectOwner,
+      text(row, 'owner'),
+      row,
+      labelFor(dataSet, 'owner'),
+      errors,
+    );
+    const descriptionResult = formText(
+      FORM_TEXT.projectDescription,
+      text(row, 'description'),
+      row,
+      labelFor(dataSet, 'description'),
+      errors,
+    );
+    const name = nameResult.ok ? nameResult.value : null;
     const programCode = text(row, 'programCode');
-    let valid = true;
+    let valid =
+      codeResult.ok &&
+      nameResult.ok &&
+      externalReferenceResult.ok &&
+      ownerResult.ok &&
+      descriptionResult.ok;
 
     let code: string | null = null;
-    if (!validCode(suppliedCode, 40, row, labelFor(dataSet, 'code'), errors)) {
-      valid = false;
-    } else if (usedCodes.has(suppliedCode)) {
-      pushError(
-        errors,
-        row,
-        labelFor(dataSet, 'code'),
-        `Project code ${suppliedCode} already exists.`,
-      );
-      valid = false;
-    } else {
-      code = suppliedCode;
-      usedCodes.add(code);
+    if (codeResult.ok && codeResult.value !== null) {
+      if (usedCodes.has(codeResult.value)) {
+        pushError(
+          errors,
+          row,
+          labelFor(dataSet, 'code'),
+          `Project code ${codeResult.value} already exists.`,
+        );
+        valid = false;
+      } else {
+        code = codeResult.value;
+        usedCodes.add(code);
+      }
     }
-
-    if (!validName(name, labelFor(dataSet, 'name'), row, errors)) valid = false;
 
     const programLabel = labelFor(dataSet, 'programCode');
     let programId: string | null = null;
@@ -443,6 +537,19 @@ function planProjects(
       if (yearsError !== null) {
         pushError(errors, row, startLabel, yearsError);
         valid = false;
+      } else if (
+        context.fiscalYear < startYear ||
+        context.fiscalYear > endYear
+      ) {
+        // The project form requires the originating program's fiscal year to be
+        // inside the project's life; the import's origin is the target year.
+        pushError(
+          errors,
+          row,
+          startLabel,
+          `The project must be active in FY${context.fiscalYear} because its originating program is in that year.`,
+        );
+        valid = false;
       }
     }
 
@@ -458,6 +565,43 @@ function planProjects(
     const hasIjin = IJIN_FIELDS.some((field) => row.values[field] != null);
     let ijin: Omit<NewIjinPrinsipRecord, 'projectId'> | null = null;
     if (hasIjin) {
+      const documentNumberResult = formText(
+        FORM_TEXT.ijinDocumentNumber,
+        text(row, 'ijinDocumentNumber'),
+        row,
+        labelFor(dataSet, 'ijinDocumentNumber'),
+        errors,
+      );
+      const approverResult = formText(
+        FORM_TEXT.ijinApprover,
+        text(row, 'ijinApprover'),
+        row,
+        labelFor(dataSet, 'ijinApprover'),
+        errors,
+      );
+      const documentUrlResult = formText(
+        FORM_TEXT.ijinDocumentUrl,
+        text(row, 'ijinDocumentUrl'),
+        row,
+        labelFor(dataSet, 'ijinDocumentUrl'),
+        errors,
+      );
+      const ijinNotesResult = formText(
+        FORM_TEXT.ijinNotes,
+        text(row, 'ijinNotes'),
+        row,
+        labelFor(dataSet, 'ijinNotes'),
+        errors,
+      );
+      if (
+        !documentNumberResult.ok ||
+        !approverResult.ok ||
+        !documentUrlResult.ok ||
+        !ijinNotesResult.ok
+      ) {
+        valid = false;
+      }
+
       const approvedAmount = number(row, 'ijinApprovedAmount');
       const approvedLabel = labelFor(dataSet, 'ijinApprovedAmount');
       if (approvedAmount === null) {
@@ -470,14 +614,19 @@ function planProjects(
         valid = false;
       } else if (!validMoney(approvedAmount, row, approvedLabel, errors)) {
         valid = false;
-      } else {
+      } else if (
+        documentNumberResult.ok &&
+        approverResult.ok &&
+        documentUrlResult.ok &&
+        ijinNotesResult.ok
+      ) {
         ijin = {
-          documentNumber: text(row, 'ijinDocumentNumber'),
+          documentNumber: documentNumberResult.value,
           documentDate: text(row, 'ijinDocumentDate'),
           approvedAmount,
-          approver: text(row, 'ijinApprover'),
-          documentUrl: text(row, 'ijinDocumentUrl'),
-          notes: text(row, 'ijinNotes'),
+          approver: approverResult.value,
+          documentUrl: documentUrlResult.value,
+          notes: ijinNotesResult.value,
         };
       }
     }
@@ -501,10 +650,10 @@ function planProjects(
       values: {
         originatingProgramId: programId,
         code,
-        externalReference: text(row, 'externalReference'),
+        externalReference: externalReferenceResult.ok ? externalReferenceResult.value : null,
         name,
-        description: text(row, 'description'),
-        owner: text(row, 'owner'),
+        description: descriptionResult.ok ? descriptionResult.value : null,
+        owner: ownerResult.ok ? ownerResult.value : null,
         startFiscalYear: startYear,
         endFiscalYear: endYear,
         allocatedBudgetFullLife: allocatedBudgetFullLife ?? 0,
@@ -529,13 +678,21 @@ function planAllocations(
 ): { plan: PlanImportLoadPlan; errors: ParseError[] } {
   const dataSet = 'project-year-allocations' as const;
   const errors: ParseError[] = [];
-  const allocatedProjects = new Set(context.projectCodesWithTargetAllocation);
+  // The unique index is not partial, so a voided allocation still owns its key.
+  const allocatedProjects = new Set(context.occupiedAllocationProjectCodes);
   const allocations: PlannedPlanRecord<NewProjectYearAllocation>[] = [];
 
   for (const row of rows) {
     const projectCode = text(row, 'projectCode');
     const programCode = text(row, 'programCode');
-    let valid = true;
+    const notesResult = formText(
+      FORM_TEXT.allocationNotes,
+      text(row, 'notes'),
+      row,
+      labelFor(dataSet, 'notes'),
+      errors,
+    );
+    let valid = notesResult.ok;
 
     const project = projectCode ? context.projectsByCode.get(projectCode) : undefined;
     const projectLabel = labelFor(dataSet, 'projectCode');
@@ -614,7 +771,7 @@ function planAllocations(
         annualProgramId: program.id,
         allocationCapex: allocationCapex ?? 0,
         allocationOpex: allocationOpex ?? 0,
-        notes: text(row, 'notes'),
+        notes: notesResult.ok ? notesResult.value : null,
       },
       customFieldValues: custom,
     });

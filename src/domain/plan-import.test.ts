@@ -130,12 +130,12 @@ describe('planImportGuardError', () => {
     expect(
       planImportGuardError({ ...surface({ liveProgramCount: 1 }), dataSet: 'annual-programs' }),
     ).toBe(
-      'FY2028 already has 1 annual program. The plan-data import only fills an empty fiscal year.',
+      'FY2028 already has 1 annual program. The annual-programs load runs once, before the year has programs.',
     );
     expect(
       planImportGuardError({ ...surface({ liveProgramCount: 3 }), dataSet: 'annual-programs' }),
     ).toBe(
-      'FY2028 already has 3 annual programs. The plan-data import only fills an empty fiscal year.',
+      'FY2028 already has 3 annual programs. The annual-programs load runs once, before the year has programs.',
     );
   });
 
@@ -146,7 +146,7 @@ describe('planImportGuardError', () => {
         dataSet: 'project-year-allocations',
       }),
     ).toBe(
-      'FY2028 already has 1 project year allocation. The plan-data import only fills an empty fiscal year.',
+      'FY2028 already has 1 project year allocation. The project-year-allocations load runs once, before the year has allocations.',
     );
     expect(
       planImportGuardError({
@@ -154,7 +154,7 @@ describe('planImportGuardError', () => {
         dataSet: 'project-year-allocations',
       }),
     ).toBe(
-      'FY2028 already has 2 project year allocations. The plan-data import only fills an empty fiscal year.',
+      'FY2028 already has 2 project year allocations. The project-year-allocations load runs once, before the year has allocations.',
     );
   });
 

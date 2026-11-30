@@ -297,11 +297,11 @@ test('imports a draft fiscal year\'s plan data through the three templates @t2',
   await expect(dataSetRow('Annual programs')).toContainText('already loaded');
 
   // The occupied-year guard mirrors the server rule: the year already holds two
-  // programs and the import only fills an empty fiscal year, so both controls are
+  // programs and the programs set loads only once, so both controls are
   // disabled before a file is even chosen.
   await importForm.locator('select[name="dataSet"]').selectOption('annual-programs');
   await expect(importForm.getByRole('alert')).toContainText(
-    `FY${REVISION_YEAR} already has 2 annual programs. The plan-data import only fills an empty fiscal year.`,
+    `FY${REVISION_YEAR} already has 2 annual programs. The annual-programs load runs once, before the year has programs.`,
   );
   await expect(importForm.getByRole('button', { name: 'Validate file' })).toBeDisabled();
   await expect(importForm.getByRole('button', { name: 'Validate and load' })).toBeDisabled();
