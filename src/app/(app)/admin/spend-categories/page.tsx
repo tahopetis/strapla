@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Form, HiddenField, ReasonField, SubmitButton, TextField } from '@/components/form';
 import { Badge, Card, EmptyState, Flash, PageHeader, secondaryButtonClass } from '@/components/ui';
+import type { SpendCategory } from '@/db/schema';
 import { spendCategoryUsageLabel } from '@/domain/spend-categories';
 import { requireUser } from '@/server/auth/session';
 import {
@@ -61,6 +62,32 @@ function MoveCategoryButton({
   );
 }
 
+/**
+ * Deactivate / reactivate confirmation. Both directions are the same reasoned
+ * dialog with a different action, so one component keeps the copy and the reason
+ * field identical for the two (issue #107).
+ */
+function CategoryStatusDialog({ category }: { category: SpendCategory }) {
+  const active = category.isActive;
+  return (
+    <ConfirmDialog
+      action={active ? deactivateSpendCategoryAction : reactivateSpendCategoryAction}
+      triggerLabel={active ? 'Deactivate category' : 'Reactivate category'}
+      title={`${active ? 'Deactivate' : 'Reactivate'} “${category.name}”?`}
+      consequence={
+        active
+          ? 'Deactivating removes it from the spend and recurring-ops forms; records that already use it keep its name.'
+          : 'Reactivating puts it back in the spend and recurring-ops forms at its stored position.'
+      }
+      confirmLabel={active ? 'Deactivate category' : 'Reactivate category'}
+      pendingLabel={active ? 'Deactivating…' : 'Reactivating…'}
+    >
+      <HiddenField name="id" value={category.id} />
+      <ReasonField hint="Required: recorded in the audit trail." />
+    </ConfirmDialog>
+  );
+}
+
 function CategoryRow({
   row,
   isFirst,
@@ -113,31 +140,7 @@ function CategoryRow({
         </details>
 
         <div className="flex items-start">
-          {category.isActive ? (
-            <ConfirmDialog
-              action={deactivateSpendCategoryAction}
-              triggerLabel="Deactivate category"
-              title={`Deactivate “${category.name}”?`}
-              consequence="Deactivating removes it from the spend and recurring-ops forms; records that already use it keep its name."
-              confirmLabel="Deactivate category"
-              pendingLabel="Deactivating…"
-            >
-              <HiddenField name="id" value={category.id} />
-              <ReasonField hint="Required: recorded in the audit trail." />
-            </ConfirmDialog>
-          ) : (
-            <ConfirmDialog
-              action={reactivateSpendCategoryAction}
-              triggerLabel="Reactivate category"
-              title={`Reactivate “${category.name}”?`}
-              consequence="Reactivating puts it back in the spend and recurring-ops forms at its stored position."
-              confirmLabel="Reactivate category"
-              pendingLabel="Reactivating…"
-            >
-              <HiddenField name="id" value={category.id} />
-              <ReasonField hint="Required: recorded in the audit trail." />
-            </ConfirmDialog>
-          )}
+          <CategoryStatusDialog category={category} />
         </div>
       </div>
     </li>

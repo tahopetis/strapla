@@ -77,6 +77,10 @@ kept for it.
 - Duplicate names are refused inline and case-insensitively: `A spend category named “X” already
   exists.` for an active name, and `An inactive spend category already uses the name “X”. Reactivate
   it instead.` when a retired category holds it.
+- Editing a spend entry or recurring ops item whose category was deactivated keeps the stored
+  category: the edit form offers the retired row as `<name> (inactive)` and the update accepts it
+  unchanged. The migration seeds the default list only into an empty table, so a category the
+  administrator renamed or retired is not resurrected on the next container start.
 - The five mutations are audited as `spend_category_create`, `spend_category_update`,
   `spend_category_reorder`, `spend_category_deactivate` and `spend_category_reactivate` (entity
   `spend_category`), shown in the audit trail as *Spend category added / renamed / reordered /

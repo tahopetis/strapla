@@ -1019,7 +1019,9 @@ administrator-managed: add, rename, reorder and retire categories here, with no 
   controls are disabled at the top and bottom of the list.
 - **Deactivate category** (reason required) retires the category: it leaves the spend and
   recurring-ops pickers, while every existing spend entry and recurring ops item keeps displaying the
-  stored name. **Reactivate category** (reason required) puts it back in the pickers.
+  stored name. Editing such a record keeps the stored category too: the edit form offers the retired
+  row as *<name> (inactive)* instead of dropping it. **Reactivate category** (reason required) puts it
+  back in the pickers.
 - Each row shows whether it is active or inactive and how many live records use it — *N spend entries
   · M recurring ops items* (only the kinds that are used are listed), or *Not used yet* — so the
   effect of retiring one is visible before you do it.

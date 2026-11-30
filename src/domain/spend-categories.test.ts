@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   spendCategoryConflictMessage,
   spendCategoryMoveNeighbour,
+  spendCategoryOptionsForEdit,
   spendCategoryUsageLabel,
   nextSpendCategorySortOrder,
 } from './spend-categories';
@@ -64,5 +65,36 @@ describe('nextSpendCategorySortOrder', () => {
     expect(nextSpendCategorySortOrder([])).toBe(0);
     expect(nextSpendCategorySortOrder([{ sortOrder: 0 }, { sortOrder: 1 }])).toBe(2);
     expect(nextSpendCategorySortOrder([{ sortOrder: 0 }, { sortOrder: 5 }])).toBe(6);
+  });
+});
+
+describe('spendCategoryOptionsForEdit', () => {
+  const active = [
+    { value: 'hardware', label: 'Hardware' },
+    { value: 'software', label: 'Software & Licenses' },
+  ];
+
+  it('returns the active options unchanged when the record still points at one', () => {
+    expect(
+      spendCategoryOptionsForEdit(active, { id: 'software', name: 'Software & Licenses' }),
+    ).toEqual(active);
+  });
+
+  it('appends the stored inactive category so an edit cannot drop it', () => {
+    expect(spendCategoryOptionsForEdit(active, { id: 'retired', name: 'Travel' })).toEqual([
+      ...active,
+      { value: 'retired', label: 'Travel (inactive)' },
+    ]);
+  });
+
+  it('adds nothing when the record has no category', () => {
+    expect(spendCategoryOptionsForEdit(active, { id: null, name: null })).toEqual(active);
+  });
+
+  it('falls back to a readable label when the stored name is unavailable', () => {
+    expect(spendCategoryOptionsForEdit(active, { id: 'retired', name: null })).toEqual([
+      ...active,
+      { value: 'retired', label: 'Retired category (inactive)' },
+    ]);
   });
 });

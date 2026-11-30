@@ -1,7 +1,7 @@
 'use server';
 
 import { eq } from 'drizzle-orm';
-import { getDb } from '@/db/client';
+import { getDb, type Db } from '@/db/client';
 import { spendCategories, type SpendCategory } from '@/db/schema';
 import {
   spendCategoryCreateSchema,
@@ -9,7 +9,9 @@ import {
   spendCategoryRenameSchema,
   spendCategoryStatusSchema,
   type SpendCategoryCreateInput,
+  type SpendCategoryMoveInput,
   type SpendCategoryRenameInput,
+  type SpendCategoryStatusInput,
 } from '@/domain/inputs';
 import {
   nextSpendCategorySortOrder,
@@ -163,7 +165,7 @@ export async function renameSpendCategoryAction(
  */
 async function moveSpendCategory(
   userId: string,
-  input: { id: string; direction: 'up' | 'down' },
+  input: SpendCategoryMoveInput,
 ): Promise<{ name: string; atEdge: boolean }> {
   let result: { name: string; atEdge: boolean } = { name: '', atEdge: true };
   await getDb().transaction(async (tx) => {
@@ -191,14 +193,9 @@ async function moveSpendCategory(
       action: 'spend_category_reorder',
       entityType: 'spend_category',
       entityId: current.id,
-      before: {
-        name: current.name,
-        sortOrder: current.sortOrder,
-        swappedWith: neighbour.name,
-      },
+      before: { ...categorySnapshot(current), swappedWith: neighbour.name },
       after: {
-        name: current.name,
-        sortOrder: neighbour.sortOrder,
+        ...categorySnapshot({ ...current, sortOrder: neighbour.sortOrder }),
         swappedWith: neighbour.name,
       },
     });
@@ -230,10 +227,7 @@ export async function moveSpendCategoryAction(
   finishWith(PAGE, `“${result.name}” moved ${parsed.data.direction}.`);
 }
 
-async function requireCategory(
-  executor: Pick<ReturnType<typeof getDb>, 'select'>,
-  id: string,
-): Promise<SpendCategory> {
+async function requireCategory(executor: Pick<Db, 'select'>, id: string): Promise<SpendCategory> {
   const rows = await executor
     .select()
     .from(spendCategories)
@@ -252,7 +246,7 @@ async function requireCategory(
  */
 async function setSpendCategoryActive(
   userId: string,
-  input: { id: string; reason: string },
+  input: SpendCategoryStatusInput,
   isActive: boolean,
 ): Promise<SpendCategory> {
   let updated: SpendCategory | undefined;

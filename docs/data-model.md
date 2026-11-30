@@ -24,6 +24,7 @@ erDiagram
   recurring_ops_items ||--o{ commitment_entries : "committed in"
   project_year_allocations ||--o{ spend_entries : "spent against"
   recurring_ops_items ||--o{ spend_entries : "spent against"
+  spend_categories ||--o{ recurring_ops_items : "classifies"
   spend_categories ||--o{ spend_entries : "classifies"
   spend_entries ||--o{ commitment_settlements : "pays"
   commitment_entries ||--o{ commitment_settlements : "settled by"

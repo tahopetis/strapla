@@ -84,7 +84,17 @@ function requireEditable(context: Context, options: { allowClosed?: boolean } = 
   }
 }
 
-async function validateCategory(categoryId: string | null): Promise<void> {
+/**
+ * A category chosen on create or edit must be active — with one exception: an
+ * edit keeps the category the record already has, even when it was deactivated
+ * after the fact (issue #107). Otherwise a routine edit would have to drop a
+ * historical classification or be refused; a deliberate change to any other
+ * inactive category is still refused.
+ */
+async function validateCategory(
+  categoryId: string | null,
+  retainedCategoryId: string | null = null,
+): Promise<void> {
   if (!categoryId) return;
   const rows = await getDb()
     .select({ id: spendCategories.id, isActive: spendCategories.isActive })
@@ -93,7 +103,9 @@ async function validateCategory(categoryId: string | null): Promise<void> {
     .limit(1);
   const category = rows[0];
   if (!category) throw new FormError('Spend category not found.');
-  if (!category.isActive) throw new FormError('That spend category is deactivated.');
+  if (!category.isActive && categoryId !== retainedCategoryId) {
+    throw new FormError('That spend category is deactivated.');
+  }
 }
 
 async function loadItem(id: string): Promise<{ item: RecurringOpsItem; context: Context }> {
@@ -166,7 +178,9 @@ async function updateItem(
   // ADR-0007 §5: the plan status names the audit action and a correction
   // needs its reason; one call keeps the six paths one rule.
   const auditAction = correctionAuditAction(loaded.context.annualPlan, input.reason);
-  await validateCategory(input.categoryId);
+  // An edit may keep the item's stored category even when it is now deactivated
+  // (issue #107): only a change to another inactive category is refused.
+  await validateCategory(input.categoryId, loaded.item.categoryId);
 
   let updated: RecurringOpsItem | undefined;
   await getDb().transaction(async (tx) => {

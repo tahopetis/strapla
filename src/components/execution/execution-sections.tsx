@@ -17,6 +17,7 @@ import { Badge, Card, EmptyState, Money, labelClass } from '@/components/ui';
 import { CorrectionDisclosure } from '@/components/plan/correction-disclosure';
 import { CORRECTED_AFTER_CLOSE_LABEL } from '@/domain/corrections';
 import type { CustomFieldDefinition, CustomFieldValues } from '@/domain/custom-fields';
+import { spendCategoryOptionsForEdit } from '@/domain/spend-categories';
 import { formatDate } from '@/lib/format';
 import type { CommitmentRow, SettlementOption, SpendRow } from '@/server/plan/execution-queries';
 import {
@@ -727,7 +728,10 @@ export function SpendSection({
                                   label="Category"
                                   name="categoryId"
                                   placeholder="No category"
-                                  options={categoryOptions}
+                                  options={spendCategoryOptionsForEdit(categoryOptions, {
+                                    id: row.spend.categoryId,
+                                    name: row.categoryName,
+                                  })}
                                   defaultValue={row.spend.categoryId ?? ''}
                                 />
                                 <TextField label="Vendor" name="vendor" defaultValue={row.spend.vendor} />

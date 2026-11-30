@@ -86,3 +86,29 @@ export function nextSpendCategorySortOrder(rows: readonly { sortOrder: number }[
   }
   return next;
 }
+
+/** A select option, the shape every category picker and form already uses. */
+export interface SpendCategoryOption {
+  value: string;
+  label: string;
+}
+
+/**
+ * The options of a spend-category picker on an **edit** form (issue #107). The
+ * pickers offer active categories only, but a record may still point at one that
+ * was deactivated after the fact: without its stored option the select falls back
+ * to "No category" and a routine edit would silently drop the classification.
+ * The stored inactive row is appended, labelled as inactive, so the edit keeps
+ * the name (and only a deliberate pick can change it).
+ */
+export function spendCategoryOptionsForEdit(
+  active: readonly SpendCategoryOption[],
+  current: { id: string | null; name: string | null },
+): SpendCategoryOption[] {
+  if (!current.id) return [...active];
+  if (active.some((option) => option.value === current.id)) return [...active];
+  return [
+    ...active,
+    { value: current.id, label: `${current.name ?? 'Retired category'} (inactive)` },
+  ];
+}

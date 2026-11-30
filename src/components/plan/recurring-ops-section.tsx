@@ -15,6 +15,7 @@ import { CorrectionDisclosure } from '@/components/plan/correction-disclosure';
 import { Badge, Card, EmptyState, Money } from '@/components/ui';
 import { CORRECTED_AFTER_CLOSE_LABEL } from '@/domain/corrections';
 import type { CustomFieldDefinition, CustomFieldValues } from '@/domain/custom-fields';
+import { spendCategoryOptionsForEdit } from '@/domain/spend-categories';
 import type { AnnualPlanDetail, RecurringOpsRow } from '@/server/plan/annual-queries';
 import {
   createRecurringOpsAction,
@@ -172,6 +173,7 @@ function RecurringOpsCard({
             <RecurringOpsEditForm
               detail={detail}
               item={item}
+              categoryName={row.categoryName}
               customFields={customFields}
               customValues={customValues}
             />
@@ -197,6 +199,7 @@ function RecurringOpsCard({
           <RecurringOpsEditForm
             detail={detail}
             item={item}
+            categoryName={row.categoryName}
             customFields={customFields}
             customValues={customValues}
           />
@@ -213,11 +216,14 @@ function RecurringOpsCard({
 function RecurringOpsEditForm({
   detail,
   item,
+  categoryName,
   customFields,
   customValues,
 }: {
   detail: AnnualPlanDetail;
   item: RecurringOpsRow['item'];
+  /** The stored category name, so a category retired after the fact stays selectable. */
+  categoryName: string | null;
   customFields: readonly CustomFieldDefinition[];
   customValues?: CustomFieldValues;
 }) {
@@ -229,7 +235,10 @@ function RecurringOpsEditForm({
         label="Category"
         name="categoryId"
         placeholder="No category"
-        options={detail.categoryOptions}
+        options={spendCategoryOptionsForEdit(detail.categoryOptions, {
+          id: item.categoryId,
+          name: categoryName,
+        })}
         defaultValue={item.categoryId ?? ''}
       />
       <TextField label="Owner" name="owner" defaultValue={item.owner} maxLength={160} />
