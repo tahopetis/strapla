@@ -9,8 +9,11 @@ if (!url) {
 }
 
 /**
- * Reference data seeded idempotently after migrations. Administrators can add
- * or deactivate categories later (charter §11 Q-resolved: admin-managed list).
+ * Reference data seeded once, into an empty table. Administrators then own the
+ * list (charter §4, BR-22; issue #107): they add, rename, reorder and retire
+ * categories in Administration -> Spend categories. Re-inserting the defaults on
+ * every container start would resurrect a category that was renamed or
+ * deactivated, so the seed runs only when the table is empty.
  */
 const DEFAULT_SPEND_CATEGORIES = [
   'Hardware',
@@ -26,10 +29,17 @@ const DEFAULT_SPEND_CATEGORIES = [
 const sql = postgres(url, { max: 1, onnotice: () => {} });
 try {
   await migrate(drizzle(sql), { migrationsFolder: './drizzle' });
-  for (const [index, name] of DEFAULT_SPEND_CATEGORIES.entries()) {
-    await sql`insert into spend_categories (name, sort_order) values (${name}, ${index}) on conflict (name) do nothing`;
+  const [{ count }] = await sql`select count(*)::int as count from spend_categories`;
+  if (count === 0) {
+    for (const [index, name] of DEFAULT_SPEND_CATEGORIES.entries()) {
+      await sql`insert into spend_categories (name, sort_order) values (${name}, ${index}) on conflict (name) do nothing`;
+    }
   }
-  console.log('migrations applied; reference data seeded');
+  console.log(
+    count === 0
+      ? 'migrations applied; reference data seeded'
+      : 'migrations applied; spend categories left untouched',
+  );
 } finally {
   await sql.end({ timeout: 5 });
 }

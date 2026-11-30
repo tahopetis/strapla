@@ -401,6 +401,24 @@ test('administers the spend-category list through create, rename, reorder, deact
   const recurringItemCard = page.locator('section').filter({ hasText: 'E2E category item' });
   await expect(recurringItemCard.getByText(`Category: ${TRAVEL}`, { exact: true })).toBeVisible();
 
+  // A routine edit after the retirement must keep the stored category: the edit
+  // form offers the retired row as an "(inactive)" option (and the update allows
+  // keeping it) instead of silently dropping the classification (#107 review).
+  await recurringItemCard.locator('summary', { hasText: 'Edit item' }).click();
+  const editItemForm = recurringItemCard
+    .locator('form')
+    .filter({ has: page.getByRole('button', { name: 'Save changes' }) });
+  const editCategoryOptions = await editItemForm
+    .locator('select[name="categoryId"] option')
+    .allTextContents();
+  expect(editCategoryOptions).toContain(`${TRAVEL} (inactive)`);
+  await editItemForm.locator('textarea[name="reason"]').fill(DEACTIVATE_REASON);
+  await editItemForm.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByRole('status')).toContainText(
+    'Recurring ops item “E2E category item” updated.',
+  );
+  await expect(recurringItemCard.getByText(`Category: ${TRAVEL}`, { exact: true })).toBeVisible();
+
   // -------------------------------------- the retired name, then reactivation
   await page.goto('/admin/spend-categories');
   // Deactivation does not free the name: a second row would make the retired one

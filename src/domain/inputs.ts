@@ -136,6 +136,10 @@ const requiredSignedRupiah = (label: string) =>
 export const idSchema = z.uuid('The record id is invalid.');
 export const reasonSchema = requiredText('Reason for change', 1000);
 
+/** The two shapes the order and status controls of reference lists share. */
+const moveDirectionSchema = z.enum(['up', 'down']);
+const reasonedIdSchema = z.object({ id: idSchema, reason: reasonSchema });
+
 const siCodeSchema = z
   .string()
   .trim()
@@ -592,9 +596,9 @@ export const customFieldUpdateSchema = customFieldCreateSchema.extend({
   reason: reasonSchema,
 });
 
-export const customFieldRemoveSchema = z.object({ id: idSchema, reason: reasonSchema });
+export const customFieldRemoveSchema = reasonedIdSchema;
 
-export const customFieldRestoreSchema = z.object({ id: idSchema, reason: reasonSchema });
+export const customFieldRestoreSchema = reasonedIdSchema;
 
 /**
  * Move one field up or down in its entity's sequence (#73). The order is a
@@ -604,7 +608,7 @@ export const customFieldRestoreSchema = z.object({ id: idSchema, reason: reasonS
  */
 export const customFieldMoveSchema = z.object({
   id: idSchema,
-  direction: z.enum(['up', 'down']),
+  direction: moveDirectionSchema,
 });
 
 export type CustomFieldCreateInput = z.infer<typeof customFieldCreateSchema>;
@@ -630,10 +634,10 @@ export const spendCategoryRenameSchema = spendCategoryCreateSchema.extend({
 
 export const spendCategoryMoveSchema = z.object({
   id: idSchema,
-  direction: z.enum(['up', 'down']),
+  direction: moveDirectionSchema,
 });
 
-export const spendCategoryStatusSchema = z.object({ id: idSchema, reason: reasonSchema });
+export const spendCategoryStatusSchema = reasonedIdSchema;
 
 export type SpendCategoryCreateInput = z.infer<typeof spendCategoryCreateSchema>;
 export type SpendCategoryRenameInput = z.infer<typeof spendCategoryRenameSchema>;
