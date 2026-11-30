@@ -13,7 +13,7 @@ everything described here is available to every signed-in user.
 | --- | --- |
 | Product | Strapla — IT portfolio management |
 | Version | **v0.5.0 (beta)** |
-| Guide last updated | 2026-11-27 |
+| Guide last updated | 2026-11-30 |
 | Audience | Finance and portfolio administrators |
 | App scope | Plan (including plan succession), funding and execution, year close, reports, dashboard, administration, help |
 | In-app help | **Help** in the main navigation |
@@ -78,8 +78,8 @@ There is no self-service sign-up or password reset; if the only administrator lo
   **Annual plans**, **Projects**, **Opening balances**, **Archived plans**.
 - **Funding** — allocations, balances, flags and the execution model, with links into the workflows.
 - **Reports** — the four reports, exports and print views.
-- **Administration** — **Members**, **Audit trail** and **Custom fields**; **Help** is the in-app
-  quick guide.
+- **Administration** — **Members**, **Audit trail**, **Custom fields** and **Spend categories**;
+  **Help** is the in-app quick guide.
 - The header badge shows the running build as **`v<version> · <commit>`** (the commit is shortened to
   seven characters; the tooltip reads *Running build (version · commit)*). If no commit was baked into
   the image, only the version shows. Fiscal-year badges (for example `FY2027`) link to their annual
@@ -168,6 +168,7 @@ budget, carry-in, project or initiative — and the successor starts empty (§6.
 | **Close snapshot** | The immutable per-entity, per-component close decision: available, carried, not carried and why. | Annual plan → Close receipt (after the close) |
 | **Carry-over** | The close decision that moves remaining budget into the next fiscal year; the carried amounts become carry-in receipts in the next year's ledger. | Annual plan → Close fiscal year |
 | **Custom field** | An administrator-defined extra typed field on eight record types. Metadata only; never part of money rules. | Administration → Custom fields |
+| **Spend category** | An administrator-managed classification of spend, with its own order and an active/inactive state; shared by spend entries and recurring ops items and used by no money rule. | Administration → Spend categories |
 
 ### 2.3 Statuses and what changes them
 
@@ -181,6 +182,7 @@ budget, carry-in, project or initiative — and the successor starts empty (§6.
 | Member account | active, deactivated | **Deactivate member** / **Activate member** (reason required). Accounts are never deleted. |
 | Strategic initiative, annual program, allocation, recurring ops item | normal or voided | Void with a reason; voided records stay in history. |
 | Custom field | active or archived | **Remove field** archives it; **Restore field** brings it back (reason required). |
+| Spend category | active, inactive | **Deactivate category** / **Reactivate category** (reason required). A deactivated category leaves the spend and recurring-ops pickers while existing records keep its name; there is no delete (§8.4). |
 
 ### 2.4 The money vocabulary
 
@@ -1002,7 +1004,36 @@ detailed, exportable sources.
 - Custom fields are **metadata**: they never change budgets, remaining amounts, flags, allocations or
   report totals, and the field list applies to this deployment only.
 
-### 8.4 Corrections policy
+### 8.4 Spend categories
+
+**Administration → Spend categories**
+
+The list behind the **Category** field of spend entries and recurring ops items. It is
+administrator-managed: add, rename, reorder and retire categories here, with no database edit.
+
+- **Add category** with a name; the save is audited.
+- **Rename** a category: open **Rename** on the row, change the name and press **Save name** (reason
+  required). The audit entry keeps the old and the new name.
+- **Reorder** with **Move up** / **Move down**: the saved order is the order the spend and
+  recurring-ops pickers show. Like a custom field, a move is audited without a reason, and the
+  controls are disabled at the top and bottom of the list.
+- **Deactivate category** (reason required) retires the category: it leaves the spend and
+  recurring-ops pickers, while every existing spend entry and recurring ops item keeps displaying the
+  stored name. **Reactivate category** (reason required) puts it back in the pickers.
+- Each row shows whether it is active or inactive and how many live records use it — *N spend entries
+  · M recurring ops items* (only the kinds that are used are listed), or *Not used yet* — so the
+  effect of retiring one is visible before you do it.
+- Duplicate names are refused inline, case-insensitively: *A spend category named “X” already
+  exists.* for an active category, and *An inactive spend category already uses the name “X”.
+  Reactivate it instead.* while a retired category holds the name. A retired name therefore stays
+  reserved until that category is reactivated.
+- There is **no delete**. Categories are never hard-deleted (BR-24): deactivation is the retirement
+  path, so historical records always keep a valid category name.
+
+Every category change is audited: the five actions read as *Spend category added / renamed /
+reordered / deactivated / reactivated*, with entity *Spend category*.
+
+### 8.5 Corrections policy
 
 - Nothing is hard-deleted. Wrong data in an open year is corrected with an audited edit (reason
   required), or the record is voided/cancelled with a reason. A program budget in an **active** year
@@ -1077,6 +1108,7 @@ detailed, exportable sources.
 | Recurring ops item | name, category, owner, opex budget, opex carry-in, notes |
 | Commitment entry | component, amount, commitment date, reference, description |
 | Spend entry | component, amount, spent-on date, category, vendor, invoice/reference, description, settlement classification, settlement splits, post-close treatment |
+| Spend category | name, order, active or inactive; created, renamed, reordered and retired in Administration → Spend categories |
 | Year close | approval reference, typed confirmation, carry amounts and target programs per program, carry amounts per project allocation; in the plan's end year, final-close mode (approval reference and typed confirmation only) |
 | Custom field | field name, type (text, number, date), required flag, description, example value, order, machine key; active or archived |
 
@@ -1093,6 +1125,7 @@ Commitment:       open ──settle──▶ partially settled ──settle─�
 Spend:            recorded ──void──▶ voided (releases its settlements)
 Custom field:     active ──remove──▶ archived ──restore──▶ active
 Member account:   active ──deactivate──▶ deactivated ──activate──▶ active
+Spend category:   active ──deactivate──▶ inactive ──reactivate──▶ active
 ```
 
 ### 10.3 Common messages and what to do
@@ -1135,6 +1168,8 @@ Member account:   active ──deactivate──▶ deactivated ──activate─
 | `Capex and opex never offset each other…` | One component nets positive while the other nets negative. | Post separate revisions per component; a cut is "just gone", not moved to the other component. |
 | `You cannot deactivate your own account.` / `The last active account cannot be deactivated.` | Member-management guard. | Keep at least one active administrator and use another admin for your own account. |
 | `Cannot restore “…”` … | A custom-field name or key already exists on that record type. | Rename the active field or use another name before restoring. |
+| `A spend category named “<name>” already exists.` | A category is created or renamed to a name an active category already holds (names are case-insensitive). | Choose another name, or rename the existing category first (§8.4). |
+| `An inactive spend category already uses the name “<name>”. Reactivate it instead.` | The name belongs to a deactivated category. | Reactivate that category if you want the name back, or choose another name (§8.4). |
 
 ## 11. FAQ
 
@@ -1254,9 +1289,9 @@ version restore.
   outside opening balances. Ijin prinsip documents are referenced by number and link.
 - No per-vendor quote records (one **submitted price**, the highest quote, per project) and no
   payment-status or payment-date tracking (spend is the realized record).
-- Spend categories come from a fixed reference list seeded by the deployment (Hardware; Software &
-  Licenses; Cloud & Hosting; Professional Services; Maintenance & Support; Connectivity; Training;
-  Other); there is no category administration screen in this release.
+- Spend categories are administrator-managed but never deleted: deactivating one retires it from the
+  spend and recurring-ops pickers while existing records keep displaying the stored name, and the name
+  stays reserved until the category is reactivated (§8.4).
 - The audit trail screen shows the latest 200 matching entries; CSV export is limited to 5000.
 - Amounts are whole Rupiah with no decimals; type digits (dots and spaces are ignored, commas are not accepted).
 - Recurring operations are opex-only with no SI link and no contract value, by design.

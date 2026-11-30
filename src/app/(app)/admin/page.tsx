@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { Badge, Card, PageHeader } from '@/components/ui';
 import { requireUser } from '@/server/auth/session';
 import { countActiveMembers, countAuditEntries } from '@/server/admin/queries';
+import { countActiveSpendCategories } from '@/server/admin/spend-categories';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Administration' };
@@ -11,7 +12,11 @@ const linkClass = 'text-slate-700 underline decoration-slate-300 underline-offse
 
 export default async function AdminPage() {
   const user = await requireUser();
-  const [memberCount, auditCount] = await Promise.all([countActiveMembers(), countAuditEntries()]);
+  const [memberCount, auditCount, categoryCount] = await Promise.all([
+    countActiveMembers(),
+    countAuditEntries(),
+    countActiveSpendCategories(),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -65,6 +70,22 @@ export default async function AdminPage() {
           <p className="mt-4 text-sm">
             <Link href="/admin/custom-fields" className={linkClass}>
               Manage custom fields
+            </Link>
+          </p>
+        </Card>
+
+        <Card
+          title="Spend categories"
+          description="The administrator-managed list behind every spend entry and recurring ops item."
+          actions={<Badge>{categoryCount} active</Badge>}
+        >
+          <p className="text-sm text-slate-700">
+            Categories are never deleted: deactivate one to retire it, and records that already use
+            it keep its name. Names, order and status are audited.
+          </p>
+          <p className="mt-4 text-sm">
+            <Link href="/admin/spend-categories" className={linkClass}>
+              Manage spend categories
             </Link>
           </p>
         </Card>

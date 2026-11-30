@@ -62,9 +62,29 @@ kept for it.
   program, project and allocation pages. With a successor present every surface uses the non-archived plan; until then the
   archived plan stays visible with a prompt to create the successor.
 
+**Administrator-managed spend categories** (#107)
+
+- **Administration → Spend categories** manages the list behind the **Category** field of spend
+  entries and recurring ops items: create a category, rename it (reason required, audited with the
+  before and after name), reorder with **Move up** / **Move down** (persisted sort order, audited
+  without a reason, matching custom fields), and deactivate or reactivate it (reason required). The
+  reorder controls are disabled at the top and bottom of the list.
+- There is no delete (BR-24): deactivation is the retirement path. A deactivated category disappears
+  from the spend and recurring-ops pickers while every existing spend entry and recurring ops item
+  keeps displaying the stored name, and its name stays reserved until the category is reactivated.
+- Each row shows its usage count, listing only the record kinds in use (`3 spend entries`,
+  `2 spend entries · 1 recurring ops item`) or `Not used yet`.
+- Duplicate names are refused inline and case-insensitively: `A spend category named “X” already
+  exists.` for an active name, and `An inactive spend category already uses the name “X”. Reactivate
+  it instead.` when a retired category holds it.
+- The five mutations are audited as `spend_category_create`, `spend_category_update`,
+  `spend_category_reorder`, `spend_category_deactivate` and `spend_category_reactivate` (entity
+  `spend_category`), shown in the audit trail as *Spend category added / renamed / reordered /
+  deactivated / reactivated* (entity *Spend category*).
+
 ### Documentation
 
-- `docs/USER-GUIDE.md` §6.3 and §8.4 describe the correction workflow and what is still not
+- `docs/USER-GUIDE.md` §6.3 and §8.5 describe the correction workflow and what is still not
   correctable; `GLOSSARY.md`, `docs/data-model.md` and `docs/REGRESSION.md` are updated to match
   (ADR-0007, #108).
 - `docs/adr/0008-plan-succession-and-final-close.md` records the decision; `docs/USER-GUIDE.md` §3.1,
@@ -72,6 +92,9 @@ kept for it.
   list, first-plan-only opening balances and the project boundary; `GLOSSARY.md`, `docs/CHARTER.md`
   (BR-1, A1 and §6.7), `docs/data-model.md` and `docs/REGRESSION.md` (T4 `succession` tier) are
   updated (#109).
+- `docs/USER-GUIDE.md` §8.4 (Spend categories) and §10.1–§10.3 describe the administrator-managed
+  category list and its refusals, and §12 drops the old fixed-list limitation; the in-app Help,
+  `GLOSSARY.md` and `docs/REGRESSION.md` are updated to match (#107).
 
 ## [0.5.0] - 2026-11-22
 

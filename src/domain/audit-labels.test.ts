@@ -25,3 +25,14 @@ describe('audit labels', () => {
     expect(auditEntityTypeLabel('strategic_plan')).toBe('strategic_plan');
   });
 });
+
+describe('audit labels — spend categories', () => {
+  it('names the spend-category actions and entity in readable words', () => {
+    expect(auditActionLabel('spend_category_create')).toBe('Spend category added');
+    expect(auditActionLabel('spend_category_update')).toBe('Spend category renamed');
+    expect(auditActionLabel('spend_category_reorder')).toBe('Spend category reordered');
+    expect(auditActionLabel('spend_category_deactivate')).toBe('Spend category deactivated');
+    expect(auditActionLabel('spend_category_reactivate')).toBe('Spend category reactivated');
+    expect(auditEntityTypeLabel('spend_category')).toBe('Spend category');
+  });
+});

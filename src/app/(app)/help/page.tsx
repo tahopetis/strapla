@@ -335,6 +335,19 @@ Unallocated program budget = effective budget + carry-in
                 Some voided records can be restored by re-adding them (for example an allocation).
               </p>
             </FaqItem>
+            <FaqItem question="Can I add, rename or remove a spend category?">
+              <p>
+                Spend categories are managed in{' '}
+                <Link href="/admin/spend-categories" className={linkClass}>
+                  Administration → Spend categories
+                </Link>
+                : create a category, rename it (a reason is required and the audit trail keeps the old and
+                new name), move it with <strong>Move up</strong> / <strong>Move down</strong>, and
+                deactivate or reactivate it with a reason. There is no delete: a deactivated category is
+                retired, so it leaves the spend and recurring-ops pickers while existing records keep
+                displaying its name. Reactivate it to bring it back; until then its name stays reserved.
+              </p>
+            </FaqItem>
             <FaqItem question="How do I know which version of Strapla is running?">
               <p>
                 The header shows <span className={codeClass}>v&lt;version&gt; · &lt;commit&gt;</span>. Deployment

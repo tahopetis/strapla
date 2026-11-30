@@ -612,3 +612,30 @@ export type CustomFieldUpdateInput = z.infer<typeof customFieldUpdateSchema>;
 export type CustomFieldRemoveInput = z.infer<typeof customFieldRemoveSchema>;
 export type CustomFieldRestoreInput = z.infer<typeof customFieldRestoreSchema>;
 export type CustomFieldMoveInput = z.infer<typeof customFieldMoveSchema>;
+
+// ---------------------------------------------------------------- spend categories
+
+/**
+ * The administrator-managed spend-category list (BR-22, issue #107). A category
+ * is never deleted: it is renamed, reordered, or retired by deactivation, so
+ * every write here is a name, a status or an order — with a reason wherever the
+ * change is not a reversible display preference.
+ */
+export const spendCategoryCreateSchema = z.object({ name: requiredText('Category name', 80) });
+
+export const spendCategoryRenameSchema = spendCategoryCreateSchema.extend({
+  id: idSchema,
+  reason: reasonSchema,
+});
+
+export const spendCategoryMoveSchema = z.object({
+  id: idSchema,
+  direction: z.enum(['up', 'down']),
+});
+
+export const spendCategoryStatusSchema = z.object({ id: idSchema, reason: reasonSchema });
+
+export type SpendCategoryCreateInput = z.infer<typeof spendCategoryCreateSchema>;
+export type SpendCategoryRenameInput = z.infer<typeof spendCategoryRenameSchema>;
+export type SpendCategoryMoveInput = z.infer<typeof spendCategoryMoveSchema>;
+export type SpendCategoryStatusInput = z.infer<typeof spendCategoryStatusSchema>;
