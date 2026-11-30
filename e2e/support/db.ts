@@ -65,6 +65,23 @@ export async function mintSessionToken(userId: string): Promise<string> {
   return token;
 }
 
+/**
+ * Inserts a session that is already expired, for the ended-session boundary:
+ * the cookie is present, the row exists, and only the expiry predicate can
+ * reject it. The token itself is never trusted for access.
+ */
+export async function mintExpiredSessionToken(userId: string): Promise<string> {
+  const token = randomBytes(32).toString('base64url');
+  const tokenHash = createHash('sha256').update(token).digest('hex');
+  await withSql(async (sql) => {
+    await sql`
+      insert into sessions (user_id, token_hash, expires_at)
+      values (${userId}, ${tokenHash}, now() - interval '1 minute')
+    `;
+  });
+  return token;
+}
+
 export async function countRows(table: 'users' | 'audit_entries'): Promise<number> {
   return withSql(async (sql) => {
     const rows = await sql<{ count: string }[]>`

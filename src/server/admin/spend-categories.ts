@@ -1,6 +1,11 @@
-import { asc, eq, sql } from 'drizzle-orm';
+import { asc, count, eq, isNull } from 'drizzle-orm';
 import { getDb, type Db } from '@/db/client';
-import { spendCategories, type SpendCategory } from '@/db/schema';
+import {
+  recurringOpsItems,
+  spendCategories,
+  spendEntries,
+  type SpendCategory,
+} from '@/db/schema';
 
 /**
  * Read queries for the administrator-managed spend-category list (BR-22,
@@ -30,41 +35,71 @@ export interface SpendCategoryRow {
   recurringOpsCount: number;
 }
 
+/** One grouped count row: the category it belongs to, and how many records use it. */
+export interface SpendCategoryUsageCount {
+  categoryId: string | null;
+  value: number | string | bigint;
+}
+
+/**
+ * Merge the grouped usage counts onto the category rows.
+ *
+ * The counts are grouped in their own queries rather than correlated subqueries
+ * in the category select: an interpolated column reference renders unqualified
+ * (`"id"`), which inside the subquery resolves to the *inner* table's `id` and
+ * silently returns zero. Grouping makes that class of mistake impossible to
+ * write, and this merge is pure so it is unit tested.
+ */
+export function withUsageCounts(
+  categories: readonly SpendCategory[],
+  spendCounts: readonly SpendCategoryUsageCount[],
+  recurringCounts: readonly SpendCategoryUsageCount[],
+): SpendCategoryRow[] {
+  const spendByCategory = new Map<string, number>();
+  for (const row of spendCounts) {
+    if (row.categoryId) spendByCategory.set(row.categoryId, Number(row.value));
+  }
+  const recurringByCategory = new Map<string, number>();
+  for (const row of recurringCounts) {
+    if (row.categoryId) recurringByCategory.set(row.categoryId, Number(row.value));
+  }
+  return categories.map((category) => ({
+    category,
+    spendEntryCount: spendByCategory.get(category.id) ?? 0,
+    recurringOpsCount: recurringByCategory.get(category.id) ?? 0,
+  }));
+}
+
 /**
  * Every category with the live records that reference it, so the administrator
  * sees what retiring one would affect before deactivating it. Voided records
  * keep their stored name but no longer count as usage.
  */
-export async function listSpendCategoriesWithUsage(): Promise<SpendCategoryRow[]> {
-  const rows = await getDb()
-    .select({
-      category: spendCategories,
-      spendEntryCount: sql<string>`(
-        select count(*) from spend_entries
-        where spend_entries.category_id = ${spendCategories.id}
-          and spend_entries.voided_at is null
-      )::text`,
-      recurringOpsCount: sql<string>`(
-        select count(*) from recurring_ops_items
-        where recurring_ops_items.category_id = ${spendCategories.id}
-          and recurring_ops_items.voided_at is null
-      )::text`,
-    })
-    .from(spendCategories)
-    .orderBy(asc(spendCategories.sortOrder), asc(spendCategories.name));
+export async function listSpendCategoriesWithUsage(
+  executor: Pick<Db, 'select'> = getDb(),
+): Promise<SpendCategoryRow[]> {
+  const [categories, spendCounts, recurringCounts] = await Promise.all([
+    listSpendCategoryRows(executor),
+    executor
+      .select({ categoryId: spendEntries.categoryId, value: count() })
+      .from(spendEntries)
+      .where(isNull(spendEntries.voidedAt))
+      .groupBy(spendEntries.categoryId),
+    executor
+      .select({ categoryId: recurringOpsItems.categoryId, value: count() })
+      .from(recurringOpsItems)
+      .where(isNull(recurringOpsItems.voidedAt))
+      .groupBy(recurringOpsItems.categoryId),
+  ]);
 
-  return rows.map((row) => ({
-    category: row.category,
-    spendEntryCount: Number(row.spendEntryCount ?? '0'),
-    recurringOpsCount: Number(row.recurringOpsCount ?? '0'),
-  }));
+  return withUsageCounts(categories, spendCounts, recurringCounts);
 }
 
 /** The count on the Administration hub card. */
 export async function countActiveSpendCategories(): Promise<number> {
   const rows = await getDb()
-    .select({ value: sql<string>`count(*)::text` })
+    .select({ value: count() })
     .from(spendCategories)
     .where(eq(spendCategories.isActive, true));
-  return Number(rows[0]?.value ?? '0');
+  return Number(rows[0]?.value ?? 0);
 }

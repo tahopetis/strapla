@@ -21,6 +21,10 @@ name: regression
 # the shared foundation plan and replaces it with the successor, so any suite
 # after it would have no active plan to work on.
 on:
+  # Manual before a release, and weekly so drift on main is caught between
+  # releases: ci.yml runs only the foundation and the read-only sweep.
+  schedule:
+    - cron: '17 3 * * 1'
   workflow_dispatch:
     inputs:
       tier:

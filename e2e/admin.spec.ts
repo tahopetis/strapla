@@ -393,6 +393,10 @@ test('administers the spend-category list through create, rename, reorder, deact
   // The picker lists active categories only, so the retired row disappears...
   await page.goto('/plan/annual');
   await page.locator('tbody tr', { hasText: 'FY2028' }).getByRole('link', { name: 'Open' }).click();
+  // The plan page is a client-side navigation: wait for it before reading the
+  // options, or the read runs against the register page and sees none.
+  await expect(page.getByRole('heading', { name: 'FY2028 annual plan', exact: true })).toBeVisible();
+  await expect(recurringForm.locator('select[name="categoryId"]')).toBeVisible();
   const pickerAfterRetire = await categoryOptionLabels();
   expect(pickerAfterRetire.indexOf(TRAVEL)).toBe(-1);
   expect(pickerAfterRetire.indexOf(MEALS)).toBeGreaterThanOrEqual(0);
@@ -446,6 +450,8 @@ test('administers the spend-category list through create, rename, reorder, deact
   // again where the reorder above left it (Meals still before Travel).
   await page.goto('/plan/annual');
   await page.locator('tbody tr', { hasText: 'FY2028' }).getByRole('link', { name: 'Open' }).click();
+  await expect(page.getByRole('heading', { name: 'FY2028 annual plan', exact: true })).toBeVisible();
+  await expect(recurringForm.locator('select[name="categoryId"]')).toBeVisible();
   const pickerAfterReactivate = await categoryOptionLabels();
   const reactivatedTravelPosition = pickerAfterReactivate.indexOf(TRAVEL);
   const reactivatedMealsPosition = pickerAfterReactivate.indexOf(MEALS);

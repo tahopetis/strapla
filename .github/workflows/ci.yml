@@ -48,6 +48,13 @@ jobs:
       - run: pnpm test
       - run: pnpm build
       - run: pnpm db:migrate
+      # The container runs the runner on every start, so a second start must be
+      # a clean no-op: no failure, and no re-seed of reference data an
+      # administrator now owns. This step is the migrations-on-start check.
+      - name: Migrations are idempotent on the next start
+        run: |
+          pnpm db:migrate | tee migrate-restart.log
+          grep -q 'spend categories left untouched' migrate-restart.log
       - run: pnpm exec playwright install --with-deps chromium ffmpeg
       # Routine CI keeps the journey and the read-only sweep, not the full
       # regression: the rule specs in the t2 project run on demand through

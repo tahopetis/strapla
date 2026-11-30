@@ -14,7 +14,9 @@ import { rp } from './support/money';
  *    explicit zero carry, then archive the plan;
  * 2. create the successor after the archived horizon, add its first initiative,
  *    activate it and create its first annual plan;
- * 3. reopen the archived plan read-only and prove every surface still resolves
+ * 3. record a reasoned manual carry-in receipt (ADR-0006 §2) on the successor's
+ *    first year — the only manual carry-in path;
+ * 4. reopen the archived plan read-only and prove every surface still resolves
  *    to the successor.
  *
  * The shared database arrives with: the plan "IT Strategic Plan 2026–2030"
@@ -31,6 +33,8 @@ const HORIZON_REASON = 'Keep the horizon on the fiscal years that still have ann
 const ARCHIVE_REASON = 'The plan delivered its horizon; the portfolio continues under the successor.';
 const ACTIVATION_REASON = 'Successor plan approved by the board.';
 const CLOSE_REASON = 'No approved use in the next fiscal year: nothing is carried.';
+// The reasoned manual carry-in receipt (ADR-0006 §2) on the successor's first year.
+const CARRY_REASON = 'Board-approved bridging grant for the successor portfolio.';
 // Mirrors finalCloseReason() in src/lib/close-form.ts: the fixed reason recorded
 // on every snapshot row of a plan-boundary close.
 const FINAL_CLOSE_REASON =
@@ -409,6 +413,70 @@ test('creates the successor plan, activates it and opens its first annual plan @
   await expect(page.locator('main form')).toHaveCount(0);
   // The notice points at the archived plans list where the first plan lives.
   await expect(page.getByRole('link', { name: 'Archived plans' }).first()).toBeVisible();
+});
+
+test('records a reasoned manual carry-in receipt on the successor plan @t4', async ({ page }) => {
+  test.setTimeout(180_000);
+
+  // The only manual carry-in path (ADR-0006 §2): a reasoned grant written to the
+  // carry-over ledger. The successor's first year is the only year no earlier
+  // tier asserts on, so the receipt is recorded here and nowhere else.
+  await page.goto('/plan/annual');
+  await page.locator('tbody tr', { hasText: 'FY2031' }).getByRole('link', { name: 'Open' }).click();
+  await expect(page.getByRole('heading', { name: 'FY2031 annual plan' })).toBeVisible();
+
+  // The program the grant will fund. It starts with its initial budget only.
+  const programForm = page
+    .locator('form')
+    .filter({ has: page.getByRole('button', { name: 'Add program' }) });
+  await programForm.locator('input[name="code"]').fill('PRG-2031-001');
+  await programForm.locator('input[name="name"]').fill('Successor first programme');
+  await programForm
+    .locator('select[name="siId"]')
+    .selectOption({ label: `${SUCCESSOR_SI.code} · ${SUCCESSOR_SI.name}` });
+  await programForm.locator('input[name="capexBudget"]').fill('100000000');
+  await programForm.locator('input[name="opexBudget"]').fill('0');
+  await page.getByRole('button', { name: 'Add program' }).click();
+  await expect(page.getByText(/Annual program PRG-2031-001 created\./)).toBeVisible();
+
+  const receiptCard = page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: 'Carry-in receipts', exact: true }) });
+  const receiptForm = receiptCard.locator('form');
+  await receiptForm.locator('select[name="entityType"]').selectOption('program');
+  await receiptForm
+    .locator('select[name="entityId"]')
+    .selectOption({ label: 'Program: PRG-2031-001 — Successor first programme' });
+  await receiptForm.locator('select[name="component"]').selectOption('capex');
+  await receiptForm.locator('input[name="amount"]').fill('50000000');
+  await receiptForm.locator('textarea[name="reason"]').fill(CARRY_REASON);
+  await receiptCard.getByRole('button', { name: 'Record carry-in receipt' }).click();
+  await expect(
+    page.getByText('Carry-in Rp 50.000.000 recorded for PRG-2031-001.'),
+  ).toBeVisible();
+
+  // The money line shows the carry-in separately from the initial budget: the
+  // initial 100,000,000 is untouched and 50,000,000 arrives from the ledger.
+  const programCard = page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: 'PRG-2031-001 · Successor first programme' }) });
+  await expect(programCard.getByText(rp(100_000_000)).first()).toBeVisible();
+  await expect(programCard.getByText(rp(50_000_000)).first()).toBeVisible();
+
+  // The program page reads the ledger, not a column: the receipt names its
+  // origin and the reason the administrator typed.
+  const programId = await withSql(async (sql) => {
+    const rows = await sql<{ id: string }[]>`
+      select id from annual_programs where code = 'PRG-2031-001'
+    `;
+    const id = rows[0]?.id;
+    if (!id) throw new Error('The successor program PRG-2031-001 was not created.');
+    return id;
+  });
+  await page.goto(`/plan/programs/${programId}`);
+  await expect(page.getByText('Carry-in receipts (ledger)')).toBeVisible();
+  await expect(page.getByText(/Manual grant · CAPEX/)).toBeVisible();
+  await expect(page.getByText(CARRY_REASON)).toBeVisible();
 });
 
 test('reopens the archived plan read-only while every surface uses the successor @t4', async ({
