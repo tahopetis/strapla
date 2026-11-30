@@ -10,11 +10,57 @@ calendar versions — `2026.12.0` identified the release month — and from 0.5.
 MAJOR.MINOR.PATCH. The 0.x line is the public beta; 1.0.0 marks general availability. The legacy tag
 `v2026.12.0` remains published and pullable, but it is superseded and will not receive further
 releases. `2026.12.0` is the baseline for this file; no 0.1.0 was ever released, so no section is
-kept for it.
+kept for it. **0.6.0 was never released:** the 0.5.0 successor took the 0.7.0 number, and no 0.6.0
+build or tag was ever published.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-11-30
+
 ### Added
+
+**Budget revisions and the per-component envelope** (#112, #114, ADR-0006 §4–5)
+
+- An active annual plan changes a program budget only through a numbered, immutable **budget
+  revision** (`REV-<FY>-<nnn>`): header (date, reason, actor, optional decision reference) plus signed
+  per-component lines that either change a program budget or de-allocate a project year allocation.
+  A revision can be posted before the steering committee decides — the plan header then shows
+  *awaiting decision reference* until the decision is recorded, which attaches the reference as
+  metadata only. The **revision register** (`/plan/annual/{id}/revisions`) lists every revision, its
+  lines and the program links; the program money line shows initial budget, posted revisions and the
+  effective budget.
+- **Effective budget** = initial budget + the sum of posted revision deltas, per component, and it is
+  what availability, remaining, close candidates, reports and the dashboard read. Draft years keep the
+  plain edit form; the freeze starts at activation.
+- The **switch floor**: a de-allocation may not take an allocation below its open commitments plus
+  current-year spend. A balanced switch is two linked lines, a zero-budget program can be funded by a
+  revision, and an unbalanced switch or one above the donor's unallocated budget is refused. Capex and
+  opex never shift between components.
+- The five-year SI envelope and the prior program budget consumed are held **per component**
+  (`envelope_capex` / `envelope_opex`, `prior_program_budget_used_capex` / `_opex`), and the BR-2
+  envelope flag is computed per component. Migration `0010` splits the columns and defaults to zero:
+  an upgrading deployment must capture the old approach figure from v0.5.0 and re-enter the split —
+  the procedure is in `docs/operations.md`. Migrations `0011`–`0014` add the revision-line index, the
+  carry-over ledger and close snapshot, their target index, and the not-carried reason check with the
+  cache repair.
+
+**Carry-over ledger and close snapshots** (#113, #115, ADR-0006 §2–3)
+
+- Carry-in is derived from an append-only **carry-over ledger** (`carry_over_entries`): origin (`close`,
+  `opening` or `manual`), source and target annual plan, entity type, source and target entity,
+  component, amount, reason, actor and the one-hop carry-of-carry lineage. The sum of receipts for a
+  target entity and component is its carry-in; nothing updates or deletes an entry and there are no
+  reversal entries.
+- `carry_in_capex` / `carry_in_opex` on annual programs and project year allocations are now a
+  **guarded cache** the ledger service alone writes, and migration `0012` backfills ledger receipts
+  from the old columns. A program or allocation never has a typed carry-in field.
+- A year close writes a **close snapshot** per entity and component — available, carried and
+  not-carried amounts plus the owner's reason — with database checks that `available = carried +
+  not_carried` and that the carried amount equals the ledger sum. The close receipt shows the snapshot,
+  the target links and the ledger receipts; the opening-balance and reasoned manual receipts are the
+  other entry points.
+- The planned and actual carry surfaces read the ledger: program money line, revision register, close
+  receipt, carry-receipt form, and the carry-in columns in reports and the dashboard.
 
 **Closed-year audited corrections** (#108)
 
@@ -36,8 +82,8 @@ kept for it.
   receipt is fixed in the receiving year (ADR-0007). A recurring ops item is outside the ledger and
   outside the year close, so its single carry-in is an ordinary in-place field and is corrected with
   its budget.
-- No schema change and no migration: whether a record was corrected after close is derived from
-  `audit_entries.action = 'correction'` for that entity.
+- A correction adds no schema object of its own: whether a record was corrected after close is derived
+  from `audit_entries.action = 'correction'` for that entity.
 
 **Strategic plan succession** (#109)
 
@@ -79,7 +125,7 @@ kept for it.
   it instead.` when a retired category holds it.
 - Editing a spend entry or recurring ops item whose category was deactivated keeps the stored
   category: the edit form offers the retired row as `<name> (inactive)` and the update accepts it
-  unchanged. The migration seeds the default list only into an empty table, so a category the
+  unchanged. The startup seed inserts the default list only into an empty table, so a category the
   administrator renamed or retired is not resurrected on the next container start.
 - The five mutations are audited as `spend_category_create`, `spend_category_update`,
   `spend_category_reorder`, `spend_category_deactivate` and `spend_category_reactivate` (entity
@@ -113,8 +159,29 @@ kept for it.
 - One transaction per data set, one audit entry per created record with the load reason
   `Plan data — FY<year> import / <reference>`, custom-field values stored with the record, and a count
   reported after the load. Nothing touches the close snapshot, the carry-over ledger or the carry-in
-  caches. Recurring ops items, commitments and spend are not importable; there is no copy-forward and
-  no schema change.
+  caches. Recurring ops items, commitments and spend are not importable; there is no copy-forward,
+  and the import adds no schema change of its own.
+
+### Changed
+
+- **Breaking for an existing deployment:** the strategic initiative envelope and the prior program
+  budget consumed are per component now, and migration `0010` **drops** the old single-figure columns.
+  The new columns start at zero — the app does not invent a split — so an upgrading deployment
+  captures the old figures from v0.5.0 and re-enters them per component (`docs/operations.md`).
+- **Breaking for data readers:** carry-in is derived from the carry-over ledger instead of read from
+  typed columns. The `carry_in_*` columns remain as a guarded cache that only the ledger service
+  writes, and the year close writes one ledger entry per carried entity and component.
+- A closed year is no longer wholly read-only: six existing record types accept reasoned, audited
+  corrections while creates, voids, status changes and budget revisions stay blocked (ADR-0007).
+- The administrator role now owns the spend-category list; the fixed default list is a first-run seed
+  only, and every delivery is audited.
+
+### Fixed
+
+- **Administration → Spend categories** showed *Not used yet* for every category while records did
+  reference it: the usage subqueries compared the category against the inner table's own `id`, so the
+  counts were always zero. The counts are grouped per category and merged, and the regression pins the
+  usage line.
 
 ### Documentation
 
@@ -135,6 +202,16 @@ kept for it.
   `docs/OPENING-BALANCE-LOAD.md` notes the shared import framework, `docs/CHARTER.md` (A13 and the
   out-of-scope list) drops "entered manually", and `docs/REGRESSION.md` adds the T2 plan-import coverage to the
   `revisions.spec.ts` row (#110).
+- ADR-0006 records carry-in and budget revisions; `docs/data-model.md`, `GLOSSARY.md`, the user guide
+  and the operations upgrade section describe the ledger, the close snapshot and the revision register
+  (#112–#116).
+- The README is rewritten for the release — product overview, architecture and funding-chain diagrams,
+  quick start, testing model, security and a documentation index — and the superseded planning
+  artifacts moved to `docs/archive/` behind a dated banner. `docs/README.md` indexes the set;
+  `CONTRIBUTING.md`, bug and feature issue forms and a pull-request template were added.
+- `docs/REGRESSION.md` is rewritten to match the suite: the four tiers, the accepted gaps with the
+  reason each can wait, measured counts and runtimes, the weekly schedule, and the usage-count defect
+  the baseline run found.
 
 ## [0.5.0] - 2026-11-22
 
@@ -388,6 +465,7 @@ The 2026.12.0 release notes scoped the release to planning, funding, administrat
 declared execution, year close and insight as post-release work. That code had already landed on
 `main` before the tag (PRs #33–#37) and is declared in scope for 0.5.0.
 
-[Unreleased]: https://github.com/tahopetis/strapla/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/tahopetis/strapla/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/tahopetis/strapla/compare/v0.5.0...v0.7.0
 [0.5.0]: https://github.com/tahopetis/strapla/compare/v2026.12.0...v0.5.0
 [2026.12.0]: https://github.com/tahopetis/strapla/releases/tag/v2026.12.0

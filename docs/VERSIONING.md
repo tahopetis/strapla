@@ -2,7 +2,7 @@
 
 Strapla uses [Semantic Versioning 2.0.0](https://semver.org/): **MAJOR.MINOR.PATCH**.
 This page is the policy and the release checklist. The release history is [CHANGELOG.md](../CHANGELOG.md);
-the current release is [v0.5.0](RELEASE-NOTES-0.5.0.md).
+the current release is [v0.7.0](RELEASE-NOTES-0.7.0.md).
 
 ## The version line
 
@@ -20,15 +20,15 @@ does mean a minor release may require you to re-check a workflow. Patch releases
 ## Tags and images
 
 - A release is an **annotated** Git tag `vMAJOR.MINOR.PATCH` on the merge commit of the release PR,
-  for example `v0.5.0`.
+  for example `v0.7.0`.
 - The tag push builds the multi-arch image and publishes the SemVer image tags:
-  `v0.5.0` → `0.5.0` and `0.5` (image tags carry no `v`).
+  `v0.7.0` → `0.7.0` and `0.7` (image tags carry no `v`).
 - `latest` follows the `main` branch, not the newest release; `sha-<shortsha>` is immutable per commit.
-- Deployments pin `STRAPLA_TAG` to a release (`0.5.0`) or a `sha-` tag; see
+- Deployments pin `STRAPLA_TAG` to a release (`0.7.0`) or a `sha-` tag; see
   [operations.md](operations.md).
 
 The legacy calendar-versioned tag `v2026.12.0` (2026-10-26) remains published as `2026.12.0` / `2026.12`
-for reproducibility. It is superseded by `v0.5.0` and is not part of the SemVer sequence.
+for reproducibility. It is superseded by `v0.5.0` (and then `v0.7.0`) and is not part of the SemVer sequence.
 
 ## Release procedure
 
@@ -48,25 +48,25 @@ check green. Never tag a red or untested commit.
    ```bash
    git switch main
    git pull --ff-only
-   git tag -a v0.5.0 -m "Strapla v0.5.0 (beta)"
-   git push origin v0.5.0
+   git tag -a v0.7.0 -m "Strapla v0.7.0 (beta)"
+   git push origin v0.7.0
    ```
 
 5. **Publish** — the tag push runs the `docker` workflow. Wait for it to finish and confirm the image
-   tags exist (`0.5.0`, `0.5`). Then create the GitHub release for the tag from
+   tags exist (`0.7.0`, `0.7`). Then create the GitHub release for the tag from
    `docs/RELEASE-NOTES-<version>.md`:
 
    ```bash
-   gh release create v0.5.0 \
-     --title "Strapla v0.5.0 (beta)" \
-     --notes-file docs/RELEASE-NOTES-0.5.0.md \
+   gh release create v0.7.0 \
+     --title "Strapla v0.7.0 (beta)" \
+     --notes-file docs/RELEASE-NOTES-0.7.0.md \
      --prerelease
    ```
 
    Use `--prerelease` for a beta, release-candidate or other build that should not be presented as
    the stable latest release.
 6. **Verify** — pull the published image on a host (or run it locally) and check `/healthz`, sign-in,
-   the header version (`v0.5.0 · <commit>`) and the migrations line in the container logs.
+   the header version (`0.7.0 · <commit>`) and the migrations line in the container logs.
 7. **Announce** — share the release notes with the owner/directors, and note the pinned image tag.
 
 ## The release PR
@@ -87,7 +87,7 @@ The pull request body links the regression run, the security-gate result and the
 2. Update `CHANGELOG.md` under a new patch version (for example `0.5.1`) and `package.json`.
 3. Run the same PR gate as a normal change; merge to `main`.
 4. Tag `v0.5.1` on the merge commit and publish it as a normal release (not a pre-release).
-5. Deployments that pin `0.5.0` must change `STRAPLA_TAG`; say so in the release notes.
+5. Deployments that pin `0.7.0` must change `STRAPLA_TAG`; say so in the release notes.
 
 ## Database changes
 
@@ -106,5 +106,7 @@ v0.5.0 adds five migrations (`0005`–`0009`) over the legacy `v2026.12.0`:
 
 | Version | Date | Status | Notes |
 | --- | --- | --- | --- |
+| `v0.7.0` | 2026-11-30 | Beta | Budget revisions and the per-component envelope, the carry-over ledger and close snapshots, closed-year audited corrections, plan succession and the final close, administrator-managed spend categories, the recurring plan-data import, and the spend-category usage fix. |
+| `0.6.0` | — | Not released | The 0.5.0 successor was numbered 0.7.0; no 0.6.0 build, tag or image was ever published. |
 | `v0.5.0` | 2026-11-22 | Beta | First SemVer release: execution and settlement (including post-close treatment), year close and multi-year, dashboard/insight, opening-balance import wizard, custom fields, regression suite and security hardening. |
 | `v2026.12.0` | 2026-10-26 | Legacy | First release, calendar versioning. Plan, funding, administration and platform. Superseded by v0.5.0. |
