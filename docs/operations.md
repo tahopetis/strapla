@@ -93,11 +93,35 @@ The backup/restore procedure was drilled on 2026-10-25 and the evidence is recor
 
 ## Upgrades
 
-1. Merge to `main` for a `latest`/`sha-<commit>` build, or push a release tag (`v0.5.0`) for the SemVer image tags; CI publishes both.
+1. Merge to `main` for a `latest`/`sha-<commit>` build, or push a release tag (`v0.7.0`) for the SemVer image tags; CI publishes both.
 2. On the host: `docker compose pull && docker compose up -d`.
 3. Verify `/healthz` and sign in; the header shows the new version.
 
 Migrations are forward-only; take a backup before each upgrade.
+
+### Upgrading from v0.5.0: the per-component SI envelope
+
+Migration `0010` (ADR-0006 §5) splits the strategic initiative envelope and the prior program budget
+consumed into **capex and opex** per component. It drops the old single-figure columns
+(`strategic_initiatives.envelope_amount` and `prior_program_budget_used`), and the new columns start at
+zero: the split is not derived, because an unsplit figure cannot be divided without inventing money.
+
+Before upgrading a deployment that holds real data, capture the old figures per strategic initiative.
+The v0.5.0 UI shows both on the strategic initiative form and the SI five-year report; a CSV export of
+that report or a screenshot of the initiative list is enough:
+
+```bash
+# still on the v0.5.0 image
+docker compose exec -T db psql -U strapla -d strapla -c \
+  'SELECT code, envelope_amount, prior_program_budget_used FROM strategic_initiatives ORDER BY code' \
+  > si-envelopes-before-0.7.0.txt
+```
+
+After the upgrade, open each initiative and enter the figures on the right component. If the old total
+was never split, decide the split with the owner before typing — the app will not guess it. The
+opening-balance control totals are split the same way (`control_envelope_capex` /
+`control_envelope_opex`, and the prior-consumption pair), so unaudited reconciliations need the same
+treatment before sign-off.
 
 ## TLS and domain
 

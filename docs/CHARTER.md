@@ -5,13 +5,13 @@
 | Field | Value |
 | --- | --- |
 | Project | Strapla: IT Portfolio Management |
-| Charter version | 0.2 |
+| Charter version | 0.3 |
 | Date | 2026-10-25 |
 | Owner | Portfolio owner (author) |
 | Status | Approved for v1 build — shared-understanding record of 2026-10-25 |
 | Repository | Public, MIT-licensed (owner decision 2026-11-20) |
 | Scope of this charter | The project and the product. Technology, authentication and deployment decisions are recorded in architecture decision records in [`docs/adr/`](adr/). |
-| Related documents | [`AGENTS.md`](../AGENTS.md), [`GLOSSARY.md`](../GLOSSARY.md), [`docs/data-model.md`](data-model.md), [`docs/agents/domain.md`](agents/domain.md), ADR-0001 (stack), ADR-0002 (authentication and deployment), ADR-0003 (funding and settlement), ADR-0004 (audit trail and administrator role) |
+| Related documents | [`AGENTS.md`](../AGENTS.md), [`GLOSSARY.md`](../GLOSSARY.md), [`docs/data-model.md`](data-model.md), [`docs/agents/domain.md`](agents/domain.md), ADR-0001 (stack), ADR-0002 (authentication and deployment), ADR-0003 (funding and settlement), ADR-0004 (audit trail and administrator role), ADR-0005 (CodeQL merge protection), ADR-0006 (carry-in and budget revisions), ADR-0007 (closed-year audited corrections), ADR-0008 (plan succession and final close) |
 
 ## 2. Problem and background
 
@@ -301,6 +301,12 @@ Lifetime commitment checks use opening committed plus in-app commitments. Spend 
 | M4 Multi-year | Project year allocations continued, program continuation, year close and auditable carry-over. | Before the FY2027 close, January 2028 |
 | M5 Insight | Dashboards, audit search, and reporting polish. | Through 2027 |
 
+All seven milestones are delivered: M0–M2.5 shipped in the first release `v2026.12.0` (2026-10-26) and
+M3–M5 in `v0.5.0` (2026-11-22), ahead of the targets above. Post-M5 work — budget revisions and the
+per-component envelope, the carry-over ledger and close snapshots, closed-year audited corrections,
+administrator-managed spend categories, the plan-data import and strategic plan succession — is
+recorded in ADR-0006, ADR-0007 and ADR-0008 and released in the 0.7.0 line.
+
 Milestone order is deliberate: the funding model comes before execution, and multi-year mechanics come after the single-year flow works, because carry-over is the riskiest part of the model. The **first usable release** is M1 + M2 + core insight in December 2026, in time for the FY2027 annual plan; FY2026 is closed manually outside the app.
 
 ## 10. Risks and mitigations
@@ -406,3 +412,4 @@ The canonical vocabulary is [`GLOSSARY.md`](../GLOSSARY.md). Core terms used in 
 | --- | --- | --- |
 | 0.1 | 2026-10-25 | Initial draft from the discovery discussion. |
 | 0.2 | 2026-10-25 | Approved for build after the design grilling: single administrator role (no editor role); commitment settlement lifecycle with cross-year settlement; opening-balance layer with FY2027 as the first in-app year; all twelve open questions resolved; exports, locale, attachments-as-links, notification exclusion, and no-rollback/no-reopen semantics recorded; milestones re-cut for the December 2026 first release. |
+| 0.3 | 2026-11-30 | Documentation alignment for the 0.7.0 release: milestones marked delivered with their release dates, related-adoption list extended to ADR-0006–ADR-0008, and the post-M5 scope named. No change to scope, rules or success criteria. |

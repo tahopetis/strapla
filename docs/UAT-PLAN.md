@@ -62,6 +62,10 @@ entry/timestamp in the sign-off table below.
 | UAT-19 | **Freeze check:** try to edit a program budget in the active year; then use the money line to confirm the effective budget and both warning flags | The budget form is replaced by the revision path; over-allocated and unfunded show as flags without blocking a save | SC-6, SC-12 |
 | UAT-20 | **Year close receipt:** close a test year with a partial carry (a not-carried reason) and a continuation target; reopen **Close receipt** from the closed plan | The close snapshot shows available / carried / not carried + reason per entity and component, each carried amount links to its target, the ledger receipts list source, target, origin and reason, and the approval reference links to them | SC-7, SC-12 |
 | UAT-21 | **Carry-in provenance:** on the continuation program, open the money line and the thread; confirm the carry-in equals the ledger receipts and the receipt names the prior close. Then post a reasoned manual carry receipt and re-check | The money line shows carry-in separately from the initial/effective budget; every amount has a receipt with an origin; the guarded cache equals the ledger | SC-2, SC-7 |
+| UAT-22 | **Correction after close (ADR-0007):** in the closed FY2027, press **Correct record** on a program, an allocation, a project (including its ijin prinsip and opening figures), a recurring ops item and a commitment; save one change of each with a reason | The edit form only appears after the button; each save is audited as `correction`; the record, the annual plan's **Corrections after close** card and the report row show the marker; the close receipt keeps its frozen figure and gains the corrections notice; creates, voids and status changes stay refused | SC-11, ADR-0007 |
+| UAT-23 | **Plan succession (ADR-0008):** close the remaining years of the plan, final-close its end year, archive the plan, then create and activate the successor plan and its first annual plan | The final close writes no carry-over; every amount is recorded as not carried with a reason; archived plans are read-only and listed under **Archived plans**; the successor starts empty after the archived plan's end year, and opening balances stay first-plan-only | SC-7, SC-12, ADR-0008 |
+| UAT-24 | **Spend categories:** create a category, rename it with a reason, reorder it, then deactivate it; check the spend and recurring-ops pickers and an existing record that used it | Rename and deactivate are audited with before/after; the retired category disappears from the pickers while existing records keep the stored name; a duplicate name is refused inline (case-insensitive, including inactive names) | SC-9, BR-24 |
+| UAT-25 | **Plan-data import (recurring year):** on a new draft annual plan, load the annual programs, then new projects, then their year allocations from the CSV/XLSX templates; try a bad file and a second load into the same year | A valid load writes every row in one transaction with one audit entry per data set; a bad file writes nothing and reports bad lines; the year must be draft with the previous year closed; the templates carry the active custom-field columns | SC-2, SC-12 |
 
 ## Defect handling
 
@@ -106,6 +110,10 @@ entry/timestamp in the sign-off table below.
 | UAT-19 |  |  |  |
 | UAT-20 |  |  |  |
 | UAT-21 |  |  |  |
+| UAT-22 |  |  |  |
+| UAT-23 |  |  |  |
+| UAT-24 |  |  |  |
+| UAT-25 |  |  |  |
 
 ### Task timing baselines (W8)
 
@@ -113,7 +121,7 @@ Two kinds of baseline live here. The **stopwatch** protocol is the official meas
 four tasks with a stopwatch, three consecutive runs each, on the release-candidate host, and records
 the median. No analytics or tracking: start the stopwatch at the first click after sign-in and stop it
 when the task's confirmation is on screen. Numeric targets are in
-`docs/UX-ENHANCEMENT-PROPOSAL.md` §9, and the baselines are measured again after the Phase C changes.
+`docs/archive/UX-ENHANCEMENT-PROPOSAL.md` §9, and the baselines are measured again after the Phase C changes.
 The **automated** rows are the E2E journey logging its own segment timings on the CI runner
 (`[timing]` lines in the verify job); they were recorded on the owner's behalf on 2026-11-19 as
 regression baselines. They are machine time for one scripted run, not a human stopwatch median.

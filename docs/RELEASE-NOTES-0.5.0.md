@@ -10,6 +10,12 @@
 | Release image | `ghcr.io/tahopetis/strapla:0.5.0` and `:0.5` on the `v0.5.0` tag push, multi-arch `linux/amd64` + `linux/arm64`; `:latest` follows `main`; `:sha-<shortsha>` is immutable per commit |
 | Docs | [Changelog](https://github.com/tahopetis/strapla/blob/v0.5.0/CHANGELOG.md) · [User guide](https://github.com/tahopetis/strapla/blob/v0.5.0/docs/USER-GUIDE.md) · [Operations](https://github.com/tahopetis/strapla/blob/v0.5.0/docs/operations.md) · [Regression](https://github.com/tahopetis/strapla/blob/v0.5.0/docs/REGRESSION.md) · [Versioning](https://github.com/tahopetis/strapla/blob/v0.5.0/docs/VERSIONING.md) |
 
+> **Corrected 2026-11-30.** Two counts in this document were written before the suite and the
+> reconciliation page reached their final shape: the regression has **four** Playwright projects
+> (T1 foundation, T2 rule specs, T3 route sweep, T4 succession), and the opening reconciliation has
+> **ten** control totals, not eight. The release itself is unchanged; the facts below are corrected in
+> place.
+
 ## Why this release
 
 Strapla 0.5.0 is the first release under Semantic Versioning and the first public beta. Its declared
@@ -60,7 +66,7 @@ may change; back up before upgrading and read the migration notes below.
 - CSV/XLSX templates and a typed validator for the three opening data sets; validation never writes.
 - Wizard: one transaction per load, whole-file failures by line, the first in-app plan required, one
   audit entry per record, custom fields imported with the record.
-- Reconciliation page: eight control totals against in-app totals and a one-time reasoned read-only sign-off.
+- Reconciliation page: ten control totals against in-app totals and a one-time reasoned read-only sign-off.
 
 **Administration and custom fields**
 - Administrator accounts, member lifecycle and the append-only audit trail with filters/CSV export.
@@ -80,9 +86,9 @@ may change; back up before upgrading and read the migration notes below.
   decider; `medium` threshold), SHA-pinned actions, Dependabot cooldown, CodeQL merge protection at
   medium or higher, dependency review, secret scanning with push protection, and a blocking
   CRITICAL/HIGH Trivy image scan with dated, file-scoped waivers. Public GHCR needs no pull login.
-- On-demand three-tier Playwright regression: T1 foundation journey, T2 rule specs (execution,
-  post-close, closed-year locks, close, opening balances, reports, flags) and T3 route sweep with the
-  unauthenticated boundaries.
+- On-demand four-tier Playwright regression: T1 foundation journey, T2 rule specs (execution,
+  post-close, closed-year locks, close, opening balances, reports, flags), T3 route sweep with the
+  unauthenticated boundaries, and T4 plan succession.
 
 ## Upgrade notes
 

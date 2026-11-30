@@ -33,9 +33,15 @@ erDiagram
   annual_plans ||--o{ close_snapshots : "records the close decision"
   users ||--o{ sessions : "authenticates"
   users ||--o{ audit_entries : "acts as"
+  strategic_plans ||--o| opening_balance_reconciliations : "signs off the opening load"
+  custom_fields ||--o{ custom_field_values : "valued on a record (logical)"
+  users ||--o{ report_preferences : "remembers report columns"
 ```
 
-New in-insight tables vs charter v0.1: `commitment_settlements` (E11), `audit_entries` (E12), `spend_categories` (E13), `budget_revisions` / `budget_revision_lines` (ADR-0006 §4), and `carry_over_entries` / `close_snapshots` (ADR-0006 §2–3). Opening balances (E14) are columns on `strategic_initiatives`, `annual_programs`, `project_year_allocations` and `projects`, plus the control-total row in `opening_balance_reconciliations` (see “Opening balances”).
+New in-insight tables vs charter v0.1: `commitment_settlements` (E11), `audit_entries` (E12), `spend_categories` (E13), `budget_revisions` / `budget_revision_lines` (ADR-0006 §4), and `carry_over_entries` / `close_snapshots` (ADR-0006 §2–3). Opening balances (E14) are columns on `strategic_initiatives`, `annual_programs`, `project_year_allocations` and `projects`, plus the control-total row in `opening_balance_reconciliations` (see “Opening balances”). Custom fields
+are a registry (`custom_fields`) plus one JSON value row per record (`custom_field_values`);
+`report_preferences` remembers each user's column selection per report; the opening reconciliation row
+holds the owner's control totals and the one-time sign-off.
 
 ## Enumerations
 
@@ -46,6 +52,7 @@ New in-insight tables vs charter v0.1: `commitment_settlements` (E11), `audit_en
 | `project_status` | `active`, `cancelled` |
 | `component` | `capex`, `opex` |
 | `settlement_kind` | `current`, `prior_year_opening` (cross-year in-app settlements are derived, not stored) |
+| `post_close_treatment` | `charge_current_year`, `charge_closed_year_reserve` (the treatment chosen for a split that settles a closed-year commitment; null when no such split is in play, ADR-0003 §4a) |
 | `budget_revision_entity_type` | `program`, `allocation` (a revision line names the entity it changes) |
 | `carry_over_entity_type` | `program`, `allocation` (the receiving entity of a ledger receipt, or the source entity of a close snapshot) |
 | `carry_over_origin` | `close` (written by a year close), `opening` (the one-time opening-balance backfill) or `manual` (a reasoned grant) |
@@ -69,7 +76,7 @@ Derived, never stored: effective program budget (initial + Σ posted revision de
 | --- | --- | --- |
 | `strategic_plans` | `id`, `name`, `start_fiscal_year`, `end_fiscal_year`, `status`, timestamps | One plan is `active` or `draft` at a time (domain rule; the partial unique index keeps at most one `active` row). A successor may only start after every archived plan's end year, so horizons never overlap. Archived plans are final and read-only; the archived date and reason are read from the `status_change` audit entry, not stored on the row ([ADR-0008](adr/0008-plan-succession-and-final-close.md)). |
 | `strategic_initiatives` | `id`, `plan_id`, `code`, `name`, `owner`, `objective`, `envelope_capex`, `envelope_opex`, `prior_program_budget_used_capex`, `prior_program_budget_used_opex`, `notes`, void/timestamps | Unique `(plan_id, code)`. The five-year envelope and the opening-balance prior consumption are held **per component** (ADR-0006 §5); capex and opex never share headroom. `prior_program_budget_used_*` is the opening-balance layer for the BR-2 check, one figure per component. |
-| `annual_plans` | `id`, `plan_id`, `fiscal_year` (unique), `status`, `closed_at`, `closed_by`, `notes`, timestamps | One per fiscal year (BR-3). Status changes and close are audited. |
+| `annual_plans` | `id`, `plan_id`, `fiscal_year` (unique), `status`, `closed_at`, `closed_by`, `close_reference`, `notes`, timestamps | One per fiscal year (BR-3). Status changes and close are audited. `close_reference` is the optional approval reference typed on the close form; it is inherited by every carry-over receipt the close writes. |
 | `annual_programs` | `id`, `annual_plan_id`, `si_id`, `prev_program_id` (self FK), `code`, `name`, `capex_budget`, `opex_budget`, `carry_in_capex`, `carry_in_opex`, `notes`, void/timestamps | Unique `(annual_plan_id, code)`. `prev_program_id` is the program continuation link (program thread). `capex_budget`/`opex_budget` are the **initial** budget: once the annual plan is active they are frozen, and the effective budget is initial + every posted revision delta (derived on read, never stored). Carry-in comes from the prior year's close (or manual FY2026 close). |
 | `budget_revisions` | `id`, `annual_plan_id`, `number`, `revision_date`, `decision_reference`, `reason`, `created_by`, `decided_at`, `decided_by`, timestamps | In-year budget revision header (ADR-0006 §4): numbered per annual plan (rendered `REV-<FY>-<nnn>`), immutable after posting, corrected by a new revision. `decision_reference` is nullable — a revision may be posted before the steering committee decides; a later "record decision" attaches it as metadata only. Only `active` annual plans take revisions. |
 | `budget_revision_lines` | `id`, `revision_id`, `entity_type`, `entity_id`, `component`, `delta` | Signed whole-Rupiah delta, one component per line, never zero. `entity_type = program` changes a program budget; `entity_type = allocation` is a de-allocation (negative). Unique per `(revision_id, entity_type, entity_id, component)`, so a document names each entity once per component. No capex/opex shifts. |
@@ -88,7 +95,7 @@ Derived, never stored: effective program budget (initial + Σ posted revision de
 | Table | Key columns | Notes |
 | --- | --- | --- |
 | `commitment_entries` | `id`, `project_year_allocation_id` xor `recurring_ops_item_id`, `component`, `amount`, `commitment_date`, `reference`, `description`, void/timestamps | CHECK exactly one parent; recurring ops parent requires `component = 'opex'`. No stored status: derived from settlements. |
-| `spend_entries` | `id`, `project_year_allocation_id` xor `recurring_ops_item_id`, `component`, `amount`, `spent_on`, `category_id`, `vendor`, `reference`, `description`, `settlement_kind`, void/timestamps | CHECK exactly one parent; recurring ops parent requires opex. `prior_year_opening` marks money paying pre-FY2027 commitments ([ADR-0003](adr/0003-funding-and-settlement.md) §4). |
+| `spend_entries` | `id`, `project_year_allocation_id` xor `recurring_ops_item_id`, `component`, `amount`, `spent_on`, `category_id`, `vendor`, `reference`, `description`, `settlement_kind`, `post_close_treatment`, void/timestamps | CHECK exactly one parent; recurring ops parent requires opex. `prior_year_opening` marks money paying pre-FY2027 commitments ([ADR-0003](adr/0003-funding-and-settlement.md) §4). `post_close_treatment` is set when the spend settles a closed-year commitment: the closed-year portion is charged to the current year or reported as a closed-year reserve, per transaction. |
 | `close_snapshots` | `id`, `annual_plan_id`, `entity_type`, `entity_id`, `component`, `available`, `carried`, `not_carried`, `not_carried_reason`, `created_at` | The immutable per-entity, per-component close decision (ADR-0006 §3): what was available, how much was carried and how much was deliberately not carried, with the owner's reason. `available = carried + not_carried` is a database check, and `carried` must equal the sum of the ledger entries written for the entity/component (enforced in the close transaction). Unique per `(plan, entity_type, entity_id, component)`. |
 | `commitment_settlements` | `id`, `spend_entry_id`, `commitment_entry_id`, `amount`, `created_by`, `created_at` | Unique `(spend_entry_id, commitment_entry_id)`; partial settlement via repeated updates (audited) or multiple rows. Sum per commitment ≤ commitment amount; sum per spend ≤ spend amount. Settlement is a lifecycle event and may happen after year close. |
 | `carry_over_entries` | `id`, `source_annual_plan_id` (nullable), `target_annual_plan_id`, `entity_type`, `source_entity_id` (nullable), `target_entity_id`, `component`, `amount`, `origin`, `reason`, `approval_reference` (nullable), `source_entry_id` (self FK, nullable), `created_by`, `created_at` | The carry-over ledger (ADR-0006 §2): **append-only** and the single source of carry-in. Entries are never updated or deleted and there are no reversal entries — a later cut is a budget revision. `origin = close` names the source year/entity and inherits the close approval reference; `opening`/`manual` have no source and need a reason. `source_entry_id` records carry-of-carry lineage (one hop per entry); the service rejects a cyclic or mismatched chain. Indexed by target entity/component; the old `(source plan, entity, source entity, component)` unique index still guards the close's source rows. |
@@ -257,7 +264,9 @@ Domain functions in `src/domain` implement these; database constraints block the
 | Budget versus actual | portfolio/SI/program/project/year | Available money (effective budget + carry-in, with the carry-in as its own column), allocated, unallocated, commitments, spend, cross-year settlements line, remaining, per component |
 | Over-budget flags | all levels | The seven flags in ADR-0003 §6. The BR-2 envelope flag is per component |
 
-All reports export as CSV/XLSX and have a print-friendly route. Custom fields appear as extra
+All reports export as CSV/XLSX and are print-ready: the report header's **Print** button calls the
+browser print dialog over the `@media print` stylesheet (there is no separate print route). Custom
+fields appear as extra
 columns on screen and in the export when selected. Multiple custom-field filters narrow the rows on
 screen, combined with AND and removable one at a time; the totals and the export always cover the
 whole report. Each user's custom-column selection is remembered per report (an explicit `columns`

@@ -1,0 +1,55 @@
+name: Bug report
+description: Something behaves incorrectly, refuses wrongly, or shows a figure it should not.
+title: "Fix: "
+labels: ["needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Security problems do not belong here.** Use GitHub's private vulnerability reporting instead
+        (see SECURITY.md); a public issue is the wrong channel for them.
+  - type: input
+    id: version
+    attributes:
+      label: Version and commit
+      description: The build shown in the app header (version · commit), or the image tag.
+      placeholder: "0.7.0 · 1a2b3c4"
+    validations:
+      required: true
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: How is it running?
+      options:
+        - Docker Compose (published image)
+        - Local development (pnpm dev)
+        - Other (say below)
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What the app did, and on which page and fiscal year.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+      description: The rule or behaviour you believe applies; reference a BR number or an ADR when you can.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Enter ...
+        3. Save, then ...
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence
+      description: Screenshots, the audit entry, the figures on screen, the container log line.

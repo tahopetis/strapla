@@ -1,4 +1,4 @@
-# Strapla user guide — v0.5.0 (beta)
+# Strapla user guide — v0.7.0 (beta)
 
 Strapla is the single source of truth for the IT portfolio: **plan it, fund it, execute it, close the
 year and report it** in one place. This guide is for the administrators who run the portfolio day to
@@ -12,7 +12,7 @@ everything described here is available to every signed-in user.
 | Field | Value |
 | --- | --- |
 | Product | Strapla — IT portfolio management |
-| Version | **v0.5.0 (beta)** |
+| Version | **v0.7.0 (beta)** |
 | Guide last updated | 2026-11-30 |
 | Audience | Finance and portfolio administrators |
 | App scope | Plan (including plan succession), funding and execution, year close, reports, dashboard, administration, help |
@@ -408,9 +408,9 @@ its **Opening balances** link opens the read-only view of the signed-off figures
 | Opening figure | Where you enter it |
 | --- | --- |
 | Prior program budget consumed | Strategic initiative form |
-| Program carry-in (capex / opex) | Annual program form |
+| Program carry-in (capex / opex) | Opening-balance import (origin `opening`); afterwards the year close, or a reasoned carry-in receipt on the annual plan page. It is never typed on the program form |
 | Project opening allocated / open commitments / actual spend | Project form |
-| Project allocation carry-in | Project year allocation form |
+| Project allocation carry-in | The same carry-over ledger: opening-balance import, close, or a reasoned carry-in receipt. It is never typed on the allocation form |
 | Recurring ops carry-in | Recurring ops item form |
 
 **Bulk load.** Open **Plan → Opening balances → Opening import**. The wizard loads three data sets in

@@ -17,7 +17,7 @@ is verifiable; do not tick an item without seeing the result.
 
 - [ ] Docker Engine and Docker Compose installed; disk and memory checked (PostgreSQL + app need ~1 GB RAM headroom)
 - [ ] Repository checkout on the host with `docker-compose.yml` and `docs/operations.md`
-- [ ] `.env` written: `POSTGRES_PASSWORD` (strong, unique), `APP_BASE_URL=https://<host>`, `STRAPLA_TAG=0.5.0` (or a `sha-<commit>` tag)
+- [ ] `.env` written: `POSTGRES_PASSWORD` (strong, unique), `APP_BASE_URL=https://<host>`, `STRAPLA_TAG=<version>` (for example `0.7.0`, or a `sha-<commit>` tag)
 - [ ] `docker compose pull` succeeds without a registry login (the GHCR package is public)
 - [ ] Reverse proxy configured with TLS and forwarding to `127.0.0.1:3000` (Caddy recommended)
 - [ ] Firewall: only 80/443 (and SSH) exposed; PostgreSQL **not** exposed publicly
@@ -28,6 +28,7 @@ is verifiable; do not tick an item without seeing the result.
 - [ ] `docker compose up -d` starts `db`, `app`, `backup`; `docker compose ps` shows healthy containers
 - [ ] `GET /healthz` returns `{"status":"ok","database":"ok"}` over HTTPS
 - [ ] Migrations applied on start (container logs show `migrations applied; reference data seeded`)
+- [ ] If this is an **upgrade** from v0.5.0: the per-component SI envelope and prior-consumption figures are re-entered after migration `0010`, and the opening-balance control totals are split per component (procedure in `docs/operations.md`); a fresh install has nothing to re-enter
 - [ ] `/setup` creates the first administrator; `/setup` is then unreachable
 - [ ] Sign in / sign out works; the session cookie is `Secure` (HTTPS) and `HttpOnly`
 - [ ] The audit trail records the member creation
@@ -35,7 +36,8 @@ is verifiable; do not tick an item without seeing the result.
 
 ## 3. Data and acceptance
 
-- [ ] UAT scenarios UAT-01…UAT-15 passed (`UAT-PLAN.md`), no release blockers
+- [ ] UAT scenarios UAT-01…UAT-25 passed (`UAT-PLAN.md`), no release blockers
+- [ ] Budget revisions, a closed-year correction, plan succession and the plan-data import walked once on the release candidate (UAT-18–UAT-25)
 - [ ] Opening balances loaded and signed off (`OPENING-BALANCE-LOAD.md`)
 - [ ] FY2027 plan built in the app and reviewed by the owner
 - [ ] Reports exported (CSV/XLSX) and accepted by finance
@@ -54,7 +56,8 @@ is verifiable; do not tick an item without seeing the result.
 ## 5. Handover and communication
 
 - [ ] `USER-GUIDE.md` handed to the team; a short walkthrough done
-- [ ] `docs/RELEASE-NOTES-0.5.0.md` shared with directors/finance (what is in scope, what is not)
+- [ ] `docs/RELEASE-NOTES-<version>.md` shared with directors/finance (what is in scope, what is not)
+- [ ] Screenshots refreshed for the release candidate at 1.0.0 (the `docs/checkpoints/` captures date from 2026-10-26; keep them as dated evidence, do not present them as the current UI)
 - [ ] Who raises defects and where (GitHub issues) communicated
 - [ ] Go/no-go recorded by the portfolio owner
 

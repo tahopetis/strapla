@@ -63,8 +63,11 @@ check green. Never tag a red or untested commit.
      --prerelease
    ```
 
-   Use `--prerelease` for a beta, release-candidate or other build that should not be presented as
-   the stable latest release.
+   While the `0.x` line is the supported line, releases are published as **normal releases**, not
+   pre-releases: there is no GA release for them to be pre-relative to, and marking them
+   `--prerelease` would leave GitHub's "Latest release" pointing at an older build. Reserve
+   `--prerelease` for a build that genuinely must not be presented as the newest supported release
+   (for example a one-off release candidate before a major version).
 6. **Verify** — pull the published image on a host (or run it locally) and check `/healthz`, sign-in,
    the header version (`v0.5.0 · <commit>`) and the migrations line in the container logs.
 7. **Announce** — share the release notes with the owner/directors, and note the pinned image tag.
@@ -98,9 +101,13 @@ migration must:
 - take a backup before upgrading production ([operations.md](operations.md));
 - not require a manual SQL step — if one is ever required, it is a release blocker, not a note.
 
-v0.5.0 adds five migrations (`0005`–`0009`) over the legacy `v2026.12.0`:
-`0005_opening_balance_reconciliation`, `0006_chief_smasher`, `0007_cold_ghost_rider`,
-`0008_foamy_ken_ellis` and `0009_gigantic_dark_phoenix`.
+The tree carries migrations `0000`–`0014`. `v2026.12.0` stopped at `0004`; `v0.5.0` added `0005`–
+`0009` (`0005_opening_balance_reconciliation`, `0006_chief_smasher`, `0007_cold_ghost_rider`,
+`0008_foamy_ken_ellis`, `0009_gigantic_dark_phoenix`); v0.7.0 adds `0010`–`0014` for budget revisions
+and the per-component envelope split (ADR-0006 §4–5), the carry-over ledger and close snapshots
+(ADR-0006 §2–3), their target index, and the reason-check/cache repair. Migration `0010` **drops**
+the single per-component envelope and prior-consumption columns; upgrading deployments must re-enter
+those figures (procedure in [operations.md](operations.md#upgrading-from-v050-the-per-component-si-envelope)).
 
 ## Version history
 
