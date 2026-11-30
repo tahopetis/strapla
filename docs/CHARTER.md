@@ -72,7 +72,7 @@ Today this is managed in spreadsheets. That makes four things hard:
 - Vendor master data beyond the amounts quoted for a project.
 - Per-vendor quote records; versioned contract values (latest value plus audit trail is used).
 - File attachments and uploads; documents are referenced by document number and link.
-- CSV import; opening balances and plan data are entered manually in v1.
+- Copy-forward of a previous year's plan data. CSV/XLSX import is limited to the create-only opening-balance load and a new draft year's annual programs, new projects and project year allocations; recurring ops items, commitments and spend entries are entered through the forms.
 - Bespoke PDF report layouts (print-friendly views produce PDF through the browser).
 - Authentication through external identity providers (local accounts in v1).
 - Read-only, editor, or viewer roles (every account is an administrator in v1).
@@ -334,7 +334,7 @@ Milestone order is deliberate: the funding model comes before execution, and mul
 - A10. The app is internal to the organisation; public access is out of scope.
 - A11. Authentication uses local email and password accounts; external identity providers are deferred.
 - A12. All money is whole Rupiah, stored as integers, with no rounding in storage.
-- A13. Plan data and opening balances are entered manually in v1; CSV import is deferred.
+- A13. A new fiscal year's plan data — annual programs, new projects and project year allocations — is imported from generated CSV/XLSX templates into a draft annual plan; the first plan's opening balances use the one-time opening-balance import. Both imports are create-only: no copy-forward, no update path, and recurring ops items, commitments and spend entries are entered through the forms.
 - A14. Documents are referenced by document number and link; file uploads are deferred.
 - A15. "Actual spend" is the realized record (for example when an invoice is booked); payment tracking is out of scope.
 - A16. The first in-app fiscal year is FY2027 and the opening balances are the signed-off bridge to the spreadsheets.

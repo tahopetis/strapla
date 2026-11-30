@@ -4,6 +4,7 @@ import {
   CUSTOM_FIELD_TYPES,
   parseCustomFieldValue,
 } from './custom-fields';
+import { isPlanImportDataSetId, type PlanImportDataSetId } from '@/lib/plan-import/field-list';
 import { parseRupiah, type Rupiah } from './money';
 
 /**
@@ -643,3 +644,24 @@ export type SpendCategoryCreateInput = z.infer<typeof spendCategoryCreateSchema>
 export type SpendCategoryRenameInput = z.infer<typeof spendCategoryRenameSchema>;
 export type SpendCategoryMoveInput = z.infer<typeof spendCategoryMoveSchema>;
 export type SpendCategoryStatusInput = z.infer<typeof spendCategoryStatusSchema>;
+
+// ---------------------------------------------------------------- plan data import (#110)
+
+/**
+ * The header of the recurring plan-data import (#110). The file is read by the
+ * action itself (a File is not a string field), so the schema validates the
+ * target annual plan, the data set, the required load reason and the
+ * validate/load intent; the data set guard is the field list's own, so a data
+ * set added to the lib layer is offered here without a second declaration.
+ */
+export const planImportFormSchema = z.object({
+  annualPlanId: idSchema,
+  dataSet: z.custom<PlanImportDataSetId>(
+    (value) => typeof value === 'string' && isPlanImportDataSetId(value),
+    'Choose a plan data set.',
+  ),
+  reference: requiredText('Load reason', 160),
+  intent: z.enum(['validate', 'load']),
+});
+
+export type PlanImportFormInput = z.infer<typeof planImportFormSchema>;

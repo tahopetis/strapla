@@ -86,6 +86,36 @@ kept for it.
   `spend_category`), shown in the audit trail as *Spend category added / renamed / reordered /
   deactivated / reactivated* (entity *Spend category*).
 
+**Recurring plan-data import** (#110)
+
+- A draft annual plan now offers **Import plan data** (`/plan/annual/{id}/import`), separate from the
+  one-time opening-balance wizard. It imports three data sets in dependency order — **annual
+  programs**, **projects** and **project year allocations** — each with a generated CSV/XLSX template,
+  an upload/validate step and one load per data set.
+- Templates come from a declared field list per data set and append the entity's active custom fields
+  as extra columns (the administrator's display name as the header); unknown columns are rejected, the
+  XLSX workbook carries `Instructions` and `Data` sheets, and files are capped at 10 MB.
+- Validation is all-or-nothing: every bad row is reported by physical line (spreadsheet row for XLSX)
+  with the rule broken, and one invalid row writes nothing. Referential rules cover the SI code, the
+  continuation program (same initiative, earlier year), the originating program, the project years
+  (inside the plan horizon), the allocation's program (same initiative as the project's originating
+  program) and duplicate allocations.
+- The import is create-only: it never updates or deletes, an existing program code in the target year,
+  an existing project code or an existing allocation for the project and year is refused with its line
+  and the existing record named, and duplicate keys inside one file fail the file.
+- The whole surface is refused while the target plan is not a draft, the previous fiscal year is
+  closed, or carry-over entries already target the year. The annual-programs load is additionally
+  refused once the year has live annual programs, and the project-year-allocations load once it has
+  live allocations, so each data set loads once; the projects load needs the imported programs and
+  refuses existing project codes per row.
+- The cycle is: import programs → projects → allocations, close the previous fiscal year (its carry
+  targets are the imported continuation programs), then activate the target year.
+- One transaction per data set, one audit entry per created record with the load reason
+  `Plan data — FY<year> import / <reference>`, custom-field values stored with the record, and a count
+  reported after the load. Nothing touches the close snapshot, the carry-over ledger or the carry-in
+  caches. Recurring ops items, commitments and spend are not importable; there is no copy-forward and
+  no schema change.
+
 ### Documentation
 
 - `docs/USER-GUIDE.md` §6.3 and §8.5 describe the correction workflow and what is still not
@@ -99,6 +129,12 @@ kept for it.
 - `docs/USER-GUIDE.md` §8.4 (Spend categories) and §10.1–§10.3 describe the administrator-managed
   category list and its refusals, and §12 drops the old fixed-list limitation; the in-app Help,
   `GLOSSARY.md` and `docs/REGRESSION.md` are updated to match (#107).
+- `docs/USER-GUIDE.md` §3.8 (Building a fiscal year with the import), §10.1 and §10.3 describe the
+  three data sets, their templates and refusals; §6.1, §9, §11 and §12 place the import before the
+  year close and drop the "only the opening balances can be imported" limitation.
+  `docs/OPENING-BALANCE-LOAD.md` notes the shared import framework, `docs/CHARTER.md` (A13 and the
+  out-of-scope list) drops "entered manually", and `docs/REGRESSION.md` adds the T2 plan-import coverage to the
+  `revisions.spec.ts` row (#110).
 
 ## [0.5.0] - 2026-11-22
 
