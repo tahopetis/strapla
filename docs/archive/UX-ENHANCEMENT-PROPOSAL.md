@@ -1,10 +1,14 @@
 # Proposal — customer experience enhancement
 
+> **Historical document (archived 2026-11-30).** The CX proposal for the December release. Its Phase C
+> items have shipped or been superseded by later work; the current product is described in the
+> [user guide](../USER-GUIDE.md) and the [docs index](../README.md).
+
 **Prepared:** 15 November 2026
 **For:** the portfolio owner (product owner and UAT tester), the engineering lead
 **Based on:** [USER-JOURNEY-REVIEW.md](USER-JOURNEY-REVIEW.md) — the full journey audit of the December release
 **Decisions recorded:** 16 November 2026 — decision log in §13; deferred capabilities in §15
-**Release constraint:** M2.5 acceptance is **18 December 2026** ([CHARTER.md](CHARTER.md#L296)). Five working weeks remain.
+**Release constraint:** M2.5 acceptance is **18 December 2026** ([CHARTER.md](../CHARTER.md#L296)). Five working weeks remain.
 
 ---
 
@@ -49,7 +53,7 @@ only reads its output. The design must serve the first two; the fourth never log
 | **The administrator** | Creates accounts, resets passwords, reads the audit trail | Account lifecycle without developer knowledge; an audit search that answers "who changed this?" |
 | **The director** (export consumer) | Receives CSV/XLSX and print packs | Nothing in-app; the exports must be self-explanatory |
 
-The v1 role model makes every account an administrator ([ADR-0004](adr/0004-audit-and-roles.md)), so the
+The v1 role model makes every account an administrator ([ADR-0004](../adr/0004-audit-and-roles.md)), so the
 owner and the administrator are often the same person. That raises the bar for destructive actions:
 there is no second pair of eyes in the product, so the product itself has to be careful.
 

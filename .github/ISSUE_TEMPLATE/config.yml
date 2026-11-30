@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/tahopetis/strapla/security/advisories/new
+    about: Use private vulnerability reporting — do not open a public issue for a security problem.
+  - name: Read the documentation
+    url: https://github.com/tahopetis/strapla/blob/main/docs/README.md
+    about: The user guide, operations, data model, regression and release policy.

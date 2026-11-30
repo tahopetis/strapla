@@ -1,5 +1,9 @@
 # Strapla — user journey review
 
+> **Historical document (archived 2026-11-30).** The journey review that fed the December customer
+> experience work. It describes the product as it stood when it was written and is kept as a record;
+> current behaviour is in the [user guide](../USER-GUIDE.md) and the [docs index](../README.md).
+
 **Scope:** the whole product, end to end — first run, plan build, funding, execution, close, reports, administration.
 **Method:** source and content review of all 25 routes, the shared shell and form components, and the UAT / opening-balance plans. No runtime: this host has no PostgreSQL and no installed dependencies, so nothing was rendered or clicked. Findings are about structure, copy and interaction design, not pixels.
 **Skill basis:** `design-taste-frontend` (tasteskill 2.5). Its shipping gate is for pages this skill builds; no page was built here, so there is no `GATE:` line. The rules that transfer to an internal business app — one job per screen, plain copy, honest affordances, equal edges, motion that answers the pointer, 390 px, keyboard and screen-reader basics — are used as the rubric in §5. The marketing-specific rules (photographs, heroes, shader scenes, dealt moments, palettes) do not apply and are marked N/A in Appendix C.

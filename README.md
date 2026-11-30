@@ -1,65 +1,112 @@
 # Strapla
 
-IT portfolio management: plan it, fund it, execute it, spend it, and report it in one place.
+**IT portfolio management: plan it, fund it, execute it, spend it, and report it in one place.**
 
-Built from the project charter ([`docs/CHARTER.md`](docs/CHARTER.md)) and the architecture decisions in [`docs/adr/`](docs/adr/). The domain vocabulary is [`GLOSSARY.md`](GLOSSARY.md); the target schema is [`docs/data-model.md`](docs/data-model.md).
+[![ci](https://github.com/tahopetis/strapla/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/tahopetis/strapla/actions/workflows/ci.yml)
+[![security-gate](https://github.com/tahopetis/strapla/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/tahopetis/strapla/actions/workflows/security.yml)
+[![codeql](https://github.com/tahopetis/strapla/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/tahopetis/strapla/actions/workflows/codeql.yml)
+[![image-scan](https://github.com/tahopetis/strapla/actions/workflows/image-scan.yml/badge.svg?branch=main)](https://github.com/tahopetis/strapla/actions/workflows/image-scan.yml)
+[![release](https://img.shields.io/github/v/release/tahopetis/strapla?include_prereleases&label=release)](https://github.com/tahopetis/strapla/releases)
+[![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-## Status
+Strapla is the single source of truth for a five-year IT portfolio. The plan is funded top-down —
+strategic initiative envelope, then annual program budget, then project-year allocation — and every
+Rupiah of commitment and spend is attributable to the project, program, initiative and fiscal year it
+belongs to. Money crosses fiscal years on an append-only ledger, not in a spreadsheet.
 
-**v0.5.0 (beta)** — released 2026-11-22. The full loop works end to end: plan it, fund it, execute
-it, close the year, and report it.
+It is built for the people who run the portfolio, not for a procurement suite: one administrator role,
+forms that fit the way the plan is actually reviewed, and reports finance can export to CSV/XLSX or
+print.
 
-| Milestone | State |
+- **Public beta.** The latest published release is **v0.5.0**; the **v0.7.0** release is in
+  preparation on `main`. The `0.x` line is the supported beta — releases may add, change or remove
+  behaviour (see [versioning](docs/VERSIONING.md)).
+- **Self-hosted.** One Docker Compose stack: the app, PostgreSQL 18 and a nightly backup container.
+  Multi-arch images (`linux/amd64`, `linux/arm64`) are published to public GHCR.
+- **Auditable by construction.** Every mutation writes an audit entry in the same transaction. There
+  are no hard deletes: cancellation is a void with a reason, and a closed year is corrected through a
+  reasoned, audited correction path.
+
+## What it does
+
+| Area | Capabilities |
 | --- | --- |
-| **M0 Skeleton** | Done: Next.js 16 + PostgreSQL 18 + Drizzle, sessions and local auth, audit plumbing, CI, Docker images, deployment and restore drill |
-| **M1 Plan** | Done: strategic plan and SIs, annual plans, programs with continuation, projects with ijin prinsip, recurring ops, opening balances, E2E happy path |
-| **M2 Funding** | Done: project year allocations, balances and flag engine, pricing chain/contract value, reports with CSV/XLSX exports and print views |
-| **M2.5 Insight** | Done: administrator accounts, audit trail, UAT plan, opening-balance load workplan and go-live checklist |
-| **M3 Execution** | Done: commitments, spend entries and settlement (partial, cross-year, prior-year opening and post-close treatment) |
-| **M4 Multi-year** | Done: year close + carry-over, closed-year locks, program threads |
-| **M5 Insight** | Done: portfolio dashboard, audit search + CSV export, reporting polish |
+| **Plan** | Five-year strategic plan and initiatives with per-component envelopes; annual plans; annual programs with continuation threads; projects with ijin prinsip, submitted price and final deal price; recurring operations; project-year allocations with a full-life view |
+| **Fund** | Top-down allocation against available budget at every level; BR-2/BR-7/BR-8/BR-9/BR-18 funding flags; in-year budget revisions (`REV-<FY>-<nnn>`) with signed per-component lines and decision references; effective budget = initial + posted deltas |
+| **Execute** | Commitments, spend entries and partial or full settlement — including prior-year opening settlement, cross-year settlement and post-close settlement with an explicit treatment per transaction |
+| **Close** | Year close with carry-over: a per-entity, per-component close snapshot; an append-only carry-over ledger as the single source of carry-in; typed zero carry and reasoned partial carry; the end-year **final close**; read-only closed-year reports with corrections markers |
+| **Multi-year** | Program continuation and carry-in provenance; closed-year locks with the audited **Correct record** path; strategic plan succession — archive a finished plan and create its successor |
+| **Data in** | Opening-balance import (CSV/XLSX) with control totals and a signed-off reconciliation; recurring plan-data import for a new fiscal year (programs, projects, allocations) that is create-only and all-or-nothing |
+| **Insight** | Four reports (annual plan, budget vs actual, project register, SI five-year) with CSV/XLSX exports, print views, custom-field columns and filters; portfolio dashboard; audit search |
+| **Admin** | Administrator accounts and sessions, custom fields per entity, spend categories, audit trail, in-app help |
 
-The issue tracker holds the work breakdown; milestones mirror the charter. The app has an in-app
-**Help** page with the quick guide; the full guide is [docs/USER-GUIDE.md](docs/USER-GUIDE.md).
+## Architecture
 
-Release documents: [CHANGELOG](CHANGELOG.md), [v0.5.0 release notes](docs/RELEASE-NOTES-0.5.0.md),
-[versioning and release process](docs/VERSIONING.md), [UAT plan](docs/UAT-PLAN.md),
-[opening-balance load](docs/OPENING-BALANCE-LOAD.md), [go-live checklist](docs/GO-LIVE-CHECKLIST.md),
-[operations](docs/operations.md).
+```mermaid
+flowchart LR
+  B["Browser<br/>React 19 · App Router"] --> N["Next.js 16 server<br/>RSC · server actions · route handlers"]
+  N --> D["src/domain<br/>pure money and funding rules"]
+  N --> S["src/server<br/>auth · sessions · audit · actions"]
+  S --> P[("PostgreSQL 18<br/>Drizzle ORM · forward-only migrations")]
+  D -.unit tested.-> V["Vitest"]
+  B -.end-to-end.-> E["Playwright"]
+```
 
-## Images, versions and updates
+- **One deployment unit.** The Next.js app talks to PostgreSQL through Drizzle; migrations run on
+  container start (`scripts/migrate.mjs`), so an upgrade is a pull and a restart.
+- **Money is whole Rupiah integers** and all arithmetic lives in `src/domain`, framework-free and unit
+  tested. `src/lib` holds formatting and the CSV/XLSX adapters; `src/server` holds authentication,
+  sessions, the audit trail and the server actions.
+- **The database is the ledger of record.** Carry-in is derived from `carry_over_entries`, closed-year
+  figures are frozen in `close_snapshots`, and the `carry_in_*` columns are guarded caches of the
+  ledger rather than independent inputs.
 
-Strapla follows [Semantic Versioning](https://semver.org/) (`MAJOR.MINOR.PATCH`); the `0.x` line is
-the public beta. Releases are tagged `vMAJOR.MINOR.PATCH`; the current release is **v0.5.0**. The
-policy, the release checklist and the hotfix procedure are in
-[docs/VERSIONING.md](docs/VERSIONING.md).
+```mermaid
+flowchart TD
+  SI["Strategic initiative<br/>capex / opex envelope"] --> PROG["Annual program budget<br/>initial + revisions"]
+  PROG --> ALLOC["Project-year allocation<br/>capex / opex"]
+  ALLOC --> COMMIT["Commitments"]
+  COMMIT --> SPEND["Spend entries + settlement"]
+  SPEND --> REM["Remaining = allocation + carry-in<br/>− open commitments − spend"]
+  ALLOC --> SNAP["Close snapshot<br/>available = carried + not carried"]
+  SNAP --> LEDGER[("carry-over ledger")]
+  LEDGER --> NEXT["Next year's carry-in<br/>(program / allocation)"]
+  NEXT --> PROG
+```
 
-GitHub Actions builds and publishes the multi-arch image (`linux/amd64`, `linux/arm64`) for
-`ghcr.io/tahopetis/strapla`:
+## Quick start
 
-- `latest` — the current `main` build (not necessarily the newest release)
-- `sha-<commit>` — one immutable tag per commit
-- `0.5.0` / `0.5` — the v0.5.0 release (SemVer image tags carry no `v` prefix)
+With Docker and Docker Compose installed:
 
-The legacy calendar tag `v2026.12.0` is still published as `2026.12.0` / `2026.12`; it is
-superseded by v0.5.0. See the [changelog](CHANGELOG.md) for the release history.
+```bash
+curl -fsSLO https://raw.githubusercontent.com/tahopetis/strapla/main/docker-compose.yml
+cat > .env <<'EOF'
+POSTGRES_PASSWORD=change-me
+APP_BASE_URL=http://localhost:3000
+STRAPLA_TAG=0.5.0
+EOF
+docker compose pull app
+docker compose up -d
+```
 
-The running build is shown in the app header (version · commit), so you can always see which image is live.
+Then open <http://localhost:3000>. On a fresh database `/setup` creates the first administrator; it is
+unavailable once an account exists. `GET /healthz` reports the app and database status and backs the
+container health check.
 
-Update a deployment to the newest published image (this matters when a host has an older image
-cached — Docker Compose reuses a local image and will not pull by itself):
+To update a deployment to the newest published image (Compose reuses a cached image and will not pull
+by itself):
 
 ```bash
 docker compose pull app
 docker compose up -d --force-recreate app
 ```
 
-To pin a release, set `STRAPLA_TAG=0.5.0` in `.env`. The image is published publicly, so pulling
-needs no registry login.
+Set `STRAPLA_TAG` to a release (`0.7.0`) or a `sha-<commit>` tag to pin. The running build is shown in
+the app header as *version · commit*.
 
 ## Local development
 
-Requires Node 24 or later (CI and the container use Node 26 LTS), pnpm 11 and Docker.
+Requires **Node 24 or later** (CI and the container use Node 26 LTS), **pnpm 11** and **Docker**.
 
 ```bash
 pnpm install
@@ -69,85 +116,97 @@ pnpm db:migrate               # apply the committed migrations
 pnpm dev                      # http://localhost:3000
 ```
 
-When the Drizzle schema changes: `pnpm db:generate` creates a new migration in `drizzle/` (commit it), then `pnpm db:migrate` applies it.
-
-First visit: `/setup` creates the first administrator (only when no users exist), then sign in.
-
 ### Commands
 
 | Command | Purpose |
 | --- | --- |
 | `pnpm dev` | Development server |
-| `pnpm build` | Production build |
-| `pnpm start` | Start the production build |
-| `pnpm typecheck` | TypeScript, no emit |
-| `pnpm lint` | ESLint |
-| `pnpm copy:guard` | Copy guard: fails on milestone IDs, hard-coded fiscal years and unlisted ADR/BR references in page/component copy |
-| `pnpm test` | Vitest unit tests (domain and helpers) |
-| `pnpm opening:template <data-set> --closing-fiscal-year <year> [--format csv\|xlsx]` | Generate an opening-balance import template |
+| `pnpm build` / `pnpm start` | Production build and start |
+| `pnpm typecheck` / `pnpm lint` | TypeScript (no emit) and ESLint |
+| `pnpm copy:guard` | Fails on milestone IDs, hard-coded fiscal years and unlisted ADR/BR references in page copy |
+| `pnpm test` | Vitest unit tests (domain, import/export, server-action suites) |
+| `pnpm e2e` | Playwright end-to-end suite (needs a fresh, migrated database — see [regression](docs/REGRESSION.md)) |
+| `pnpm db:generate` / `pnpm db:migrate` | Generate a migration from the schema / apply pending migrations |
+| `pnpm opening:template <data-set> --closing-fiscal-year <year>` | Opening-balance import template (CSV/XLSX) |
 | `pnpm opening:validate <data-set> <file>` | Dry-run an opening-balance import file (no writes) |
-| `pnpm db:generate` | Generate a migration from the Drizzle schema |
-| `pnpm db:migrate` | Apply pending migrations (`scripts/migrate.mjs`) |
-| `pnpm e2e` | Playwright end-to-end tests (needs a fresh database; see below) |
 
-### End-to-end tests
+### Database changes
 
-Playwright drives the app against a fresh database. The suite has three tiers: the foundation journey that builds the portfolio, the rule specs (voids, edits, settlement, closed-year locks, close, reports and exports, flags, members and audit, auth) and a read-only sweep of every route.
+When the Drizzle schema in `src/db/schema.ts` changes, run `pnpm db:generate` to create a migration in
+`drizzle/`, commit it with the change, and confirm the app still migrates from an empty database.
+Migrations are forward-only and run automatically at container start.
 
-```bash
-docker compose exec -T db psql -U strapla -d postgres -c 'CREATE DATABASE strapla_e2e'
-DATABASE_URL=postgres://strapla:strapla@localhost:5432/strapla_e2e pnpm db:migrate
-DATABASE_URL=postgres://strapla:strapla@localhost:5432/strapla_e2e pnpm e2e
-```
+## Testing
 
-The database must have no users — the suite starts at `/setup`. Re-create it between runs; `e2e/support/global-setup.ts` refuses a database that already has an account.
-
-`ci.yml` runs the foundation journey and the read-only sweep on every pull request — not the rule specs. The **regression** workflow (`.github/workflows/regression.yml`) is dispatched on demand before a release and runs every tier, with tier selection, artifact uploads and a per-test job summary; see [`docs/REGRESSION.md`](docs/REGRESSION.md) for the trigger commands, the tier/project mapping, the coverage map and the known gaps.
-
-### Docker
-
-```bash
-docker compose up -d db        # database only, for local development
-docker compose up -d           # full stack (pulls the published GHCR image)
-docker compose build app       # build the app image locally
-```
-
-Images are multi-arch (`linux/amd64`, `linux/arm64`) published to public GHCR on `main`; see [`docs/operations.md`](docs/operations.md).
-
-## Layout
-
-```
-src/
-├── app/              Next.js App Router routes (auth pages, protected shell, /healthz)
-├── db/               Drizzle schema and client
-├── domain/           Pure money and funding rules (framework-free, unit tested)
-├── lib/              Display formatting and CSV/XLSX import/export adapters
-└── server/           Auth, sessions, audit trail, server actions
-docs/                 Charter, ADRs, data model, operations
-drizzle/              Generated SQL migrations (committed)
-scripts/migrate.mjs   Migration runner used at container start
-scripts/opening-import.ts  Opening-balance import CLI (template, dry run, field list)
-```
-
-## Conventions
-
-- Money is whole Rupiah integers; all money arithmetic lives in `src/domain` (ADR-0003).
-- File I/O and Excel/CSV adapters live in `src/lib`; `src/domain` stays framework-free.
-- Every mutation writes an audit entry in the same transaction (ADR-0004).
-- No hard deletes: cancellation is a void status with a reason.
-- Planning artifacts and issues are the source of truth; code follows them.
+- **Unit and action tests** — `pnpm test`. Pure domain rules, import parsers and loaders, carry-ledger
+  invariants and the server-action suites.
+- **End-to-end** — `pnpm e2e` drives the real app against a fresh database in four Playwright
+  projects: the foundation journey (`t1`), the rule specs (`t2`), a read-only sweep of every route
+  (`t3`) and the plan-succession journey (`t4`, always last). See [`docs/REGRESSION.md`](docs/REGRESSION.md).
+- **CI** runs typecheck, lint, the copy guard, unit tests, the production build, the security gate and
+  the foundation and sweep projects on every pull request. The **full regression** is dispatched on
+  demand before a release: `gh workflow run regression.yml -f tier=all`.
 
 ## Security
 
-Every pull request and push runs a closed-by-default `security-gate` (secrets,
-dependencies, SAST, container/IaC configuration) plus CodeQL, dependency
-review and a blocking Trivy CVE scan of the container image. GitHub secret
-scanning and push protection are enabled on the repository. The contract is
-[`docs/agents/security.md`](docs/agents/security.md).
+Every pull request and push runs a closed-by-default security gate (secrets, dependency CVEs, SAST,
+container/IaC configuration) beside CodeQL, dependency review and a blocking Trivy scan of the
+container image. Findings at medium and above block a merge; waivers live in `ci/` with a reason and
+an expiry. GitHub secret scanning and push protection are enabled on the repository.
 
-To report a vulnerability, use GitHub's private vulnerability reporting — see
-[`SECURITY.md`](SECURITY.md).
+The contract — gate semantics, merge protection, waiver policy — is
+[`docs/agents/security.md`](docs/agents/security.md). To report a vulnerability, use GitHub's private
+vulnerability reporting ([`SECURITY.md`](SECURITY.md)); do not open a public issue.
+
+## Operations
+
+Deployment, the backup/restore drill, upgrade and rollback procedures, and the go-live checklist are
+in [`docs/operations.md`](docs/operations.md) and
+[`docs/GO-LIVE-CHECKLIST.md`](docs/GO-LIVE-CHECKLIST.md).
+
+## Project status
+
+All planned milestones are complete; the `0.x` line is the public beta and `1.0.0` marks general
+availability once owner UAT and the go-live checklist are signed off.
+
+| Milestone | State |
+| --- | --- |
+| **M0 Skeleton** | Done: stack, authentication and sessions, audit plumbing, CI, container images, deployment and restore drill |
+| **M1 Plan** | Done: strategic plan and initiatives, annual plans, programs with continuation, projects with ijin prinsip, recurring ops, opening balances, end-to-end journey |
+| **M2 Funding** | Done: project-year allocations, balances and flags, pricing chain and contract value, reports with CSV/XLSX and print |
+| **M2.5 Insight** | Done: administrator accounts, audit trail, UAT plan, opening-balance load, go-live checklist |
+| **M3 Execution** | Done: commitments, spend and settlement — partial, cross-year, prior-year opening and post-close treatment |
+| **M4 Multi-year** | Done: year close and carry-over ledger, closed-year locks and audited corrections, program threads |
+| **M5 Insight** | Done: portfolio dashboard, audit search, reporting polish |
+
+Work delivered after M5 (ADR-0006, ADR-0007, ADR-0008): in-year budget revisions and the per-component
+envelope, the carry-over ledger and close snapshots, closed-year audited corrections, administrator-
+managed spend categories, the recurring plan-data import, and strategic plan succession with the
+end-year final close.
+
+## Documentation
+
+| Document | What it covers |
+| --- | --- |
+| [`docs/CHARTER.md`](docs/CHARTER.md) | The project and product charter: problem, scope, rules, milestones |
+| [`GLOSSARY.md`](GLOSSARY.md) | The domain vocabulary (BR-1…BR-24, funding and close terms) |
+| [`docs/adr/`](docs/adr/) | Architecture decision records 0001–0008: stack, authentication and deployment, funding and settlement, audit and roles, CodeQL merge protection, carry-in and revisions, corrections, succession |
+| [`docs/data-model.md`](docs/data-model.md) | Tables, enumerations and the derived-vs-stored rules |
+| [`docs/USER-GUIDE.md`](docs/USER-GUIDE.md) | The administrator's guide, also available in-app as **Help** |
+| [`docs/REGRESSION.md`](docs/REGRESSION.md) | The Playwright regression: tiers, coverage map, known gaps |
+| [`docs/VERSIONING.md`](docs/VERSIONING.md) | SemVer policy, release checklist, hotfix procedure |
+| [`CHANGELOG.md`](CHANGELOG.md) · [`docs/RELEASE-NOTES-0.5.0.md`](docs/RELEASE-NOTES-0.5.0.md) | Release history and the last published release notes |
+| [`docs/operations.md`](docs/operations.md) | Deployment, backup/restore, upgrades, troubleshooting |
+| [`docs/GO-LIVE-CHECKLIST.md`](docs/GO-LIVE-CHECKLIST.md) · [`docs/UAT-PLAN.md`](docs/UAT-PLAN.md) | Production go-live and acceptance |
+| [`docs/OPENING-BALANCE-LOAD.md`](docs/OPENING-BALANCE-LOAD.md) | Loading and reconciling the pre-app figures |
+| [`docs/agents/`](docs/agents/) | Working agreements: issue tracker, triage labels, domain docs, security |
+
+## Contributing
+
+Contributions are welcome. Read [`CONTRIBUTING.md`](CONTRIBUTING.md) first: it describes the local
+setup, the pull-request gate, the test expectations and the documentation that must move with a
+behaviour change. Security issues go through [`SECURITY.md`](SECURITY.md), never a public issue.
 
 ## License
 
-MIT. See [`LICENSE`](LICENSE).
+MIT — see [`LICENSE`](LICENSE).
