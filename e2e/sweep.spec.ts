@@ -167,6 +167,12 @@ test('sweeps reports, administration and help routes @t3', async ({ page }) => {
   await expect(page.getByText('Procurement method').first()).toBeVisible();
   await expect(page.getByRole('list', { name: 'Active fields' }).first()).toBeVisible();
 
+  await page.goto('/admin/spend-categories');
+  await expect(
+    page.getByRole('heading', { name: 'Spend categories', exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Spend categories' })).toBeVisible();
+
   await page.goto('/help');
   await expect(page.getByRole('heading', { name: 'Help & user guide', exact: true })).toBeVisible();
   await expect(page.getByText('Is there a default username or password?')).toBeVisible();

@@ -36,7 +36,13 @@ export type AuditAction =
    * correction banner, the report markers and the close receipt notice can all
    * read it straight from the trail.
    */
-  | 'correction';
+  | 'correction'
+  /** The administrator-managed spend-category list (BR-22, issue #107). */
+  | 'spend_category_create'
+  | 'spend_category_update'
+  | 'spend_category_reorder'
+  | 'spend_category_deactivate'
+  | 'spend_category_reactivate';
 
 export interface AuditInput {
   actorUserId: string | null;

@@ -22,12 +22,18 @@ const ACTION_LABELS: Readonly<Record<string, string>> = {
   revision_post: 'Budget revision posted',
   revision_decision: 'Budget revision decision recorded',
   correction: 'Corrected after close',
+  spend_category_create: 'Spend category added',
+  spend_category_update: 'Spend category renamed',
+  spend_category_reorder: 'Spend category reordered',
+  spend_category_deactivate: 'Spend category deactivated',
+  spend_category_reactivate: 'Spend category reactivated',
 };
 
 const ENTITY_TYPE_LABELS: Readonly<Record<string, string>> = {
   custom_field: 'Custom field',
   report_preference: 'Report preference',
   budget_revision: 'Budget revision',
+  spend_category: 'Spend category',
 };
 
 export function auditActionLabel(action: string): string {
