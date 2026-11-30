@@ -85,14 +85,14 @@ export function planImportGuardError(
     return `FY${input.fiscalYear} already has ${plural(
       input.liveProgramCount,
       'annual program',
-    )}. The plan-data import only fills an empty fiscal year.`;
+    )}. The annual-programs load runs once, before the year has programs.`;
   }
 
   if (input.dataSet === 'project-year-allocations' && input.liveAllocationCount > 0) {
     return `FY${input.fiscalYear} already has ${plural(
       input.liveAllocationCount,
       'project year allocation',
-    )}. The plan-data import only fills an empty fiscal year.`;
+    )}. The project-year-allocations load runs once, before the year has allocations.`;
   }
 
   return null;

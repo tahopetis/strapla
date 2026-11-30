@@ -116,24 +116,45 @@ function buildContext(overrides: Partial<PlanImportContext> = {}): PlanImportCon
         siId: SI_ONE,
       },
     ],
+    [
+      'PRJ-VOIDED-ALLOC',
+      {
+        id: 'proj-voided-alloc',
+        code: 'PRJ-VOIDED-ALLOC',
+        startFiscalYear: 2027,
+        endFiscalYear: 2029,
+        originatingProgramId: 'prog-2027-1',
+        siId: SI_ONE,
+      },
+    ],
   ]);
 
   return {
     annualPlanId: ANNUAL_PLAN_ID,
     fiscalYear: FY,
-    planId: 'plan-1',
     planStartFiscalYear: 2026,
     planEndFiscalYear: 2030,
-    initiativeCodes: new Set(['SI-01', 'SI-02']),
     initiativeIdByCode: new Map([
       ['SI-01', SI_ONE],
       ['SI-02', SI_TWO],
     ]),
     programsByCode,
     targetProgramCodes: new Set(['PRG-2028-001', 'PRG-2028-002']),
-    existingProjectCodes: new Set(['PRJ-OLD', 'PRJ-ALLOCATED', 'PRJ-PAST']),
+    // The unique indexes are not partial: a voided row still owns its code (and
+    // the project's allocation key), but it is never a valid live reference.
+    occupiedProgramCodes: new Set([
+      'PRG-2028-001',
+      'PRG-2028-002',
+      'PRG-2028-VOID',
+    ]),
+    existingProjectCodes: new Set([
+      'PRJ-OLD',
+      'PRJ-ALLOCATED',
+      'PRJ-PAST',
+      'PRJ-VOIDED-ALLOC',
+    ]),
     projectsByCode,
-    projectCodesWithTargetAllocation: new Set(['PRJ-ALLOCATED']),
+    occupiedAllocationProjectCodes: new Set(['PRJ-ALLOCATED', 'PRJ-VOIDED-ALLOC']),
     ...overrides,
   };
 }
@@ -225,7 +246,7 @@ describe('planPlanImport: annual programs', () => {
       {
         line: 2,
         column: 'Code',
-        message: 'Code may only contain letters, digits and hyphens (at most 40).',
+        message: 'Program code may only contain letters, digits and hyphens.',
       },
     ]);
   });
@@ -271,6 +292,36 @@ describe('planPlanImport: annual programs', () => {
       column: 'Code',
       message: 'Program code PRG-2028-010 already exists in FY2028.',
     });
+  });
+
+  it('plans fresh codes when the target year held only voided programs', () => {
+    // The unique index is not partial: only the voided code is occupied, so a
+    // fresh code still plans while the voided record stays out of every lookup.
+    const result = planPlanImport('annual-programs', [programRow()], buildContext({
+      targetProgramCodes: new Set<string>(),
+      occupiedProgramCodes: new Set(['PRG-2028-VOID']),
+      programsByCode: new Map(),
+    }));
+
+    expect(result.errors).toEqual([]);
+    expect(programs(result)[0]?.values.code).toBe('PRG-2028-010');
+  });
+
+  it('rejects a code that a voided program still owns in the target year', () => {
+    const result = planPlanImport(
+      'annual-programs',
+      [programRow(2, { code: 'PRG-2028-VOID' })],
+      buildContext(),
+    );
+
+    expect(result.plan).toBeUndefined();
+    expect(result.errors).toEqual([
+      {
+        line: 2,
+        column: 'Code',
+        message: 'Program code PRG-2028-VOID already exists in FY2028.',
+      },
+    ]);
   });
 
   it('rejects an unknown strategic initiative code', () => {
@@ -376,6 +427,30 @@ describe('planPlanImport: annual programs', () => {
         message: 'Capex budget (Rp) must be a whole, non-negative number.',
       },
     ]);
+  });
+
+  it('rejects notes longer than the program form accepts', () => {
+    const result = planPlanImport(
+      'annual-programs',
+      [programRow(2, { notes: 'x'.repeat(2001) })],
+      buildContext(),
+    );
+
+    expect(result.plan).toBeUndefined();
+    expect(result.errors).toEqual([
+      { line: 2, column: 'Notes', message: 'Must be at most 2000 characters.' },
+    ]);
+  });
+
+  it('stores the form-trimmed text value', () => {
+    const result = planPlanImport(
+      'annual-programs',
+      [programRow(2, { name: '  Platform modernisation  ' })],
+      buildContext(),
+    );
+
+    expect(result.errors).toEqual([]);
+    expect(programs(result)[0]?.values.name).toBe('Platform modernisation');
   });
 
   it('reports every bad row, with its physical line', () => {
@@ -661,6 +736,75 @@ describe('planPlanImport: projects', () => {
     ]);
   });
 
+  it('requires the project life to contain the target fiscal year', () => {
+    // The form requires the originating program's fiscal year to fall inside the
+    // project's life; an import's origin is always the target year.
+    const result = planPlanImport(
+      'projects',
+      [projectRow(2, { startFiscalYear: 2029, endFiscalYear: 2030 })],
+      buildContext(),
+    );
+
+    expect(result.plan).toBeUndefined();
+    expect(result.errors).toEqual([
+      {
+        line: 2,
+        column: 'Start fiscal year',
+        message:
+          'The project must be active in FY2028 because its originating program is in that year.',
+      },
+    ]);
+  });
+
+  it('rejects an owner longer than the project form accepts', () => {
+    const result = planPlanImport(
+      'projects',
+      [projectRow(2, { owner: 'x'.repeat(161) })],
+      buildContext(),
+    );
+
+    expect(result.plan).toBeUndefined();
+    expect(result.errors).toEqual([
+      { line: 2, column: 'Owner', message: 'Must be at most 160 characters.' },
+    ]);
+  });
+
+  it('rejects an ijin document number longer than the project form accepts', () => {
+    const result = planPlanImport(
+      'projects',
+      [
+        projectRow(2, {
+          ijinDocumentNumber: 'x'.repeat(121),
+          ijinApprovedAmount: 900,
+        }),
+      ],
+      buildContext(),
+    );
+
+    expect(result.plan).toBeUndefined();
+    expect(result.errors).toEqual([
+      {
+        line: 2,
+        column: 'Ijin prinsip document number',
+        message: 'Must be at most 120 characters.',
+      },
+    ]);
+  });
+
+  it('stores the form-trimmed owner and external reference', () => {
+    const result = planPlanImport(
+      'projects',
+      [projectRow(2, { owner: '  Network Manager  ', externalReference: ' DIPA-1 ' })],
+      buildContext(),
+    );
+
+    expect(result.errors).toEqual([]);
+    expect(projects(result).projects[0]?.values).toMatchObject({
+      owner: 'Network Manager',
+      externalReference: 'DIPA-1',
+    });
+  });
+
   it('rejects a negative money column defensively', () => {
     const result = planPlanImport(
       'projects',
@@ -844,6 +988,25 @@ describe('planPlanImport: project year allocations', () => {
     ]);
   });
 
+  it('rejects a project whose allocation in the target year is voided', () => {
+    // The unique index is not partial: a voided allocation still owns the key,
+    // so the import reports the collision by line instead of failing on insert.
+    const result = planPlanImport(
+      'project-year-allocations',
+      [allocationRow(2, { projectCode: 'PRJ-VOIDED-ALLOC' })],
+      buildContext(),
+    );
+
+    expect(result.plan).toBeUndefined();
+    expect(result.errors).toEqual([
+      {
+        line: 2,
+        column: 'Project code',
+        message: 'Project PRJ-VOIDED-ALLOC already has an allocation in FY2028.',
+      },
+    ]);
+  });
+
   it('rejects a project allocated twice inside the same file', () => {
     const result = planPlanImport(
       'project-year-allocations',
@@ -874,6 +1037,19 @@ describe('planPlanImport: project year allocations', () => {
         column: 'Opex allocation (Rp)',
         message: 'Opex allocation (Rp) must be a whole, non-negative number.',
       },
+    ]);
+  });
+
+  it('rejects notes longer than the allocation form accepts', () => {
+    const result = planPlanImport(
+      'project-year-allocations',
+      [allocationRow(2, { notes: 'x'.repeat(2001) })],
+      buildContext(),
+    );
+
+    expect(result.plan).toBeUndefined();
+    expect(result.errors).toEqual([
+      { line: 2, column: 'Notes', message: 'Must be at most 2000 characters.' },
     ]);
   });
 

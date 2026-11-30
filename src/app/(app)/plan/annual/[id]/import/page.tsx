@@ -5,20 +5,14 @@ import { PlanImportWizard } from '@/components/plan/plan-import-wizard';
 import { PlanNav } from '@/components/plan-nav';
 import { Card, Flash, PageHeader, StatusBadge } from '@/components/ui';
 import {
+  PLAN_IMPORT_DATA_SET_ORDER,
   PLAN_IMPORT_DATA_SETS,
-  type PlanImportDataSetId,
 } from '@/lib/plan-import/field-list';
 import { isRecordId } from '@/lib/record-id';
 import { getPlanImportScene } from '@/server/plan/plan-import-queries';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Import plan data' };
-
-const DATA_SET_ORDER: readonly PlanImportDataSetId[] = [
-  'annual-programs',
-  'projects',
-  'project-year-allocations',
-];
 
 /**
  * The recurring plan-data import (issue #110): annual programs, projects and
@@ -70,9 +64,9 @@ export default async function PlanImportPage({
               {scene.guardError}
             </p>
             <p className="mt-4 text-sm text-slate-700">
-              The plan-data import fills an <strong>empty draft</strong> fiscal year before the previous
-              year is closed. Import the annual programs, the projects and their allocations, then close
-              the previous fiscal year, then activate this one when its budget is settled.
+              The plan-data import fills a <strong>draft</strong> fiscal year before the previous year
+              is closed. Import the annual programs, the projects and their allocations, then close the
+              previous fiscal year, then activate this one when its budget is settled.
             </p>
           </Card>
         ) : (
@@ -90,10 +84,10 @@ export default async function PlanImportPage({
 
           <Card
             title="Data sets"
-            description="Each data set loads once into this draft year. The import keeps the sets that are still empty."
+            description="Each data set loads once into this draft year. The import keeps the sets that have not been loaded yet."
           >
             <ul className="divide-y divide-slate-100 text-sm">
-              {DATA_SET_ORDER.map((id) => {
+              {PLAN_IMPORT_DATA_SET_ORDER.map((id) => {
                 const status = scene.dataSetStatus[id];
                 return (
                   <li key={id} className="flex flex-wrap items-start justify-between gap-3 py-3">

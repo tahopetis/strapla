@@ -290,6 +290,13 @@ const PROJECT_YEAR_ALLOCATION_FIELDS: readonly ImportField[] = [
   },
 ];
 
+/** The data sets in dependency order: programs → projects → allocations. */
+export const PLAN_IMPORT_DATA_SET_ORDER: readonly PlanImportDataSetId[] = [
+  'annual-programs',
+  'projects',
+  'project-year-allocations',
+];
+
 export const PLAN_IMPORT_DATA_SETS: Record<PlanImportDataSetId, PlanImportDataSet> = {
   'annual-programs': {
     id: 'annual-programs',
