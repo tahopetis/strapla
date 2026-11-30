@@ -2,11 +2,24 @@ import { expect, test, type Page } from '@playwright/test';
 import { rp } from './support/money';
 
 /**
- * Budget revisions (tier T2, #112 / ADR-0006 §4).
+ * Budget revisions and the plan-data import (tier T2, #112 / ADR-0006 §4 and
+ * #110).
  *
- * The spec owns its fiscal year: it creates and activates FY2030, so it never
- * depends on the year the close spec leaves active and never closes a year
- * another spec needs. It covers the acceptance path end to end:
+ * The spec owns its fiscal year: the plan-data import journey below creates the
+ * FY2030 draft and fills it through the generated CSV templates; the revision
+ * journey then activates that year. It never depends on the year the close spec
+ * leaves active and never closes a year another spec needs. The import test runs
+ * first (file order) and leaves FY2030 a draft; the revision journey opens that
+ * same year and also creates it itself when it is missing (`--grep`).
+ *
+ * The plan-data import covers the #110 cycle end to end: the three data sets in
+ * dependency order, the generated CSV/XLSX templates with the active custom-field
+ * columns, an invalid file that writes nothing and reports its bad rows by
+ * physical line, each valid load (programs with a continuation link, a project
+ * with its ijin prinsip and custom-field value, and the project year allocation),
+ * the occupied-year re-run guard and the not-a-draft surface guard.
+ *
+ * The revision coverage is the acceptance path end to end:
  *
  * 1. posting a revision on an active year, with the formal decision missing, so
  *    the register shows *awaiting decision reference* and recording the decision
@@ -29,10 +42,42 @@ const PROGRAMS = {
 };
 const SI_LABEL = 'SI-01 · Digital Workplace';
 
+/**
+ * The records the plan-data import fixtures create (e2e/fixtures/plan-import).
+ * The fixture files are static CSV, so their codes and the fiscal year are
+ * literals there: keep them in sync with REVISION_YEAR if the year ever moves.
+ */
+const IMPORT_REFERENCE = 'E2E-IMP-2030';
+const IMPORTED_PROGRAM = { code: 'PRG-2030-IMP-01', name: 'Imported network program' };
+const IMPORTED_SECOND_PROGRAM = { code: 'PRG-2030-IMP-02', name: 'Imported device program' };
+const IMPORTED_PROJECT = { code: 'PRJ-2030-IMP-01', name: 'Imported campus network' };
+const IMPORT_CONTINUATION_LABEL = 'Continues program PRG-2027-001 · Workplace Modernisation 2027';
+
 const openAnnualPlan = async (page: Page, year: number): Promise<void> => {
   await page.goto('/plan/annual');
   await page.locator('tbody tr', { hasText: `FY${year}` }).getByRole('link', { name: 'Open' }).click();
   await expect(page.getByRole('heading', { name: `FY${year} annual plan` })).toBeVisible();
+};
+
+/**
+ * Opens an annual plan, creating it from the register first when it is missing.
+ * The plan-data import test creates the FY2030 draft when both journeys run in
+ * file order; this keeps the revision journey runnable on its own (for example
+ * with --grep) and after a partial run. Returns the plan's URL.
+ */
+const ensureAnnualPlan = async (page: Page, year: number): Promise<string> => {
+  await page.goto('/plan/annual');
+  if ((await page.locator('tbody tr', { hasText: `FY${year}` }).count()) === 0) {
+    const form = page
+      .locator('form')
+      .filter({ has: page.getByRole('button', { name: 'Create annual plan' }) });
+    await form.locator('select[name="fiscalYear"]').selectOption(String(year));
+    await form.getByRole('button', { name: 'Create annual plan' }).click();
+    await expect(page.getByText(`Annual plan FY${year} created.`)).toBeVisible();
+  }
+  await page.locator('tbody tr', { hasText: `FY${year}` }).getByRole('link', { name: 'Open' }).click();
+  await expect(page.getByRole('heading', { name: `FY${year} annual plan` })).toBeVisible();
+  return page.url();
 };
 
 const activateAnnualPlan = async (page: Page, year: number): Promise<void> => {
@@ -129,19 +174,251 @@ const createFloorAllocation = async (page: Page): Promise<void> => {
   ).toBeVisible();
 };
 
+test('imports a draft fiscal year\'s plan data through the three templates @t2', async ({
+  page,
+}) => {
+  // Four template/upload/load cycles plus detours to the annual-plan, project and
+  // guard pages; the default 120 s cap is tight when a dev server recompiles a
+  // route on the way.
+  test.setTimeout(240_000);
+
+  // ------------------------------------------- the draft year and its surface
+  const annualPlanUrl = await ensureAnnualPlan(page, REVISION_YEAR);
+  const headerActions = page.getByRole('group', { name: 'Page header actions' });
+  await expect(headerActions.getByText('draft', { exact: true })).toBeVisible();
+  // The recurring plan import is offered only while this annual plan is a draft
+  // (#110): the surface replaces the opening-balance cut-over, which is final.
+  await expect(headerActions.getByRole('link', { name: 'Import plan data' })).toBeVisible();
+  await headerActions.getByRole('link', { name: 'Import plan data' }).click();
+  await expect(page.getByRole('heading', { name: 'Import plan data', exact: true })).toBeVisible();
+
+  const importForm = page
+    .locator('form')
+    .filter({ has: page.getByRole('button', { name: 'Validate file' }) });
+  const dataSetsCard = page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: 'Data sets', exact: true }) });
+  const dataSetRow = (title: string) => dataSetsCard.locator('li').filter({ hasText: title });
+
+  // ------------------------------------------ the three data sets in order
+  // A draft year whose previous year is still open accepts all three; each data
+  // set is filled by its own template, upload and load, in dependency order.
+  await expect(dataSetsCard.locator('li')).toHaveCount(3);
+  await expect(dataSetsCard.locator('li').nth(0)).toContainText('Annual programs');
+  await expect(dataSetsCard.locator('li').nth(1)).toContainText('Projects');
+  await expect(dataSetsCard.locator('li').nth(2)).toContainText('Project year allocations');
+  await expect(dataSetsCard.getByText('available', { exact: true })).toHaveCount(3);
+
+  // ------------------------------------------------- templates (CSV/XLSX)
+  const csvTemplateLink = importForm.getByRole('link', { name: 'CSV template' });
+  const xlsxTemplateLink = importForm.getByRole('link', { name: 'XLSX template' });
+  const csvHref = await csvTemplateLink.getAttribute('href');
+  const xlsxHref = await xlsxTemplateLink.getAttribute('href');
+  if (!csvHref || !xlsxHref) {
+    throw new Error('The import wizard did not render both template links.');
+  }
+
+  const csvResponse = await page.request.get(new URL(csvHref, page.url()).toString());
+  expect(csvResponse.status()).toBe(200);
+  expect(csvResponse.headers()['content-type']).toContain('text/csv');
+  const programsTemplate = await csvResponse.text();
+  // The generated template is the fixture contract: the declared money headers
+  // and the load-reason convention every created record's audit entry carries.
+  expect(programsTemplate).toContain('Capex budget (Rp)');
+  expect(programsTemplate).toContain(`Plan data — FY${REVISION_YEAR} import / <reference>`);
+
+  const xlsxResponse = await page.request.get(new URL(xlsxHref, page.url()).toString());
+  expect(xlsxResponse.status()).toBe(200);
+  expect(xlsxResponse.headers()['content-type']).toContain('spreadsheetml');
+
+  // The projects template appends the active custom-field columns from the
+  // registry, so the seeded Procurement method is importable as a column
+  // (Administration → Custom fields is the runtime source of truth).
+  await importForm.locator('select[name="dataSet"]').selectOption('projects');
+  await expect(csvTemplateLink).toHaveAttribute('href', /dataSet=projects/);
+  const projectsCsvHref = await csvTemplateLink.getAttribute('href');
+  if (!projectsCsvHref) throw new Error('The projects CSV template link has no href.');
+  const projectsTemplateResponse = await page.request.get(
+    new URL(projectsCsvHref, page.url()).toString(),
+  );
+  expect(projectsTemplateResponse.status()).toBe(200);
+  expect(await projectsTemplateResponse.text()).toContain('Procurement method');
+
+  // -------------------------------- an invalid file writes nothing (#110)
+  // The header, the code and the amounts are valid; the strategic initiative
+  // code does not exist. The whole file is refused by physical line and the year
+  // stays empty.
+  await importForm.locator('select[name="dataSet"]').selectOption('annual-programs');
+  await importForm.locator('input[name="reference"]').fill(IMPORT_REFERENCE);
+  await importForm
+    .locator('input[name="file"]')
+    .setInputFiles('e2e/fixtures/plan-import/programs-invalid.csv');
+  await importForm.getByRole('button', { name: 'Validate file' }).click();
+  const invalidPrograms = importForm.getByRole('alert');
+  await expect(invalidPrograms).toContainText(/problem\(s\); nothing was written/);
+  await expect(invalidPrograms).toContainText('line 2 · ');
+  await expect(invalidPrograms).toContainText(
+    'Strategic initiative SI-99 does not exist in this plan.',
+  );
+  // A reload re-reads the occupancy guards from the database: the data set is
+  // still "available", which proves the refused validation wrote nothing.
+  await page.reload();
+  await expect(dataSetRow('Annual programs').getByText('available', { exact: true })).toBeVisible();
+
+  // ---------------------------------------- the programs data set loads once
+  await importForm.locator('select[name="dataSet"]').selectOption('annual-programs');
+  await importForm.locator('input[name="reference"]').fill(IMPORT_REFERENCE);
+  await importForm
+    .locator('input[name="file"]')
+    .setInputFiles('e2e/fixtures/plan-import/programs.csv');
+  await importForm.getByRole('button', { name: 'Validate and load' }).click();
+  await expect(page.getByRole('status')).toContainText(
+    `Imported 2 annual programs for FY${REVISION_YEAR}.`,
+  );
+
+  // The two programs are on the year they were loaded into; the first one also
+  // carries the continuation link its template column named, validated against
+  // the earlier-year program of the same initiative.
+  await page.goto(annualPlanUrl);
+  await expect(
+    page.getByRole('heading', { name: `${IMPORTED_PROGRAM.code} · ${IMPORTED_PROGRAM.name}` }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', {
+      name: `${IMPORTED_SECOND_PROGRAM.code} · ${IMPORTED_SECOND_PROGRAM.name}`,
+    }),
+  ).toBeVisible();
+  await expect(page.getByText(IMPORT_CONTINUATION_LABEL)).toBeVisible();
+
+  // Back on the import surface the programs data set is spent: the card says so
+  // and the server guard blocks a second load.
+  await headerActions.getByRole('link', { name: 'Import plan data' }).click();
+  await expect(page.getByRole('heading', { name: 'Import plan data', exact: true })).toBeVisible();
+  await expect(dataSetRow('Annual programs')).toContainText('already loaded');
+
+  // The occupied-year guard mirrors the server rule: the year already holds two
+  // programs and the import only fills an empty fiscal year, so both controls are
+  // disabled before a file is even chosen.
+  await importForm.locator('select[name="dataSet"]').selectOption('annual-programs');
+  await expect(importForm.getByRole('alert')).toContainText(
+    `FY${REVISION_YEAR} already has 2 annual programs. The plan-data import only fills an empty fiscal year.`,
+  );
+  await expect(importForm.getByRole('button', { name: 'Validate file' })).toBeDisabled();
+  await expect(importForm.getByRole('button', { name: 'Validate and load' })).toBeDisabled();
+
+  // ------------------------------------------- the projects data set (1 row)
+  await importForm.locator('select[name="dataSet"]').selectOption('projects');
+  await importForm.locator('input[name="reference"]').fill(IMPORT_REFERENCE);
+  await importForm
+    .locator('input[name="file"]')
+    .setInputFiles('e2e/fixtures/plan-import/projects.csv');
+  await importForm.getByRole('button', { name: 'Validate and load' }).click();
+  await expect(page.getByRole('status')).toContainText(
+    `Imported 1 project for FY${REVISION_YEAR}.`,
+  );
+
+  // The project is created with its ijin prinsip record and its custom-field
+  // value: both are visible on the project page afterwards.
+  await page.goto('/plan/projects');
+  await page
+    .locator('tbody tr', { hasText: IMPORTED_PROJECT.code })
+    .getByRole('link', { name: 'Open' })
+    .click();
+  await expect(
+    page.getByRole('heading', {
+      name: `${IMPORTED_PROJECT.code} · ${IMPORTED_PROJECT.name}`,
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(page.locator('dd', { hasText: 'Tender' })).toBeVisible();
+  const ijinCard = page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: 'Ijin prinsip', exact: true }) });
+  await expect(ijinCard.getByText('002/IP/2030')).toBeVisible();
+
+  // ------------------------------ the allocations data set and its refusals
+  await page.goto(`${annualPlanUrl}/import`);
+  await expect(page.getByRole('heading', { name: 'Import plan data', exact: true })).toBeVisible();
+  // PRJ-2027-001 exists in the plan but its life is FY2027 only, so it is not
+  // active in the target year: the whole file is refused by line.
+  await importForm.locator('select[name="dataSet"]').selectOption('project-year-allocations');
+  await importForm.locator('input[name="reference"]').fill(IMPORT_REFERENCE);
+  await importForm
+    .locator('input[name="file"]')
+    .setInputFiles('e2e/fixtures/plan-import/allocations-invalid.csv');
+  await importForm.getByRole('button', { name: 'Validate file' }).click();
+  const invalidAllocations = importForm.getByRole('alert');
+  await expect(invalidAllocations).toContainText(/problem\(s\); nothing was written/);
+  await expect(invalidAllocations).toContainText('line 2 · ');
+  await expect(invalidAllocations).toContainText(`not active in FY${REVISION_YEAR}`);
+  // Reload: the allocations set is still empty, so the refusal wrote nothing.
+  await page.reload();
+  await expect(
+    dataSetRow('Project year allocations').getByText('available', { exact: true }),
+  ).toBeVisible();
+
+  // ----------------------------------------- the allocations load succeeds
+  await importForm.locator('select[name="dataSet"]').selectOption('project-year-allocations');
+  await importForm.locator('input[name="reference"]').fill(IMPORT_REFERENCE);
+  await importForm
+    .locator('input[name="file"]')
+    .setInputFiles('e2e/fixtures/plan-import/allocations.csv');
+  await importForm.getByRole('button', { name: 'Validate and load' }).click();
+  await expect(page.getByRole('status')).toContainText(
+    `Imported 1 project year allocation for FY${REVISION_YEAR}.`,
+  );
+
+  // The allocation ties the new project to the imported program in its year.
+  await page.goto('/plan/projects');
+  await page
+    .locator('tbody tr', { hasText: IMPORTED_PROJECT.code })
+    .getByRole('link', { name: 'Open' })
+    .click();
+  await expect(
+    page.getByRole('heading', {
+      name: `FY${REVISION_YEAR} · ${IMPORTED_PROGRAM.code} · ${IMPORTED_PROGRAM.name}`,
+      exact: true,
+    }),
+  ).toBeVisible();
+
+  // -------------------------------- the surface guard on an active year
+  // FY2028 is active, so the same route explains why it cannot receive a load
+  // instead of rendering the wizard (the guard the server action enforces, in
+  // src/domain/plan-import.ts).
+  await page.goto('/plan/annual');
+  const activeYearHref = await page
+    .locator('tbody tr', { hasText: 'FY2028' })
+    .getByRole('link', { name: 'Open' })
+    .getAttribute('href');
+  if (!activeYearHref) throw new Error('The FY2028 annual plan link has no href.');
+  await page.goto(`${activeYearHref}/import`);
+  await expect(page.getByRole('heading', { name: 'Import plan data', exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'The import is not available', exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText('Plan data can only be imported into a draft annual plan.', { exact: true }),
+  ).toBeVisible();
+  // The wizard is not rendered at all on a blocked year.
+  await expect(page.locator('select[name="dataSet"]')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Validate and load' })).toHaveCount(0);
+
+  // ------------------------------------------------- leave the year a draft
+  // The revision test below continues from here: FY2030 stays a draft, so that
+  // test activates it itself after creating its own programs.
+  await page.goto(annualPlanUrl);
+  await expect(headerActions.getByText('draft', { exact: true })).toBeVisible();
+  await expect(headerActions.getByRole('link', { name: 'Import plan data' })).toBeVisible();
+});
+
 test('posts a revision with the decision awaited, then records it, and freezes the budget form @t2', async ({
   page,
 }) => {
   // ------------------------------------------------- a revision-enabled year
-  await page.goto('/plan/annual');
-  const createForm = page
-    .locator('form')
-    .filter({ has: page.getByRole('button', { name: 'Create annual plan' }) });
-  await createForm.locator('select[name="fiscalYear"]').selectOption(String(REVISION_YEAR));
-  await createForm.getByRole('button', { name: 'Create annual plan' }).click();
-  await expect(page.getByText(`Annual plan FY${REVISION_YEAR} created.`)).toBeVisible();
-
-  await openAnnualPlan(page, REVISION_YEAR);
+  // The import test above creates the FY2030 draft when both run in file order;
+  // this helper creates the year only when it is missing, so this journey also
+  // runs on its own (for example with --grep).
+  await ensureAnnualPlan(page, REVISION_YEAR);
   await activateAnnualPlan(page, REVISION_YEAR);
 
   // A program created while the year is active starts at zero: the budget

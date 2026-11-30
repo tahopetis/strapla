@@ -54,6 +54,15 @@ wizard shipped on top of it in v0.5.0 — see [Loading with the wizard](#loading
 below. The code lives in `src/lib/opening-import/` so the CSV/XLSX file I/O stays out of the
 framework-free `src/domain/` layer; the wizard's server actions live in `src/server/plan/`.
 
+The same framework now powers the recurring **plan-data import** as well: a new draft fiscal year's
+annual programs, new projects and project year allocations are built from generated CSV/XLSX
+templates, validated first and loaded in one transaction with one audit entry per record and the
+entity's active custom-field columns. The shared CSV/XLSX core lives in `src/lib/import/`; the opening
+data sets stay in `src/lib/opening-import/field-list.ts` and the plan data sets in
+`src/lib/plan-import/field-list.ts`. This workplan remains the **one-time first-year cut-over**: it is
+the only import with opening figures, control totals and the sign-off. The recurring import has no
+opening columns and no sign-off; the user guide describes it in §3.8.
+
 ### The three data sets
 
 The import covers the three opening edit surfaces. The declared field list in

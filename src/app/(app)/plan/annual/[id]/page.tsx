@@ -119,6 +119,14 @@ export default async function AnnualPlanPage({
                 {detail.revisions.awaitingDecision} awaiting decision
               </Badge>
             ) : null}
+            {detail.annualPlan.status === 'draft' ? (
+              <Link
+                href={`/plan/annual/${detail.annualPlan.id}/import`}
+                className="text-sm font-medium text-slate-700 underline decoration-slate-300 underline-offset-2 hover:text-slate-900"
+              >
+                Import plan data
+              </Link>
+            ) : null}
             {detail.annualPlan.status === 'active' ? (
               <Link
                 href={`/plan/annual/${detail.annualPlan.id}/close`}

@@ -1,0 +1,914 @@
+import { describe, expect, it } from 'vitest';
+import type { CustomFieldDefinition } from '@/domain/custom-fields';
+import type { ParsedRow } from '@/lib/plan-import/parse';
+import type { PlanCustomField } from './plan-import-fields';
+import {
+  planPlanImport,
+  type PlanImportContext,
+  type PlanImportLoadPlan,
+  type PlanImportPlanResult,
+} from './plan-import-plan';
+
+/**
+ * The pure planner of the recurring plan-data import (#110). Every referential
+ * rule is exercised against a hand-built context, because the planner has no
+ * database: the scene query is the only place that resolves codes, and these
+ * tests pin the rules a file must satisfy before the load may write anything.
+ */
+
+const FY = 2028;
+
+const ANNUAL_PLAN_ID = 'annual-2028';
+const PREVIOUS_ANNUAL_PLAN_ID = 'annual-2027';
+
+const SI_ONE = 'si-1';
+const SI_TWO = 'si-2';
+
+function row(line: number, values: Record<string, string | number | null>): ParsedRow {
+  return { line, values };
+}
+
+function buildContext(overrides: Partial<PlanImportContext> = {}): PlanImportContext {
+  const programsByCode = new Map([
+    [
+      'PRG-2027-001',
+      {
+        id: 'prog-2027-1',
+        code: 'PRG-2027-001',
+        fiscalYear: 2027,
+        siId: SI_ONE,
+        annualPlanId: PREVIOUS_ANNUAL_PLAN_ID,
+      },
+    ],
+    [
+      'PRG-2027-002',
+      {
+        id: 'prog-2027-2',
+        code: 'PRG-2027-002',
+        fiscalYear: 2027,
+        siId: SI_TWO,
+        annualPlanId: PREVIOUS_ANNUAL_PLAN_ID,
+      },
+    ],
+    [
+      'PRG-2028-001',
+      {
+        id: 'prog-2028-1',
+        code: 'PRG-2028-001',
+        fiscalYear: FY,
+        siId: SI_ONE,
+        annualPlanId: ANNUAL_PLAN_ID,
+      },
+    ],
+    [
+      'PRG-2028-002',
+      {
+        id: 'prog-2028-2',
+        code: 'PRG-2028-002',
+        fiscalYear: FY,
+        siId: SI_TWO,
+        annualPlanId: ANNUAL_PLAN_ID,
+      },
+    ],
+    [
+      'PRG-2029-001',
+      {
+        id: 'prog-2029-1',
+        code: 'PRG-2029-001',
+        fiscalYear: 2029,
+        siId: SI_ONE,
+        annualPlanId: 'annual-2029',
+      },
+    ],
+  ]);
+
+  const projectsByCode = new Map([
+    [
+      'PRJ-OLD',
+      {
+        id: 'proj-old',
+        code: 'PRJ-OLD',
+        startFiscalYear: 2027,
+        endFiscalYear: 2029,
+        originatingProgramId: 'prog-2027-1',
+        siId: SI_ONE,
+      },
+    ],
+    [
+      'PRJ-ALLOCATED',
+      {
+        id: 'proj-allocated',
+        code: 'PRJ-ALLOCATED',
+        startFiscalYear: 2027,
+        endFiscalYear: 2030,
+        originatingProgramId: 'prog-2027-1',
+        siId: SI_ONE,
+      },
+    ],
+    [
+      'PRJ-PAST',
+      {
+        id: 'proj-past',
+        code: 'PRJ-PAST',
+        startFiscalYear: 2025,
+        endFiscalYear: 2027,
+        originatingProgramId: 'prog-2027-1',
+        siId: SI_ONE,
+      },
+    ],
+  ]);
+
+  return {
+    annualPlanId: ANNUAL_PLAN_ID,
+    fiscalYear: FY,
+    planId: 'plan-1',
+    planStartFiscalYear: 2026,
+    planEndFiscalYear: 2030,
+    initiativeCodes: new Set(['SI-01', 'SI-02']),
+    initiativeIdByCode: new Map([
+      ['SI-01', SI_ONE],
+      ['SI-02', SI_TWO],
+    ]),
+    programsByCode,
+    targetProgramCodes: new Set(['PRG-2028-001', 'PRG-2028-002']),
+    existingProjectCodes: new Set(['PRJ-OLD', 'PRJ-ALLOCATED', 'PRJ-PAST']),
+    projectsByCode,
+    projectCodesWithTargetAllocation: new Set(['PRJ-ALLOCATED']),
+    ...overrides,
+  };
+}
+
+function planned(result: PlanImportPlanResult): PlanImportLoadPlan {
+  if (!result.plan) throw new Error(`expected a plan, got errors: ${JSON.stringify(result.errors)}`);
+  return result.plan;
+}
+
+function programs(result: PlanImportPlanResult) {
+  const plan = planned(result);
+  if (plan.dataSet !== 'annual-programs') throw new Error(`wrong data set ${plan.dataSet}`);
+  return plan.programs;
+}
+
+function projects(result: PlanImportPlanResult) {
+  const plan = planned(result);
+  if (plan.dataSet !== 'projects') throw new Error(`wrong data set ${plan.dataSet}`);
+  return plan;
+}
+
+function allocations(result: PlanImportPlanResult) {
+  const plan = planned(result);
+  if (plan.dataSet !== 'project-year-allocations') throw new Error(`wrong data set ${plan.dataSet}`);
+  return plan.allocations;
+}
+
+// ---------------------------------------------------------------- annual programs
+
+function programValues(overrides: Record<string, string | number | null> = {}) {
+  return {
+    code: 'PRG-2028-010',
+    name: 'Platform modernisation',
+    siCode: 'SI-01',
+    continuationProgramCode: null,
+    capexBudget: 1_500_000_000,
+    opexBudget: 400_000_000,
+    notes: null,
+    ...overrides,
+  };
+}
+
+function programRow(line = 2, overrides: Record<string, string | number | null> = {}) {
+  return row(line, programValues(overrides));
+}
+
+describe('planPlanImport: annual programs', () => {
+  it('plans a program with its target plan, initiative and budgets', () => {
+    const result = planPlanImport('annual-programs', [programRow()], buildContext());
+
+    expect(result.errors).toEqual([]);
+    const [entry] = programs(result);
+    expect(entry).toMatchObject({
+      line: 2,
+      values: {
+        annualPlanId: ANNUAL_PLAN_ID,
+        siId: SI_ONE,
+        code: 'PRG-2028-010',
+        name: 'Platform modernisation',
+        capexBudget: 1_500_000_000,
+        opexBudget: 400_000_000,
+        prevProgramId: null,
+        notes: null,
+      },
+      customFieldValues: {},
+    });
+  });
+
+  it('links a continuation program from an earlier year of the same initiative', () => {
+    const result = planPlanImport(
+      'annual-programs',
+      [programRow(2, { continuationProgramCode: 'PRG-2027-001' })],
+      buildContext(),
+    );
+
+    expect(result.errors).toEqual([]);
+    expect(programs(result)[0]?.values.prevProgramId).toBe('prog-2027-1');
+  });
+
+  it('rejects a program code that does not match the code rule', () => {
+    const result = planPlanImport(
+      'annual-programs',
+      [programRow(2, { code: 'PRG 2028 010' })],
+      buildContext(),
+    );
+
+    expect(result.plan).toBeUndefined();
+    expect(result.errors).toEqual([
+      {
+        line: 2,
+        column: 'Code',
+        message: 'Code may only contain letters, digits and hyphens (at most 40).',
+      },
+    ]);
+  });
+
+  it('rejects a program code longer than 40 characters', () => {
+    const result = planPlanImport(
+      'annual-programs',
+      [programRow(2, { code: 'A'.repeat(41) })],
+      buildContext(),
+    );
+
+    expect(result.errors[0]?.column).toBe('Code');
+    expect(result.errors[0]?.message).toContain('at most 40');
+  });
+
+  it('rejects a code that already exists in the target year', () => {
+    const result = planPlanImport(
+      'annual-programs',
+      [programRow(2, { code: 'PRG-2028-001' })],
+      buildContext(),
+    );
+
+    expect(result.errors).toEqual([
+      {
+        line: 2,
+        column: 'Code',
+        message: 'Program code PRG-2028-001 already exists in FY2028.',
+      },
+    ]);
+  });
+
+  it('rejects a code repeated earlier in the same file', () => {
+    const result = planPlanImport(
+      'annual-programs',
+      [programRow(2), programRow(5)],
+      buildContext(),
+    );
+
+    expect(result.plan).toBeUndefined();
+    expect(result.errors).toHaveLength(1);
+    expect(result.errors[0]).toMatchObject({
+      line: 5,
+      column: 'Code',
+      message: 'Program code PRG-2028-010 already exists in FY2028.',
+    });
+  });
+
+  it('rejects an unknown strategic initiative code', () => {
+    const result = planPlanImport(
+      'annual-programs',
+      [programRow(2, { siCode: 'SI-99' })],
+      buildContext(),
+    );
+
+    expect(result.errors).toEqual([
+      {
+        line: 2,
+        column: 'Strategic initiative code',
+        message: 'Strategic initiative SI-99 does not exist in this plan.',
+      },
+    ]);
+  });
+
+  it('rejects a blank name defensively', () => {
+    const result = planPlanImport(
+      'annual-programs',
+      [programRow(2, { name: '' })],
+      buildContext(),
+    );
+
+    expect(result.errors).toEqual([
+      { line: 2, column: 'Name', message: 'Name is required.' },
+    ]);
+  });
+
+  it('rejects a continuation program that does not exist', () => {
+    const result = planPlanImport(
+      'annual-programs',
+      [programRow(2, { continuationProgramCode: 'PRG-2027-099' })],
+      buildContext(),
+    );
+
+    expect(result.errors).toEqual([
+      {
+        line: 2,
+        column: 'Continuation program code',
+        message: 'Continuation program PRG-2027-099 does not exist in this plan.',
+      },
+    ]);
+  });
+
+  it('rejects a continuation program from a different strategic initiative', () => {
+    const result = planPlanImport(
+      'annual-programs',
+      [programRow(2, { continuationProgramCode: 'PRG-2027-002' })],
+      buildContext(),
+    );
+
+    expect(result.errors).toEqual([
+      {
+        line: 2,
+        column: 'Continuation program code',
+        message: 'Continuation program PRG-2027-002 belongs to a different strategic initiative.',
+      },
+    ]);
+  });
+
+  it('rejects a continuation program that is not from an earlier fiscal year', () => {
+    const targetYear = planPlanImport(
+      'annual-programs',
+      [programRow(2, { continuationProgramCode: 'PRG-2028-001' })],
+      buildContext(),
+    );
+    expect(targetYear.errors).toEqual([
+      {
+        line: 2,
+        column: 'Continuation program code',
+        message: 'Continuation program PRG-2028-001 must be from an earlier fiscal year.',
+      },
+    ]);
+
+    const laterYear = planPlanImport(
+      'annual-programs',
+      [programRow(2, { continuationProgramCode: 'PRG-2029-001' })],
+      buildContext(),
+    );
+    expect(laterYear.errors).toEqual([
+      {
+        line: 2,
+        column: 'Continuation program code',
+        message: 'Continuation program PRG-2029-001 must be from an earlier fiscal year.',
+      },
+    ]);
+  });
+
+  it('rejects a negative budget defensively', () => {
+    const result = planPlanImport(
+      'annual-programs',
+      [programRow(2, { capexBudget: -1 })],
+      buildContext(),
+    );
+
+    expect(result.plan).toBeUndefined();
+    expect(result.errors).toEqual([
+      {
+        line: 2,
+        column: 'Capex budget (Rp)',
+        message: 'Capex budget (Rp) must be a whole, non-negative number.',
+      },
+    ]);
+  });
+
+  it('reports every bad row, with its physical line', () => {
+    const result = planPlanImport(
+      'annual-programs',
+      [
+        programRow(2, { siCode: 'SI-99' }),
+        programRow(7, { name: '' }),
+        programRow(9),
+      ],
+      buildContext(),
+    );
+
+    expect(result.plan).toBeUndefined();
+    expect(result.errors.map((error) => [error.line, error.column])).toEqual([
+      [2, 'Strategic initiative code'],
+      [7, 'Name'],
+    ]);
+  });
+});
+
+// ---------------------------------------------------------------- projects
+
+const CUSTOM: PlanCustomField = {
+  column: 'deliveryNote',
+  label: 'Delivery note',
+  definition: {
+    id: 'field-1',
+    entityType: 'project',
+    name: 'Delivery note',
+    key: 'deliveryNote',
+    type: 'text',
+    required: true,
+    description: '',
+    example: '',
+    position: 0,
+  } satisfies CustomFieldDefinition,
+};
+
+function projectValues(overrides: Record<string, string | number | null> = {}) {
+  return {
+    code: 'PRJ-2028-010',
+    name: 'Core network replacement',
+    externalReference: 'DIPA-2028-014',
+    owner: 'Network Manager',
+    description: 'Replace the distribution layer.',
+    startFiscalYear: 2028,
+    endFiscalYear: 2030,
+    allocatedBudgetFullLife: 1_500_000_000,
+    submittedPrice: 1_450_000_000,
+    finalDealPrice: 1_420_000_000,
+    programCode: 'PRG-2028-001',
+    ijinDocumentNumber: null,
+    ijinDocumentDate: null,
+    ijinApprovedAmount: null,
+    ijinApprover: null,
+    ijinDocumentUrl: null,
+    ijinNotes: null,
+    ...overrides,
+  };
+}
+
+function projectRow(line = 2, overrides: Record<string, string | number | null> = {}) {
+  return row(line, projectValues(overrides));
+}
+
+describe('planPlanImport: projects', () => {
+  it('plans a project under the target year program it originates from', () => {
+    const result = planPlanImport('projects', [projectRow()], buildContext());
+
+    expect(result.errors).toEqual([]);
+    const plan = projects(result);
+    expect(plan.ijins).toEqual([]);
+    expect(plan.projects[0]).toMatchObject({
+      line: 2,
+      values: {
+        originatingProgramId: 'prog-2028-1',
+        code: 'PRJ-2028-010',
+        name: 'Core network replacement',
+        externalReference: 'DIPA-2028-014',
+        owner: 'Network Manager',
+        description: 'Replace the distribution layer.',
+        startFiscalYear: 2028,
+        endFiscalYear: 2030,
+        allocatedBudgetFullLife: 1_500_000_000,
+        submittedPrice: 1_450_000_000,
+        finalDealPrice: 1_420_000_000,
+      },
+      customFieldValues: {},
+    });
+    // The import never sets an opening figure or the record status.
+    expect(plan.projects[0]?.values).not.toHaveProperty('openingAllocated');
+    expect(plan.projects[0]?.values).not.toHaveProperty('status');
+  });
+
+  it('plans the ijin prinsip record when any ijin column is filled', () => {
+    const result = planPlanImport(
+      'projects',
+      [
+        projectRow(2, {
+          ijinDocumentNumber: '002/IP/2028',
+          ijinDocumentDate: '2028-01-15',
+          ijinApprovedAmount: 1_420_000_000,
+          ijinApprover: 'Board of Directors',
+          ijinDocumentUrl: 'https://example.go.id/ijin-prinsip/002-IP-2028',
+          ijinNotes: 'Approved before year end.',
+        }),
+      ],
+      buildContext(),
+    );
+
+    expect(result.errors).toEqual([]);
+    expect(projects(result).ijins).toEqual([
+      {
+        line: 2,
+        projectCode: 'PRJ-2028-010',
+        ijin: {
+          documentNumber: '002/IP/2028',
+          documentDate: '2028-01-15',
+          approvedAmount: 1_420_000_000,
+          approver: 'Board of Directors',
+          documentUrl: 'https://example.go.id/ijin-prinsip/002-IP-2028',
+          notes: 'Approved before year end.',
+        },
+      },
+    ]);
+  });
+
+  it('plans an ijin record from a single filled ijin column', () => {
+    const result = planPlanImport(
+      'projects',
+      [projectRow(2, { ijinApprover: 'Board of Directors', ijinApprovedAmount: 900 })],
+      buildContext(),
+    );
+
+    expect(result.errors).toEqual([]);
+    expect(projects(result).ijins[0]?.ijin).toMatchObject({
+      approver: 'Board of Directors',
+      approvedAmount: 900,
+      documentNumber: null,
+    });
+  });
+
+  it('requires the approved amount once any ijin column is filled', () => {
+    const result = planPlanImport(
+      'projects',
+      [projectRow(2, { ijinDocumentNumber: '002/IP/2028' })],
+      buildContext(),
+    );
+
+    expect(result.plan).toBeUndefined();
+    expect(result.errors).toEqual([
+      {
+        line: 2,
+        column: 'Ijin prinsip approved amount (Rp)',
+        message:
+          'Ijin prinsip approved amount (Rp) is required when any ijin prinsip field is filled.',
+      },
+    ]);
+  });
+
+  it('rejects a project code that already exists anywhere in the deployment', () => {
+    const result = planPlanImport(
+      'projects',
+      [projectRow(2, { code: 'PRJ-OLD' })],
+      buildContext(),
+    );
+
+    expect(result.errors).toEqual([
+      { line: 2, column: 'Code', message: 'Project code PRJ-OLD already exists.' },
+    ]);
+  });
+
+  it('rejects a project code repeated earlier in the same file', () => {
+    const result = planPlanImport('projects', [projectRow(2), projectRow(4)], buildContext());
+
+    expect(result.plan).toBeUndefined();
+    expect(result.errors).toEqual([
+      { line: 4, column: 'Code', message: 'Project code PRJ-2028-010 already exists.' },
+    ]);
+  });
+
+  it('rejects a code that does not match the code rule', () => {
+    const result = planPlanImport(
+      'projects',
+      [projectRow(2, { code: 'PRJ/2028/010' })],
+      buildContext(),
+    );
+
+    expect(result.errors[0]).toMatchObject({ line: 2, column: 'Code' });
+    expect(result.errors[0]?.message).toContain('letters, digits and hyphens');
+  });
+
+  it('rejects an originating program that is not in the target year', () => {
+    const previousYear = planPlanImport(
+      'projects',
+      [projectRow(2, { programCode: 'PRG-2027-001' })],
+      buildContext(),
+    );
+    expect(previousYear.errors).toEqual([
+      {
+        line: 2,
+        column: 'Originating program code',
+        message: 'Annual program PRG-2027-001 does not exist in FY2028.',
+      },
+    ]);
+
+    const unknown = planPlanImport(
+      'projects',
+      [projectRow(2, { programCode: 'PRG-2028-404' })],
+      buildContext(),
+    );
+    expect(unknown.errors).toEqual([
+      {
+        line: 2,
+        column: 'Originating program code',
+        message: 'Annual program PRG-2028-404 does not exist in FY2028.',
+      },
+    ]);
+  });
+
+  it('rejects project years that are out of order', () => {
+    const result = planPlanImport(
+      'projects',
+      [projectRow(2, { startFiscalYear: 2029, endFiscalYear: 2028 })],
+      buildContext(),
+    );
+
+    expect(result.errors).toEqual([
+      {
+        line: 2,
+        column: 'Start fiscal year',
+        message: 'The project end fiscal year must not be before its start.',
+      },
+    ]);
+  });
+
+  it('rejects a project that spans more than ten fiscal years', () => {
+    const result = planPlanImport(
+      'projects',
+      [projectRow(2, { startFiscalYear: 2026, endFiscalYear: 2036 })],
+      buildContext(),
+    );
+
+    expect(result.errors).toEqual([
+      {
+        line: 2,
+        column: 'Start fiscal year',
+        message: 'A project can span at most 10 fiscal years.',
+      },
+    ]);
+  });
+
+  it('rejects project years outside the plan horizon', () => {
+    const result = planPlanImport(
+      'projects',
+      [projectRow(2, { startFiscalYear: 2025, endFiscalYear: 2027 })],
+      buildContext(),
+    );
+
+    expect(result.errors).toEqual([
+      {
+        line: 2,
+        column: 'Start fiscal year',
+        message: 'The project years must be inside the strategic plan horizon (2026–2030).',
+      },
+    ]);
+  });
+
+  it('rejects a fiscal year below the supported range', () => {
+    const result = planPlanImport(
+      'projects',
+      [projectRow(2, { startFiscalYear: 1999 })],
+      buildContext(),
+    );
+
+    expect(result.errors).toEqual([
+      {
+        line: 2,
+        column: 'Start fiscal year',
+        message: 'start fiscal year must be a whole year between 2000 and 2100',
+      },
+    ]);
+  });
+
+  it('rejects a negative money column defensively', () => {
+    const result = planPlanImport(
+      'projects',
+      [projectRow(2, { allocatedBudgetFullLife: -1 })],
+      buildContext(),
+    );
+
+    expect(result.errors).toEqual([
+      {
+        line: 2,
+        column: 'Full-life allocated budget (Rp)',
+        message: 'Full-life allocated budget (Rp) must be a whole, non-negative number.',
+      },
+    ]);
+  });
+
+  it('fails a row whose required custom field is missing', () => {
+    const result = planPlanImport(
+      'projects',
+      [projectRow(2, { deliveryNote: null })],
+      buildContext(),
+      [CUSTOM],
+    );
+
+    expect(result.plan).toBeUndefined();
+    expect(result.errors).toEqual([
+      { line: 2, column: 'Delivery note', message: 'Delivery note is required.' },
+    ]);
+  });
+
+  it('attaches custom-field values keyed by field id', () => {
+    const result = planPlanImport(
+      'projects',
+      [projectRow(2, { deliveryNote: 'Handed over in Q4' })],
+      buildContext(),
+      [CUSTOM],
+    );
+
+    expect(result.errors).toEqual([]);
+    expect(projects(result).projects[0]?.customFieldValues).toEqual({
+      'field-1': 'Handed over in Q4',
+    });
+  });
+
+  it('reports every bad row of the file', () => {
+    const result = planPlanImport(
+      'projects',
+      [
+        projectRow(2, { code: 'PRJ-OLD' }),
+        projectRow(6, { ijinDocumentNumber: '002/IP/2028' }),
+        projectRow(8, { code: 'PRJ-2028-011' }),
+      ],
+      buildContext(),
+    );
+
+    expect(result.plan).toBeUndefined();
+    expect(result.errors.map((error) => [error.line, error.column])).toEqual([
+      [2, 'Code'],
+      [6, 'Ijin prinsip approved amount (Rp)'],
+    ]);
+  });
+});
+
+// ---------------------------------------------------------------- project year allocations
+
+function allocationValues(overrides: Record<string, string | number | null> = {}) {
+  return {
+    projectCode: 'PRJ-OLD',
+    programCode: 'PRG-2028-001',
+    allocationCapex: 300_000_000,
+    allocationOpex: 120_000_000,
+    notes: 'Initial FY2028 allocation.',
+    ...overrides,
+  };
+}
+
+function allocationRow(line = 2, overrides: Record<string, string | number | null> = {}) {
+  return row(line, allocationValues(overrides));
+}
+
+describe('planPlanImport: project year allocations', () => {
+  it('plans an allocation tied to the project and the target year program', () => {
+    const result = planPlanImport(
+      'project-year-allocations',
+      [allocationRow()],
+      buildContext(),
+    );
+
+    expect(result.errors).toEqual([]);
+    expect(allocations(result)[0]).toMatchObject({
+      line: 2,
+      values: {
+        projectId: 'proj-old',
+        annualPlanId: ANNUAL_PLAN_ID,
+        annualProgramId: 'prog-2028-1',
+        allocationCapex: 300_000_000,
+        allocationOpex: 120_000_000,
+        notes: 'Initial FY2028 allocation.',
+      },
+      customFieldValues: {},
+    });
+    // Carry-in comes from the ledger, never from the file.
+    expect(allocations(result)[0]?.values).not.toHaveProperty('carryInCapex');
+    expect(allocations(result)[0]?.values).not.toHaveProperty('carryInOpex');
+  });
+
+  it('rejects an unknown project', () => {
+    const result = planPlanImport(
+      'project-year-allocations',
+      [allocationRow(2, { projectCode: 'PRJ-MISSING' })],
+      buildContext(),
+    );
+
+    expect(result.errors).toEqual([
+      { line: 2, column: 'Project code', message: 'Project PRJ-MISSING does not exist.' },
+    ]);
+  });
+
+  it('rejects a project that is not active in the target year', () => {
+    const result = planPlanImport(
+      'project-year-allocations',
+      [allocationRow(2, { projectCode: 'PRJ-PAST' })],
+      buildContext(),
+    );
+
+    expect(result.errors).toEqual([
+      {
+        line: 2,
+        column: 'Project code',
+        message: 'Project PRJ-PAST is not active in FY2028 (FY2025–FY2027).',
+      },
+    ]);
+  });
+
+  it('rejects an annual program that is not in the target year', () => {
+    const result = planPlanImport(
+      'project-year-allocations',
+      [allocationRow(2, { programCode: 'PRG-2027-001' })],
+      buildContext(),
+    );
+
+    expect(result.errors).toEqual([
+      {
+        line: 2,
+        column: 'Annual program code',
+        message: 'Annual program PRG-2027-001 does not exist in FY2028.',
+      },
+    ]);
+  });
+
+  it('rejects an annual program of a different strategic initiative', () => {
+    const result = planPlanImport(
+      'project-year-allocations',
+      [allocationRow(2, { programCode: 'PRG-2028-002' })],
+      buildContext(),
+    );
+
+    expect(result.errors).toEqual([
+      {
+        line: 2,
+        column: 'Annual program code',
+        message:
+          'Annual program PRG-2028-002 belongs to a different strategic initiative than project PRJ-OLD.',
+      },
+    ]);
+  });
+
+  it('rejects a project that already has a live allocation in the target year', () => {
+    const result = planPlanImport(
+      'project-year-allocations',
+      [allocationRow(2, { projectCode: 'PRJ-ALLOCATED' })],
+      buildContext(),
+    );
+
+    expect(result.errors).toEqual([
+      {
+        line: 2,
+        column: 'Project code',
+        message: 'Project PRJ-ALLOCATED already has an allocation in FY2028.',
+      },
+    ]);
+  });
+
+  it('rejects a project allocated twice inside the same file', () => {
+    const result = planPlanImport(
+      'project-year-allocations',
+      [allocationRow(2), allocationRow(5)],
+      buildContext(),
+    );
+
+    expect(result.plan).toBeUndefined();
+    expect(result.errors).toEqual([
+      {
+        line: 5,
+        column: 'Project code',
+        message: 'Project PRJ-OLD already has an allocation in FY2028.',
+      },
+    ]);
+  });
+
+  it('rejects a negative allocation amount defensively', () => {
+    const result = planPlanImport(
+      'project-year-allocations',
+      [allocationRow(2, { allocationOpex: -5 })],
+      buildContext(),
+    );
+
+    expect(result.errors).toEqual([
+      {
+        line: 2,
+        column: 'Opex allocation (Rp)',
+        message: 'Opex allocation (Rp) must be a whole, non-negative number.',
+      },
+    ]);
+  });
+
+  it('fails a row whose required custom field is missing', () => {
+    const custom: PlanCustomField = {
+      ...CUSTOM,
+      definition: { ...CUSTOM.definition, entityType: 'project_year_allocation' },
+    };
+    const result = planPlanImport(
+      'project-year-allocations',
+      [allocationRow(2, { deliveryNote: '' })],
+      buildContext(),
+      [custom],
+    );
+
+    expect(result.errors).toEqual([
+      { line: 2, column: 'Delivery note', message: 'Delivery note is required.' },
+    ]);
+  });
+
+  it('reports every bad row of the file', () => {
+    const result = planPlanImport(
+      'project-year-allocations',
+      [
+        allocationRow(2, { projectCode: 'PRJ-MISSING' }),
+        allocationRow(4, { programCode: 'PRG-2028-002' }),
+        allocationRow(7),
+      ],
+      buildContext(),
+    );
+
+    expect(result.plan).toBeUndefined();
+    expect(result.errors.map((error) => [error.line, error.column])).toEqual([
+      [2, 'Project code'],
+      [4, 'Annual program code'],
+    ]);
+  });
+});

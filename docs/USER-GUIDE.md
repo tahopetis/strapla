@@ -75,7 +75,8 @@ There is no self-service sign-up or password reset; if the only administrator lo
 
 - **Dashboard** — portfolio health at a glance.
 - **Plan** — the planning side, with its own sub-navigation: **Overview**, **Strategic plan & SIs**,
-  **Annual plans**, **Projects**, **Opening balances**, **Archived plans**.
+  **Annual plans**, **Projects**, **Opening balances**, **Archived plans**. A draft annual plan also
+  offers **Import plan data** on its own page (§3.8).
 - **Funding** — allocations, balances, flags and the execution model, with links into the workflows.
 - **Reports** — the four reports, exports and print views.
 - **Administration** — **Members**, **Audit trail**, **Custom fields** and **Spend categories**;
@@ -257,7 +258,8 @@ owner.
 ## 3. Set up the portfolio
 
 Work **top-down**: strategic plan → initiatives → annual plan → programs → projects → allocations →
-execution. Each step needs the step above it.
+execution. Each step needs the step above it. A new year's programs, projects and allocations can be
+loaded in bulk from the generated templates once its annual plan is a draft (§3.8).
 
 ### 3.1 Strategic plan and initiatives
 
@@ -296,9 +298,13 @@ archived date and archived reason — and opens each plan's read-only page (§6.
    draft and is the only plan for that year.
 2. For a draft plan, the page header carries the status and an **Activate annual plan** form; enter a
    reason and activate it when the budget is settled. Activation **freezes the program budgets**:
-   from then on a budget change is a budget revision (§3.8). Non-amount fields stay editable, and the
+   from then on a budget change is a budget revision (§3.9). Non-amount fields stay editable, and the
    page header shows the revision count and how many are awaiting their decision reference.
-3. A plan can be closed only through the year-close workflow (§6). The annual plan in the strategic
+3. While the plan is a **draft**, its page offers **Import plan data**: fill the year's annual
+   programs, projects and project year allocations from generated CSV/XLSX templates (§3.8). The
+   import needs the previous fiscal year's plan still open, and each data set loads once; the page
+   explains the cycle and shows which data sets are still available.
+4. A plan can be closed only through the year-close workflow (§6). The annual plan in the strategic
    plan's end year closes as a **final close** with no next-year plan (§6.5). A successor plan's first
    annual plan is created the same way once that plan is active. The **Annual plans** table lists
    fiscal year, status, program count, recurring ops count and an **Open** link; the **Program
@@ -318,7 +324,8 @@ Open an annual plan and use **Add annual program**:
 | Notes | Free text. |
 
 Program carry-in is not a field: the carry-over ledger delivers it (a year close, the opening import,
-or a reasoned manual receipt on the annual plan page).
+or a reasoned manual receipt on the annual plan page). For a whole draft year, the same programs can
+be created in bulk from the generated template (§3.8).
 
 Rules:
 
@@ -357,7 +364,8 @@ The originating program's fiscal year must fall inside the project years, and a 
 before its originating program's year. The plan must be active and the originating year open. A
 project does not cross a plan boundary: its whole life must sit inside the strategic plan's horizon,
 so a project that would outlive the plan must end at the boundary, and work that continues after it
-starts as a new project under the successor (§6.6).
+starts as a new project under the successor (§6.6). A draft year's new projects — with their full-life
+figures and ijin prinsip record — can also be loaded from the plan-data template (§3.8).
 
 On the project page:
 
@@ -431,8 +439,13 @@ For each data set:
 4. The **Opening import** card on **Opening balances** then shows the record count per data set.
 
 Allocation carry-in is **not** imported: the close writes it into the target-year allocation, and a
-manual grant goes through the carry-over ledger. Plans, recurring ops, commitments and spend are form
-entry only.
+manual grant goes through the carry-over ledger. Plans themselves, recurring ops items, commitments
+and spend are form entry only; a new year's annual programs, projects and project year allocations
+are built with the separate plan-data import (§3.8).
+
+**Recurring import.** The same template/validate/load framework powers the plan-data import for a new
+fiscal year (§3.8): annual programs, new projects and project year allocations, with no opening
+figures and no sign-off. The opening wizard stays the one-time first-year cut-over described here.
 
 **Reconciliation and sign-off.** On **Plan → Opening balances**, enter the ten spreadsheet
 **control totals** (the SI envelope and prior consumption are per component) and click **Save control
@@ -473,8 +486,133 @@ Rules and behaviour:
   automatically when the project spans into the target year. A closed year's allocation accepts a
   reasoned correction of its figures (§6.3) but keeps no spend form; record new spend in the open
   year (§4.4).
+- A draft year's allocations can be loaded from the generated template, one row per project and
+  program (§3.8).
 
-### 3.8 Budget revisions (active years)
+### 3.8 Building a fiscal year with the import
+
+**Plan → Annual plans → open a draft annual plan → Import plan data**
+
+A new fiscal year's plan records can be built from generated CSV/XLSX templates instead of keying
+every record. The import fills a **draft** annual plan and is separate from the one-time
+opening-balance load (§3.6): it carries no opening figures, no carry-in and no sign-off.
+
+**The three data sets.** Load them in this dependency order; each depends on the one before it:
+
+| Data set | What it creates | Depends on |
+| --- | --- | --- |
+| Annual programs | The year's programs with SI, optional continuation link, capex/opex budget and notes | The SI codes in the strategic plan |
+| Projects | New projects with full-life figures, originating program and their ijin prinsip record | The year's annual programs, already imported |
+| Project year allocations | One allocation per project and year, tied to a program of the project's SI | The projects and the year's programs |
+
+**The year cycle.** Import the three data sets, then close the previous fiscal year — its carry-over
+targets are the continuation programs you imported — and finally activate the target year when its
+budget is settled (§6.2, §3.2). The import refuses the whole surface while:
+
+- the annual plan is not a **draft**;
+- the previous fiscal year's annual plan is **closed** (import before the close, not after);
+- carry-over entries already target the year.
+
+Each data set is loaded once. After the **annual programs** load the programs set is refused (the year
+already has live annual programs), and after the **project year allocations** load the allocations set
+is refused (the year already has live allocations); the wizard keeps the remaining sets available.
+**Projects** has no occupancy check of its own — it needs the imported programs, and existing project
+codes are refused row by row.
+
+**Template, validate, load.** For each data set:
+
+1. Choose the **Data set** and enter a **Load reason** — the reference that names the load.
+2. Download the **CSV template** or **XLSX template**. It carries the headers, the type rules, an
+   example row and the reason convention `Plan data — FY<year> import / <reference>`. The active
+   **custom fields** for the entity are appended as extra columns (header = the administrator's
+   display name); unknown columns are rejected, and the XLSX workbook has `Instructions` and `Data`
+   sheets.
+3. Upload the **CSV or XLSX file** (maximum 10 MB) and click **Validate file**. Validation writes
+   nothing and reports every bad row by physical line — the spreadsheet row number for XLSX — with the
+   rule it broke. One invalid row imports nothing.
+4. Click **Validate and load**. The file is re-validated and the whole data set is written in **one
+   transaction**, with one audit entry per created record using the load reason. Custom-field values
+   are stored on the new record, and the page reports how many records of that data set were created.
+
+**Create-only.** The import never updates or deletes. A program code that already exists in the year,
+a project code that exists anywhere, and an allocation the project already has for the year are
+refused with their line and the existing record named. Duplicate keys inside one file fail the whole
+file. Correct a loaded record on its own form while the year is draft, or with a budget revision once
+it is active (§3.9).
+
+**Rules the rows must satisfy.**
+
+- **Annual programs:** the SI code exists in the strategic plan; the code is unique in the target
+  year; a continuation code names a program of the same SI in an earlier fiscal year; capex and opex
+  are whole, non-negative Rupiah.
+- **Projects:** the code is new across the deployment; the originating program exists in the target
+  year; the start and end years are ordered and inside the plan horizon; the money fields follow the
+  money rules; the ijin prinsip fields follow the project form's rules, and the approved amount is
+  required when any ijin prinsip column is filled.
+- **Project year allocations:** the project exists and is active in the target year; the annual
+  program exists in the target year and belongs to the same SI as the project's originating program;
+  the project has no allocation for the year yet; capex and opex are whole, non-negative Rupiah.
+- **Custom fields:** the registry's rules apply (a required value must be present, and the type rules
+  and form limits), so an imported record is editable afterwards.
+
+**Column reference.** The template is the contract: do not rename or add columns. Every data set
+appends the entity's active custom fields after the fixed columns.
+
+**Annual programs**
+
+| Column | Required | Notes |
+| --- | --- | --- |
+| Code | Yes | Unique program code within the target plan, for example `PRG-2028-001`. |
+| Name | Yes | Program name. |
+| Strategic initiative code | Yes | An SI in the strategic plan, for example `SI-01`. |
+| Continuation program code | No | A program of the same SI in an earlier fiscal year; blank when there is none. |
+| Capex budget (Rp) | Yes | Whole Rupiah. |
+| Opex budget (Rp) | Yes | Whole Rupiah. |
+| Notes | No | Free text. |
+| *custom fields* | Per field | The entity's active fields under Administration → Custom fields. |
+
+**Projects**
+
+| Column | Required | Notes |
+| --- | --- | --- |
+| Code | Yes | New project code, unique across the deployment. |
+| Name | Yes | |
+| External reference | No | For example the DIPA line. |
+| Owner | No | |
+| Description | No | |
+| Start fiscal year | Yes | Inside the plan horizon. |
+| End fiscal year | Yes | On or after the start year, inside the plan horizon. |
+| Full-life allocated budget (Rp) | Yes | Whole Rupiah. |
+| Submitted price (Rp) | No | Highest vendor price submitted. |
+| Final deal price (Rp) | No | Negotiated contract value. |
+| Originating program code | Yes | A program in the target year; the project's SI derives from it (BR-6). |
+| Ijin prinsip document number | No | |
+| Ijin prinsip document date | No | `YYYY-MM-DD` or `DD/MM/YYYY`. |
+| Ijin prinsip approved amount (Rp) | Conditional | Required when any other ijin prinsip column is filled. |
+| Ijin prinsip approver | No | |
+| Ijin prinsip document link | No | A URL; documents are linked, never uploaded. |
+| Ijin prinsip notes | No | |
+| *custom fields* | Per field | The entity's active fields under Administration → Custom fields. |
+
+One ijin prinsip record is created for the project when any ijin prinsip column is filled. Opening
+figures are not columns: the opening load covers them once, for the first year (§3.6).
+
+**Project year allocations**
+
+| Column | Required | Notes |
+| --- | --- | --- |
+| Project code | Yes | An existing project, active in the target fiscal year. |
+| Annual program code | Yes | A program in the target year, in the project's SI. |
+| Capex allocation (Rp) | Yes | Whole Rupiah. |
+| Opex allocation (Rp) | Yes | Whole Rupiah. |
+| Notes | No | Free text. |
+| *custom fields* | Per field | The entity's active fields under Administration → Custom fields. |
+
+Carry-in is not a column: the year close writes it into the target allocation through the ledger.
+Recurring ops items, commitments and spend entries are not importable, and there is no copy-forward
+from the previous year; those remain form entry.
+
+### 3.9 Budget revisions (active years)
 
 **Annual plan → Budget revisions**
 
@@ -682,6 +820,9 @@ records can still be corrected in place with a reason (§6.3).
 - The **next fiscal year's annual plan must exist** and must not be closed — carry-over lands there.
   The one exception is the strategic plan's end year, which closes as a **final close**: it needs no
   next-year plan and carries nothing (§6.5).
+- The next year's plan data is imported **before** the close (§3.8): its annual programs — including
+  the continuation programs the carry-over targets point at — plus its new projects and allocations.
+  After the close the import surface is refused for that year.
 - Agree the carry-over amounts and the approval reference with the portfolio owner.
 - Remember: only **remaining budget** and **unallocated program budget** can be carried. Open
   commitments are not carry-over; they stay commitments.
@@ -789,7 +930,7 @@ appear. If you open the form by mistake, **Cancel** hides it again without savin
   or spend created there. No voids or cancellations either, and no status changes.
 - **No reopen, rollback, undo, version restore or hard delete**, and no second close. The plan stays
   `closed` with its original closed date.
-- **No budget revision in a closed year.** Revisions are posted only to an **active** plan (§3.8). A
+- **No budget revision in a closed year.** Revisions are posted only to an **active** plan (§3.9). A
   corrected program budget changes the program in place, and the closed year's effective budget is its
   corrected initial budget.
 - **No carry-in correction on a program or an allocation.** Their carry-in is derived from the
@@ -799,7 +940,7 @@ appear. If you open the form by mistake, **Cancel** hides it again without savin
 - **No correction of the close itself.** The close snapshot, the carry-over receipts and the
   ledger-backed carry-in caches on programs and allocations are never written by a correction: what
   was carried at the close stays carried, and the not-carried reason stays as recorded. If the close
-  decided the wrong amount, the fix belongs to the receiving year (§3.8).
+  decided the wrong amount, the fix belongs to the receiving year (§3.9).
 - **No settlement-link changes.** A closed allocation still has no spend form; a payment is recorded in
   the open year and may settle the closed-year commitment there (§4.4).
 - **An archived strategic plan, a cancelled project, a voided record and a closed year itself stay fully
@@ -1039,7 +1180,7 @@ reordered / deactivated / reactivated*, with entity *Spend category*.
 
 - Nothing is hard-deleted. Wrong data in an open year is corrected with an audited edit (reason
   required), or the record is voided/cancelled with a reason. A program budget in an **active** year
-  changes through a budget revision, not an in-place edit (§3.8).
+  changes through a budget revision, not an in-place edit (§3.9).
 - A closed year accepts **audited corrections**: in-place updates of existing records of the six
   correctable types, each with a reason, recorded in the audit trail under *Corrected after close*
   rather than as an ordinary edit (§6.3). The server derives "this is a correction" from the annual
@@ -1054,7 +1195,7 @@ reordered / deactivated / reactivated*, with entity *Spend category*.
   settles a closed-year commitment (§4.4). New plan records belong to open years.
 - If a figure is wrong in a way a correction does not cover — for instance the close itself recorded
   the wrong amount — do not attempt a database edit. The receiving year is corrected with a budget
-  revision (§3.8); otherwise document the problem and raise it with the engineering lead or as a
+  revision (§3.9); otherwise document the problem and raise it with the engineering lead or as a
   GitHub issue.
 
 ## 9. The annual cycle: checklist
@@ -1062,7 +1203,7 @@ reordered / deactivated / reactivated*, with entity *Spend category*.
 **Before the fiscal year**
 
 - [ ] Strategic plan created and **active**; SIs with envelopes and prior consumption up to date.
-- [ ] Annual plan created and **active**; programs created with their capex/opex initial budgets and continuation links. Any later budget change is a **budget revision** (§3.8), and carry-in arrives through the ledger (§6).
+- [ ] Annual plan created and **active**; programs created with their capex/opex initial budgets and continuation links. Any later budget change is a **budget revision** (§3.9), and carry-in arrives through the ledger (§6).
 - [ ] Projects created with full-life figures and ijin prinsip, and their annual allocations entered; recurring operations items created with their opex budgets and carry-in.
 - [ ] Opening balances loaded and reconciled (ten per-component control totals), then signed off (first in-app year only).
 - [ ] When the year closes: review the carry receipt (snapshot + receipts) and confirm every partial carry has a not-carried reason.
@@ -1078,6 +1219,7 @@ reordered / deactivated / reactivated*, with entity *Spend category*.
 **Year end**
 
 - [ ] Ensure the next year's annual plan exists and is not closed — except in the strategic plan's end year, which closes as a final close with no next-year plan (§6.5).
+- [ ] Import the next year's plan data **before** the close (§3.8): annual programs (with the continuation links the carry targets need), new projects and their allocations.
 - [ ] Agree the carry-over amounts and the approval reference.
 - [ ] Close the fiscal year (typed phrase `CLOSE FY<year>`) and verify the carry-in on the next year's programs and allocations.
 - [ ] Reconcile the program threads' carry-in against the close snapshot.
@@ -1113,6 +1255,7 @@ reordered / deactivated / reactivated*, with entity *Spend category*.
 | Spend category | name, order, active or inactive; created, renamed, reordered and retired in Administration → Spend categories |
 | Year close | approval reference, typed confirmation, carry amounts and target programs per program, carry amounts per project allocation; in the plan's end year, final-close mode (approval reference and typed confirmation only) |
 | Custom field | field name, type (text, number, date), required flag, description, example value, order, machine key; active or archived |
+| Plan-data import template | annual programs, projects and project year allocations, one data set per template; the columns are listed in §3.8, with the entity's active custom fields appended. Opening figures and carry-in are never columns |
 
 ### 10.2 Status transitions
 
@@ -1158,6 +1301,14 @@ Spend category:   active ──deactivate──▶ inactive ──reactivate─�
 | `Void the spend entry and re-enter it to change its component.` / `... settlement classification.` / `... post-close treatment.` | The spend has settlements and one of these is frozen. | Void the spend and record it again with the correct choice. |
 | `Opening balances are signed off; correct records with audited edits.` | The reconciliation is signed off and its totals are read-only. | Correct the opening figures on the records with a reason. |
 | `Enter the approval reference for the load.` / `Choose a CSV or XLSX file to import.` / `The file is larger than 10 MB.` | Opening import preconditions. | Enter the reference and choose a CSV/XLSX file no larger than 10 MB. |
+| `Load reason is required.` / `Choose a CSV or XLSX file to import.` / `The file is larger than 10 MB.` | Plan-data import preconditions. | Enter the load reason — the reference recorded on every audit entry — and choose a CSV/XLSX file no larger than 10 MB. |
+| `Plan data can only be imported into a draft annual plan.` | The target annual plan is active or closed. | Only a draft year can receive the import; a new year is created as a draft (§3.2). |
+| `FY<previous year> is closed. Import the FY<year> plan data before closing the previous fiscal year.` | The previous year's close already ran, so the year's carry targets can no longer be imported. | Import before the close; a closed year is not reopened (§6.3). |
+| `FY<year> already has <n> annual program(s). The plan-data import only fills an empty fiscal year.` | The annual-programs data set was already loaded, or the year was built on its forms. | Each data set loads once. Load the projects and allocations, or correct the existing programs on their forms. |
+| `FY<year> already has <n> project year allocation(s). The plan-data import only fills an empty fiscal year.` | The project-year-allocations data set was already loaded. | Each data set loads once; correct an existing allocation on its page (§3.7). |
+| `Carry-over entries already target FY<year>. Import the plan data before the previous fiscal year is closed.` | The previous close has already written carry-in receipts into the year. | Import the year's plan data before closing the previous year (§6.1). |
+| `Program code <code> already exists in FY<year>.` / `Project code <code> already exists.` / `Project <code> already has an allocation in FY<year>.` | The create-only import found an existing record. | The import never updates records: correct that record on its form, or remove the row and re-validate. |
+| `Project <code> is not active in FY<year> (FY<start>–FY<end>).` / `Annual program <code> belongs to a different strategic initiative than project <code>.` | A row's reference fails the referential rules. | Fix the row: the project must span the target year, and the program must be in the project's SI (§3.8). |
 | `The FY2028 annual plan does not exist yet; create it before closing.` | Year close has no target. | Create the next year's annual plan first. |
 | `Only an active annual plan can be closed.` | The plan is draft or already closed. | Activate the plan before closing. |
 | `Type "CLOSE FY2027" exactly to confirm the close.` | Wrong confirmation phrase. | Type the phrase exactly, including case and spacing. |
@@ -1181,7 +1332,7 @@ account is created in Administration → Members.
 
 **Why can I not edit a program budget any more?**
 The annual plan is **active**, so its program budgets are frozen. Post a **budget revision** instead
-(§3.8): it is numbered, immutable and audited, and its deltas build the effective budget that every
+(§3.9): it is numbered, immutable and audited, and its deltas build the effective budget that every
 screen and report uses. A draft year is still edited in place; a closed year accepts reasoned
 corrections only (§6.3).
 
@@ -1234,13 +1385,16 @@ receipt's notice list it, and the reports show the live corrected figure with th
 snapshot and the carry-over figures do not change. There is no typed confirmation.
 
 **Can I import a spreadsheet?**
-Only the opening balances: **Plan → Opening balances → Opening import** takes CSV/XLSX files for
-strategic initiatives, annual programs and projects, and includes the active custom fields. All other
-data is entered through the forms. The import validates first and writes nothing on a bad file.
+Yes, in two places. **Plan → Opening balances → Opening import** loads the one-time opening balances
+for strategic initiatives, annual programs and projects at go-live, with the reconciliation sign-off. A
+draft annual plan's **Import plan data** page loads the year's annual programs, new projects and project
+year allocations from generated CSV/XLSX templates, including the active custom fields. Both validate
+the whole file first and write nothing on a bad file; the plan-data import is create-only, and recurring
+ops items, commitments and spend entries are not importable (§3.6, §3.8).
 
 **Can I attach documents?**
-No. Ijin prinsip documents are referenced by number and link (URL). The only file upload is the
-opening-balance import file.
+No. Ijin prinsip documents are referenced by number and link (URL). The only file uploads are the
+opening-balance and plan-data import files.
 
 **Are there email notifications or password-reset emails?**
 No. The dashboard and reports are the review surfaces; administrators hand over passwords out of band.
@@ -1287,8 +1441,11 @@ version restore.
   with the item). Closed-year spend entries can only be edited or voided as settlement lifecycle events.
 - One role: every account is an administrator. No editor/viewer roles, SSO, self-service sign-up or
   email notifications (including password resets).
-- No file uploads except the opening-balance CSV/XLSX import (maximum 10 MB), and no CSV/XLSX import
-  outside opening balances. Ijin prinsip documents are referenced by number and link.
+- No file uploads except the opening-balance and plan-data CSV/XLSX imports (maximum 10 MB each); ijin
+  prinsip documents are referenced by number and link. The plan-data import is create-only, fills one
+  empty draft year before the previous year closes, and covers annual programs, new projects and their
+  allocations only — no recurring ops items, commitments, spend, opening figures or carry-in, and no
+  copy-forward from the previous year (§3.8).
 - No per-vendor quote records (one **submitted price**, the highest quote, per project) and no
   payment-status or payment-date tracking (spend is the realized record).
 - Spend categories are administrator-managed but never deleted: deactivating one retires it from the
