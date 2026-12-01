@@ -9,6 +9,7 @@ import {
   listAuditEntries,
   listAuditEntityTypes,
 } from '@/server/admin/queries';
+import { getInstanceSettings } from '@/server/settings/instance';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Audit trail' };
@@ -23,6 +24,7 @@ export default async function AuditTrailPage({
   searchParams: Promise<{ entityType?: string; actor?: string; action?: string; q?: string }>;
 }) {
   const { entityType, actor, action, q } = await searchParams;
+  const settings = await getInstanceSettings();
   const filters = {
     entityType: entityType || undefined,
     actorUserId: actor || undefined,
@@ -148,7 +150,7 @@ export default async function AuditTrailPage({
                   {entries.map((row) => (
                     <tr key={row.entry.id}>
                       <td className="py-3 pr-4 whitespace-nowrap text-slate-600">
-                        {formatDateTime(row.entry.createdAt)}
+                        {formatDateTime(row.entry.createdAt, settings.timeZone)}
                       </td>
                       <td className="py-3 pr-4 whitespace-nowrap">
                         {row.actorName ?? 'system'}

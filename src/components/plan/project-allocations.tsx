@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { CustomFieldInputs, CustomFieldsPanel } from '@/components/custom-fields';
+import { DEFAULT_INSTANCE_SETTINGS } from '@/domain/instance-settings';
 import {
   Form,
   HiddenField,
@@ -35,6 +36,7 @@ export function ProjectAllocationsSection({
   correctedRecords,
   customFields,
   customValues,
+  timeZone = DEFAULT_INSTANCE_SETTINGS.timeZone,
 }: {
   projectId: string;
   rows: ProjectAllocationRow[];
@@ -45,6 +47,8 @@ export function ProjectAllocationsSection({
   correctedRecords: ReadonlySet<string>;
   customFields: readonly CustomFieldDefinition[];
   customValues: Map<string, CustomFieldValues>;
+  /** Time zone of the instance, for date-valued custom fields. */
+  timeZone?: string;
 }) {
   return (
     <div className="space-y-4">
@@ -110,6 +114,7 @@ export function ProjectAllocationsSection({
               projectId={projectId}
               customFields={customFields}
               customValues={customValues.get(row.allocation.id)}
+              timeZone={timeZone}
             />
           ))}
         </div>
@@ -126,6 +131,7 @@ function AllocationCard({
   projectId,
   customFields,
   customValues,
+  timeZone,
 }: {
   row: ProjectAllocationRow;
   editable: boolean;
@@ -134,6 +140,7 @@ function AllocationCard({
   projectId: string;
   customFields: readonly CustomFieldDefinition[];
   customValues?: CustomFieldValues;
+  timeZone?: string;
 }) {
   const { allocation, annualPlan, program, position, effectiveCapex, effectiveOpex } = row;
   const revised =
@@ -206,7 +213,7 @@ function AllocationCard({
         </Link>
       </p>
 
-      <CustomFieldsPanel fields={customFields} values={customValues} />
+      <CustomFieldsPanel fields={customFields} values={customValues} timeZone={timeZone} />
 
       {rowClosed && correctable ? (
         // A closed year keeps the read-only frame: one affordance reveals the

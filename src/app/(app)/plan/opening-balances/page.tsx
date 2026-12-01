@@ -16,6 +16,7 @@ import {
   getStrategicPlan,
   isFirstStrategicPlan,
 } from '@/server/plan/queries';
+import { getInstanceSettings } from '@/server/settings/instance';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Opening balances' };
@@ -37,6 +38,7 @@ export default async function OpeningBalancesPage({
   searchParams: Promise<{ error?: string; message?: string; plan?: string }>;
 }) {
   const { error, message, plan: planParam } = await searchParams;
+  const settings = await getInstanceSettings();
 
   // ?plan=<id> opens one plan's signed-off figures read-only: the archived plan
   // pages link here so the first plan's balances stay reachable after archival.
@@ -456,7 +458,7 @@ export default async function OpeningBalancesPage({
         >
           {signedOffAt ? (
             <div className="mb-4 rounded border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
-              Signed off {formatDate(signedOffAt)}
+              Signed off {formatDate(signedOffAt, settings.timeZone)}
               {reconciliation?.signOffReason ? ` — ${reconciliation.signOffReason}` : ''}. The control
               totals are read-only.
             </div>

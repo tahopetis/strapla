@@ -10,6 +10,7 @@ import { isRecordId } from '@/lib/record-id';
 import { formatDate, toDateInputValue } from '@/lib/format';
 import { recordRevisionDecisionAction } from '@/server/plan/revision-actions';
 import { getRevisionPageData } from '@/server/plan/revision-queries';
+import { getInstanceSettings } from '@/server/settings/instance';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Budget revisions' };
@@ -17,8 +18,8 @@ export const metadata: Metadata = { title: 'Budget revisions' };
 const linkClass =
   'text-slate-700 underline decoration-slate-300 underline-offset-2 hover:text-slate-900';
 
-function todayIso(): string {
-  return toDateInputValue(new Date());
+function todayIso(timeZone: string): string {
+  return toDateInputValue(new Date(), timeZone);
 }
 
 /**
@@ -36,6 +37,7 @@ export default async function BudgetRevisionsPage({
 }) {
   const { id } = await params;
   if (!isRecordId(id)) notFound();
+  const settings = await getInstanceSettings();
   const { error, message } = await searchParams;
   const data = await getRevisionPageData(id);
   if (!data) notFound();
@@ -91,7 +93,7 @@ export default async function BudgetRevisionsPage({
                       <p className="flex items-center gap-2 font-semibold">
                         {row.number}
                         <span className="text-sm font-normal text-slate-500">
-                          {formatDate(row.revision.revisionDate)}
+                          {formatDate(row.revision.revisionDate, settings.timeZone)}
                         </span>
                         {row.awaitingDecision ? (
                           <Badge tone="warning">awaiting decision reference</Badge>
@@ -209,7 +211,7 @@ export default async function BudgetRevisionsPage({
           >
             <RevisionForm
               annualPlanId={data.annualPlan.id}
-              today={todayIso()}
+              today={todayIso(settings.timeZone)}
               programs={data.programs}
               allocations={data.allocations}
             />

@@ -32,6 +32,7 @@ import {
   saveIjinPrinsipAction,
   updateProjectAction,
 } from '@/server/plan/project-actions';
+import { getInstanceSettings } from '@/server/settings/instance';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Project' };
@@ -47,6 +48,7 @@ export default async function ProjectPage({
 }) {
   const { id } = await params;
   if (!isRecordId(id)) notFound();
+  const settings = await getInstanceSettings();
   const { error, message } = await searchParams;
   const detail = await getProjectDetail(id);
   if (!detail) notFound();
@@ -162,7 +164,7 @@ export default async function ProjectPage({
               Cancelled: {detail.project.cancelledReason}
             </p>
           ) : null}
-          <CustomFieldsPanel fields={projectFields} values={projectValues} />
+          <CustomFieldsPanel fields={projectFields} values={projectValues} timeZone={settings.timeZone} />
         </Card>
 
         <PricingCard
@@ -180,9 +182,11 @@ export default async function ProjectPage({
           corrected={detail.ijin ? correctedRecords.has(detail.ijin.id) : false}
           customFields={ijinFields}
           customValues={ijinValues}
+          timeZone={settings.timeZone}
         />
 
         <ProjectAllocationsSection
+          timeZone={settings.timeZone}
           projectId={detail.project.id}
           rows={allocations}
           options={allocationOptions}
@@ -416,6 +420,7 @@ function IjinPrinsipCard({
   corrected,
   customFields,
   customValues,
+  timeZone,
 }: {
   detail: ProjectDetail;
   editable: boolean;
@@ -423,6 +428,7 @@ function IjinPrinsipCard({
   corrected: boolean;
   customFields: readonly CustomFieldDefinition[];
   customValues: CustomFieldValues;
+  timeZone: string;
 }) {
   const ijin = detail.ijin;
   return (
@@ -445,7 +451,7 @@ function IjinPrinsipCard({
           <div>
             <dt className="text-slate-500">Document date</dt>
             <dd className="mt-1 font-medium">
-              {ijin.documentDate ? formatDate(ijin.documentDate) : '—'}
+              {ijin.documentDate ? formatDate(ijin.documentDate, timeZone) : '—'}
             </dd>
           </div>
           <div>
@@ -471,7 +477,7 @@ function IjinPrinsipCard({
         </dl>
       ) : null}
 
-      <CustomFieldsPanel fields={customFields} values={customValues} />
+      <CustomFieldsPanel fields={customFields} values={customValues} timeZone={timeZone} />
 
       {ijin && correctable ? (
         // A recorded ijin prinsip is correctable after the close; the same form

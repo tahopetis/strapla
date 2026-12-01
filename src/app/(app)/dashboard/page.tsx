@@ -18,6 +18,7 @@ import { getAnnualPlanReport, getProjectRegisterReport } from '@/server/plan/rep
 import { getCurrentStrategicPlan, getPlanOverview } from '@/server/plan/queries';
 import { getRevisionDeltasForEntities } from '@/server/plan/revision-queries';
 import { listAuditEntries } from '@/server/admin/queries';
+import { getInstanceSettings } from '@/server/settings/instance';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Dashboard' };
@@ -161,6 +162,7 @@ async function loadPortfolio(plan: StrategicPlan) {
 
 export default async function DashboardPage() {
   const plan = await getCurrentStrategicPlan();
+  const settings = await getInstanceSettings();
 
   if (!plan) {
     return (
@@ -351,7 +353,7 @@ export default async function DashboardPage() {
                       <p className="text-xs text-slate-500">
                         Closed with reference {row.annualPlan.closeReference}
                         {row.annualPlan.closedAt
-                          ? ` on ${formatDate(row.annualPlan.closedAt)}`
+                          ? ` on ${formatDate(row.annualPlan.closedAt, settings.timeZone)}`
                           : ''}
                       </p>
                     ) : null}
@@ -400,7 +402,7 @@ export default async function DashboardPage() {
                     <span className="text-slate-500">by {row.actorName ?? 'system'}</span>
                   </p>
                   <p className="text-xs text-slate-500">
-                    {formatDateTime(row.entry.createdAt)}
+                    {formatDateTime(row.entry.createdAt, settings.timeZone)}
                     {row.entry.reason ? ` · ${row.entry.reason}` : ''}
                   </p>
                 </li>

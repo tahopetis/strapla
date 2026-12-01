@@ -4,6 +4,7 @@ import { PlanNav } from '@/components/plan-nav';
 import { Card, EmptyState, PageHeader, Table, Td, Th } from '@/components/ui';
 import { formatDate } from '@/lib/format';
 import { listArchivedPlans } from '@/server/plan/queries';
+import { getInstanceSettings } from '@/server/settings/instance';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Archived plans' };
@@ -17,6 +18,7 @@ const linkClass = 'text-slate-700 underline decoration-slate-300 underline-offse
  */
 export default async function ArchivedPlansPage() {
   const rows = await listArchivedPlans();
+  const settings = await getInstanceSettings();
 
   return (
     <div>
@@ -51,7 +53,7 @@ export default async function ArchivedPlansPage() {
                     {row.plan.startFiscalYear}–{row.plan.endFiscalYear}
                   </Td>
                   <Td className="whitespace-nowrap">
-                    {row.archivedAt ? formatDate(row.archivedAt) : '—'}
+                    {row.archivedAt ? formatDate(row.archivedAt, settings.timeZone) : '—'}
                   </Td>
                   <Td>{row.archivedReason ?? '—'}</Td>
                 </tr>

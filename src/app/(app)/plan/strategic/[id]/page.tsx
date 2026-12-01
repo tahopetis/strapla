@@ -14,6 +14,7 @@ import {
   isFirstStrategicPlan,
   listInitiativeEnvelopeRows,
 } from '@/server/plan/queries';
+import { getInstanceSettings } from '@/server/settings/instance';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Archived strategic plan' };
@@ -33,6 +34,7 @@ export default async function ArchivedStrategicPlanPage({
 }) {
   const { id } = await params;
   if (!isRecordId(id)) notFound();
+  const settings = await getInstanceSettings();
   const plan = await getStrategicPlan(id);
   if (!plan || plan.status !== 'archived') notFound();
 
@@ -79,7 +81,7 @@ export default async function ArchivedStrategicPlanPage({
             <div>
               <dt className="text-slate-500">Archived</dt>
               <dd className="mt-1 font-medium">
-                {archiveInfo?.archivedAt ? formatDate(archiveInfo.archivedAt) : '—'}
+                {archiveInfo?.archivedAt ? formatDate(archiveInfo.archivedAt, settings.timeZone) : '—'}
               </dd>
             </div>
             <div>

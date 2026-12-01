@@ -19,6 +19,7 @@ import { CORRECTED_AFTER_CLOSE_LABEL } from '@/domain/corrections';
 import type { CustomFieldDefinition, CustomFieldValues } from '@/domain/custom-fields';
 import { spendCategoryOptionsForEdit } from '@/domain/spend-categories';
 import { formatDate } from '@/lib/format';
+import { useInstanceSettings } from '@/components/settings-provider';
 import type { CommitmentRow, SettlementOption, SpendRow } from '@/server/plan/execution-queries';
 import {
   createCommitmentAction,
@@ -291,6 +292,7 @@ export function CommitmentsSection({
   customFields: readonly CustomFieldDefinition[];
   customValues: Map<string, CustomFieldValues>;
 }) {
+  const settings = useInstanceSettings();
   const parentField =
     parentKind === 'allocation' ? 'allocationId' : 'recurringOpsItemId';
   return (
@@ -358,7 +360,7 @@ export function CommitmentsSection({
                   <Fragment key={row.commitment.id}>
                     <tr>
                       <td className="py-3 pr-4 uppercase">{row.commitment.component}</td>
-                      <td className="py-3 pr-4 whitespace-nowrap">{formatDate(row.commitment.commitmentDate)}</td>
+                      <td className="py-3 pr-4 whitespace-nowrap">{formatDate(row.commitment.commitmentDate, settings.timeZone)}</td>
                       <td className="py-3 pr-4">
                         <p>{row.commitment.reference ?? '—'}</p>
                         {row.commitment.description ? (
@@ -433,7 +435,7 @@ export function CommitmentsSection({
                           <CustomFieldsPanel
                             fields={customFields}
                             values={customValues.get(row.commitment.id)}
-                          />
+                          timeZone={settings.timeZone} />
                         </td>
                       </tr>
                     ) : null}
@@ -534,6 +536,7 @@ export function SpendSection({
   customFields: readonly CustomFieldDefinition[];
   customValues: Map<string, CustomFieldValues>;
 }) {
+  const settings = useInstanceSettings();
   const parentField = parentKind === 'allocation' ? 'allocationId' : 'recurringOpsItemId';
   return (
     <div className="space-y-4">
@@ -623,7 +626,7 @@ export function SpendSection({
                 {rows.map((row) => (
                   <Fragment key={row.spend.id}>
                     <tr>
-                      <td className="py-3 pr-4 whitespace-nowrap">{formatDate(row.spend.spentOn)}</td>
+                      <td className="py-3 pr-4 whitespace-nowrap">{formatDate(row.spend.spentOn, settings.timeZone)}</td>
                       <td className="py-3 pr-4 uppercase">{row.spend.component}</td>
                       <td className="py-3 pr-4">
                         <p>{row.spend.vendor ?? '—'}</p>
@@ -812,7 +815,7 @@ export function SpendSection({
                           <CustomFieldsPanel
                             fields={customFields}
                             values={customValues.get(row.spend.id)}
-                          />
+                          timeZone={settings.timeZone} />
                         </td>
                       </tr>
                     ) : null}

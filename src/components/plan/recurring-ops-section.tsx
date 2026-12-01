@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { CustomFieldInputs, CustomFieldsPanel } from '@/components/custom-fields';
+import { DEFAULT_INSTANCE_SETTINGS } from '@/domain/instance-settings';
 import {
   Form,
   HiddenField,
@@ -32,6 +33,7 @@ export function RecurringOpsSection({
   correctedRecords,
   customFields,
   customValues,
+  timeZone = DEFAULT_INSTANCE_SETTINGS.timeZone,
 }: {
   detail: AnnualPlanDetail;
   editable: boolean;
@@ -40,6 +42,8 @@ export function RecurringOpsSection({
   correctedRecords: ReadonlySet<string>;
   customFields: readonly CustomFieldDefinition[];
   customValues: Map<string, CustomFieldValues>;
+  /** Time zone of the instance, for date-valued custom fields. */
+  timeZone?: string;
 }) {
   return (
     <div className="space-y-4">
@@ -94,6 +98,7 @@ export function RecurringOpsSection({
               corrected={correctedRecords.has(row.item.id)}
               customFields={customFields}
               customValues={customValues.get(row.item.id)}
+              timeZone={timeZone}
             />
           ))}
         </div>
@@ -110,6 +115,7 @@ function RecurringOpsCard({
   corrected,
   customFields,
   customValues,
+  timeZone,
 }: {
   row: RecurringOpsRow;
   detail: AnnualPlanDetail;
@@ -118,6 +124,7 @@ function RecurringOpsCard({
   corrected: boolean;
   customFields: readonly CustomFieldDefinition[];
   customValues?: CustomFieldValues;
+  timeZone?: string;
 }) {
   const { item } = row;
   return (
@@ -164,7 +171,7 @@ function RecurringOpsCard({
       {item.owner ? <p className="mt-3 text-sm text-slate-600">Owner: {item.owner}</p> : null}
       {item.notes ? <p className="mt-1 text-sm text-slate-600">{item.notes}</p> : null}
 
-      <CustomFieldsPanel fields={customFields} values={customValues} />
+      <CustomFieldsPanel fields={customFields} values={customValues} timeZone={timeZone} />
 
       {editable ? (
         <div className="mt-5 grid gap-6 border-t border-slate-100 pt-4 lg:grid-cols-2">

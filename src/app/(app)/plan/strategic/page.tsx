@@ -28,6 +28,7 @@ import {
   primaryButtonClass,
 } from '@/components/ui';
 import type { StrategicPlan } from '@/db/schema';
+import { getInstanceSettings } from '@/server/settings/instance';
 import { latestPlanEndYear } from '@/domain/plan';
 import type { CustomFieldDefinition, CustomFieldValues } from '@/domain/custom-fields';
 import type { InitiativeEnvelopeRow } from '@/server/plan/queries';
@@ -71,6 +72,7 @@ export default async function StrategicPlanPage({
   const archivedEnd = latestPlanEndYear(archivedPlans.map((row) => row.plan));
   const successorStartYear =
     plan?.status === 'archived' ? (archivedEnd ?? plan.endFiscalYear) + 1 : null;
+  const settings = await getInstanceSettings();
   const [initiativeFields, initiativeValues] = await Promise.all([
     listCustomFieldDefinitions('strategic_initiative'),
     readCustomFieldValuesMap(
@@ -116,6 +118,7 @@ export default async function StrategicPlanPage({
             editable={editable}
             customFields={initiativeFields}
             customValues={initiativeValues}
+            timeZone={settings.timeZone}
             activation={
               plan.status === 'draft'
                 ? { action: activatePlanAction, id: plan.id, label: 'Activate plan' }
@@ -253,6 +256,7 @@ function InitiativesSection({
   customFields,
   customValues,
   activation,
+  timeZone,
 }: {
   plan: StrategicPlan;
   rows: InitiativeEnvelopeRow[];
@@ -260,6 +264,7 @@ function InitiativesSection({
   customFields: readonly CustomFieldDefinition[];
   customValues: Map<string, CustomFieldValues>;
   activation?: PlanActivation;
+  timeZone: string;
 }) {
   const missingSplit = rows.some(
     (row) =>
@@ -345,6 +350,7 @@ function InitiativesSection({
                   editable={editable}
                   customFields={customFields}
                   customValues={customValues.get(row.initiative.id)}
+                  timeZone={timeZone}
                 />
               ))}
             </tbody>
@@ -376,11 +382,13 @@ function InitiativeRow({
   editable,
   customFields,
   customValues,
+  timeZone,
 }: {
   row: InitiativeEnvelopeRow;
   editable: boolean;
   customFields: readonly CustomFieldDefinition[];
   customValues?: CustomFieldValues;
+  timeZone: string;
 }) {
   const { initiative, programCapex, programOpex, check } = row;
   const capex = check.capex;
@@ -497,7 +505,7 @@ function InitiativeRow({
       {hasCustomValues ? (
         <tr>
           <Td colSpan={INITIATIVE_COLUMNS} className="pt-0">
-            <CustomFieldsPanel fields={customFields} values={customValues} />
+            <CustomFieldsPanel fields={customFields} values={customValues} timeZone={timeZone} />
           </Td>
         </tr>
       ) : null}

@@ -47,6 +47,7 @@ import {
   updateProgramAction,
   voidProgramAction,
 } from '@/server/plan/annual-actions';
+import { getInstanceSettings } from '@/server/settings/instance';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Annual plan' };
@@ -68,6 +69,7 @@ export default async function AnnualPlanPage({
 }) {
   const { id } = await params;
   if (!isRecordId(id)) notFound();
+  const settings = await getInstanceSettings();
   const { error, message } = await searchParams;
   const detail = await getAnnualPlanDetail(id);
   if (!detail) notFound();
@@ -203,7 +205,7 @@ export default async function AnnualPlanPage({
                   <p className="mt-1 text-xs text-slate-500">
                     {correction.reason ?? 'No reason recorded'} ·{' '}
                     {correction.actorName ?? correction.actorEmail ?? 'system'} ·{' '}
-                    {formatDate(correction.correctedAt)}
+                    {formatDate(correction.correctedAt, settings.timeZone)}
                   </p>
                 </li>
               ))}
@@ -260,6 +262,7 @@ export default async function AnnualPlanPage({
           correctedRecords={correctedRecords}
           customFields={programFields}
           customValues={programValues}
+          timeZone={settings.timeZone}
           activation={
             canActivate
               ? {
@@ -273,6 +276,7 @@ export default async function AnnualPlanPage({
         />
 
         <RecurringOpsSection
+          timeZone={settings.timeZone}
           detail={detail}
           editable={editable}
           correctable={correctable}
@@ -294,6 +298,7 @@ function ProgramsSection({
   customFields,
   customValues,
   activation,
+  timeZone,
 }: {
   detail: AnnualPlanDetail;
   editable: boolean;
@@ -303,6 +308,7 @@ function ProgramsSection({
   customFields: readonly CustomFieldDefinition[];
   customValues: Map<string, CustomFieldValues>;
   activation?: PlanActivation;
+  timeZone: string;
 }) {
   return (
     <Card
@@ -427,6 +433,7 @@ function ProgramsSection({
                     corrected={correctedRecords.has(row.program.id)}
                     customFields={customFields}
                     customValues={customValues.get(row.program.id)}
+                    timeZone={timeZone}
                   />
                 ))}
               </tbody>
@@ -451,6 +458,7 @@ function ProgramRegisterRow({
   corrected,
   customFields,
   customValues,
+  timeZone,
 }: {
   row: ProgramRow;
   detail: AnnualPlanDetail;
@@ -460,6 +468,7 @@ function ProgramRegisterRow({
   corrected: boolean;
   customFields: readonly CustomFieldDefinition[];
   customValues?: CustomFieldValues;
+  timeZone: string;
 }) {
   const { program, availability, allocatedCapex, allocatedOpex, position } = row;
   const hasCustomValues = customFields.some((field) => customValues?.[field.id] !== undefined);
@@ -583,7 +592,7 @@ function ProgramRegisterRow({
       {hasCustomValues ? (
         <tr>
           <Td colSpan={PROGRAM_COLUMNS} className="pt-0">
-            <CustomFieldsPanel fields={customFields} values={customValues} />
+            <CustomFieldsPanel fields={customFields} values={customValues} timeZone={timeZone} />
           </Td>
         </tr>
       ) : null}
