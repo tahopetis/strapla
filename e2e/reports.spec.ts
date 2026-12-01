@@ -1,7 +1,9 @@
 import { expect, test, type APIRequestContext, type APIResponse, type Page } from '@playwright/test';
 import ExcelJS from 'exceljs';
 import type { CellValue } from 'exceljs';
+import { openDialog, openRowDialog, rowByText } from './support/dialogs';
 import { rp } from './support/money';
+import { createProject } from './support/projects';
 
 /**
  * Reports and exports (M2 #15, #46, #74, #75).
@@ -369,9 +371,14 @@ test('adds the custom fields and values that the report filters match @t2', asyn
   // A private initiative and its FY2028 program, so the filter assertions can
   // never depend on the foundation rows another tier might change.
   await page.goto('/plan/strategic');
-  const initiativeForm = page
-    .locator('form')
-    .filter({ has: page.getByRole('button', { name: 'Add initiative' }) });
+  // The add form lives in the shared modal: it is not in the DOM until its
+  // trigger is pressed, so open the dialog first and fill its form.
+  const initiativeAddDialog = await openDialog(
+    page,
+    page.getByRole('button', { name: 'Add initiative', exact: true }),
+    'Add initiative',
+  );
+  const initiativeForm = initiativeAddDialog.locator('form');
   await initiativeForm.locator('input[name="code"]').fill('SI-8801');
   await initiativeForm.locator('input[name="name"]').fill('Report filter initiative');
   await initiativeForm.locator('input[name="owner"]').fill('E2E Reports Owner');
@@ -379,7 +386,7 @@ test('adds the custom fields and values that the report filters match @t2', asyn
   await initiativeForm.locator('input[name="envelopeOpex"]').fill('0');
   await initiativeForm.locator('input[name="priorCapex"]').fill('0');
   await initiativeForm.locator('input[name="priorOpex"]').fill('0');
-  await page.getByRole('button', { name: 'Add initiative' }).click();
+  await initiativeForm.getByRole('button', { name: 'Add initiative', exact: true }).click();
   await expect(page.getByText(/Strategic initiative SI-8801 created\./)).toBeVisible();
 
   await addCustomField(page, 'Strategic initiative', {
@@ -392,13 +399,9 @@ test('adds the custom fields and values that the report filters match @t2', asyn
   });
 
   await page.goto('/plan/strategic');
-  const initiativeCard = page
-    .locator('section')
-    .filter({ hasText: 'SI-8801 · Report filter initiative' });
-  await initiativeCard.locator('summary', { hasText: 'Edit initiative' }).click();
-  const initiativeEdit = initiativeCard
-    .locator('form')
-    .filter({ has: page.getByRole('button', { name: 'Save changes' }) });
+  const initiativeRow = rowByText(page, 'SI-8801 · Report filter initiative');
+  const initiativeDialog = await openRowDialog(page, initiativeRow, 'Edit initiative');
+  const initiativeEdit = initiativeDialog.locator('form');
   await initiativeEdit.getByLabel('Report filter note').fill('filter-alpha');
   await initiativeEdit.getByLabel('Report filter stage').fill('filter-beta');
   await initiativeEdit.locator('textarea[name="reason"]').fill('Record the report filter values.');
@@ -408,15 +411,18 @@ test('adds the custom fields and values that the report filters match @t2', asyn
   // The FY2028 program under the new initiative, then its own registry values.
   await page.goto('/plan/annual');
   await page.locator('tbody tr', { hasText: 'FY2028' }).getByRole('link', { name: 'Open' }).click();
-  const programForm = page
-    .locator('form')
-    .filter({ has: page.getByRole('button', { name: 'Add program' }) });
+  const programAddDialog = await openDialog(
+    page,
+    page.getByRole('button', { name: 'Add program', exact: true }),
+    'Add program',
+  );
+  const programForm = programAddDialog.locator('form');
   await programForm.locator('input[name="code"]').fill('PRG-2028-8801');
   await programForm.locator('input[name="name"]').fill('Report filter program 2028');
   await programForm
     .locator('select[name="siId"]')
     .selectOption({ label: 'SI-8801 · Report filter initiative' });
-  await page.getByRole('button', { name: 'Add program' }).click();
+  await programForm.getByRole('button', { name: 'Add program', exact: true }).click();
   await expect(page.getByText(/Annual program PRG-2028-8801 created\./)).toBeVisible();
 
   // Active-year money arrives through a revision (ADR-0006 §4).
@@ -433,7 +439,7 @@ test('adds the custom fields and values that the report filters match @t2', asyn
 
   await page.goto('/plan/annual');
   await page.locator('tbody tr', { hasText: 'FY2028' }).getByRole('link', { name: 'Open' }).click();
-  await expect(page.getByText('PRG-2028-8801 · Report filter program 2028').first()).toBeVisible();
+  await expect(rowByText(page, 'PRG-2028-8801 · Report filter program 2028')).toBeVisible();
 
   await addCustomField(page, 'Annual program', {
     name: 'Report filter port',
@@ -446,13 +452,9 @@ test('adds the custom fields and values that the report filters match @t2', asyn
 
   await page.goto('/plan/annual');
   await page.locator('tbody tr', { hasText: 'FY2028' }).getByRole('link', { name: 'Open' }).click();
-  const programCard = page
-    .locator('section')
-    .filter({ hasText: 'PRG-2028-8801 · Report filter program 2028' });
-  await programCard.locator('summary', { hasText: 'Edit program' }).click();
-  const programEdit = programCard
-    .locator('form')
-    .filter({ has: page.getByRole('button', { name: 'Save changes' }) });
+  const programRow = rowByText(page, 'PRG-2028-8801 · Report filter program 2028');
+  const programDialog = await openRowDialog(page, programRow, 'Edit program');
+  const programEdit = programDialog.locator('form');
   await programEdit.getByLabel('Report filter port').fill('filter-gamma');
   await programEdit.getByLabel('Report filter stage').fill('filter-delta');
   await programEdit.locator('textarea[name="reason"]').fill('Record the report filter values.');
@@ -460,26 +462,19 @@ test('adds the custom fields and values that the report filters match @t2', asyn
   await expect(page.getByText(/Annual program PRG-2028-8801 updated\./)).toBeVisible();
 
   // A project carrying the two project fields the foundation already registered.
-  await page.goto('/plan/projects');
-  const projectForm = page
-    .locator('form')
-    .filter({ has: page.getByRole('button', { name: 'Create project' }) });
-  await projectForm.locator('select[name="originatingProgramId"]').selectOption({
-    label: 'PRG-2028-8801 · Report filter program 2028 (FY2028, SI-8801)',
+  await createProject(page, {
+    programLabel: 'PRG-2028-8801 · Report filter program 2028 (FY2028, SI-8801)',
+    name: 'Report filters probe 2028',
+    owner: 'E2E Reports Owner',
+    startFiscalYear: 2028,
+    endFiscalYear: 2028,
+    fullLife: '40000000',
+    submittedPrice: '40000000',
+    finalDealPrice: '35000000',
   });
-  await projectForm.locator('input[name="name"]').fill('Report filters probe 2028');
-  await projectForm.locator('input[name="owner"]').fill('E2E Reports Owner');
-  await projectForm.locator('input[name="startFiscalYear"]').fill('2028');
-  await projectForm.locator('input[name="endFiscalYear"]').fill('2028');
-  await projectForm.locator('input[name="allocatedBudgetFullLife"]').fill('40000000');
-  await projectForm.locator('input[name="submittedPrice"]').fill('40000000');
-  await projectForm.locator('input[name="finalDealPrice"]').fill('35000000');
-  await projectForm.getByLabel('Procurement method').fill('filter-procure');
-  await projectForm.getByLabel('Delivery note (renamed)').fill('filter-delivery');
-  await page.getByRole('button', { name: 'Create project' }).click();
-  await expect(page.getByText(/Project PRJ-2028-\d+ created\./)).toBeVisible();
 
-  // The values are persisted on the record the report filter will read.
+  // The values are persisted on the record the report filter will read: the
+  // project page's edit disclosure carries the same custom-field inputs.
   await Promise.all([
     page.waitForURL(/\/plan\/projects\/[0-9a-f-]+$/),
     page
@@ -487,6 +482,14 @@ test('adds the custom fields and values that the report filters match @t2', asyn
       .getByRole('link', { name: 'Open' })
       .click(),
   ]);
+  const projectEditDetails = page.locator('details').filter({ hasText: 'Edit project' });
+  await projectEditDetails.locator('summary').click();
+  const projectEditForm = projectEditDetails.locator('form');
+  await projectEditForm.getByLabel('Procurement method').fill('filter-procure');
+  await projectEditForm.getByLabel('Delivery note (renamed)').fill('filter-delivery');
+  await projectEditForm.locator('textarea[name="reason"]').fill('Record the report filter values.');
+  await projectEditForm.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByText(/Project PRJ-2028-\d+ updated\./)).toBeVisible();
   await expect(page.getByText('Additional fields')).toBeVisible();
   await expect(page.locator('dd', { hasText: 'filter-procure' })).toBeVisible();
   await expect(page.locator('dd', { hasText: 'filter-delivery' })).toBeVisible();

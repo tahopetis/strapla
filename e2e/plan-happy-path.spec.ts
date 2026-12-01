@@ -2,6 +2,8 @@ import { expect, test } from '@playwright/test';
 import ExcelJS from 'exceljs';
 import { assertEmptyStates } from './support/empty-states';
 import { withSql } from './support/db';
+import { openDialog, rowByText } from './support/dialogs';
+import { activatePlan } from './support/plan-views';
 
 /**
  * M1 happy path (charter §7 W-0..W-3 and the plan module): first-run setup,
@@ -68,37 +70,46 @@ test('builds and reconciles the FY2027 plan end to end @t1', async ({ page }) =>
   // only moment those states exist; later tiers run against a full database.
   await assertEmptyStates(page);
 
-  // W1a: activation lives in the page header's action group. Scoping to that
-  // group proves placement instead of finding a form anywhere on the page.
+  // W1a: the plan status badge stays in the page header's action group, but the
+  // activation form moved to the strip below the register. Scoping the badge to
+  // that group proves the placement; `activatePlan` drives the strip.
   const pageHeaderActions = page.getByRole('group', { name: 'Page header actions' });
 
-  const activateFromHeader = async (buttonName: string, reason: string) => {
+  const activateDraftPlan = async (buttonName: string, reason: string) => {
     await expect(pageHeaderActions.getByText('draft', { exact: true })).toBeVisible();
-    const form = pageHeaderActions.locator('form');
-    await form.locator('textarea[name="reason"]').fill(reason);
-    await form.getByRole('button', { name: buttonName }).click();
+    await activatePlan(page, buttonName, reason);
   };
 
   // W8a timing: first plan step starts after first-run setup (UAT-01 is not timed).
   const firstPlanStepStartedAt = performance.now();
   await page.goto('/plan/strategic');
-  const planForm = page.locator('form').filter({ has: page.getByRole('button', { name: 'Create plan' }) });
+  // The create form is in the shared modal: press the trigger, then fill the
+  // dialog's form (a closed dialog is not in the DOM at all).
+  const createPlanDialog = await openDialog(
+    page,
+    page.getByRole('button', { name: 'New strategic plan', exact: true }),
+    'New strategic plan',
+  );
+  const planForm = createPlanDialog.locator('form');
   await planForm.locator('input[name="name"]').fill('IT Strategic Plan 2026–2030');
   await planForm.locator('input[name="startFiscalYear"]').fill('2026');
   await planForm.locator('input[name="endFiscalYear"]').fill('2030');
-  await page.getByRole('button', { name: 'Create plan' }).click();
+  await planForm.getByRole('button', { name: 'Create plan' }).click();
   await expect(page.getByText(/Strategic plan “IT Strategic Plan 2026–2030” created\./)).toBeVisible();
 
-  // W1a: the status and the activation form are in the page header, not a
-  // closed disclosure.
-  await activateFromHeader('Activate plan', 'Approved by the directors.');
+  // W1a: the status badge stays in the header; activation lives in the strip
+  // below the initiatives register, next to the records it freezes.
+  await activateDraftPlan('Activate plan', 'Approved by the directors.');
   await expect(page.getByText(/Strategic plan “IT Strategic Plan 2026–2030” activated\./)).toBeVisible();
   await expect(pageHeaderActions.getByText('active', { exact: true })).toBeVisible();
   endTiming('first-plan-step', firstPlanStepStartedAt);
 
-  const initiativeForm = page
-    .locator('form')
-    .filter({ has: page.getByRole('button', { name: 'Add initiative' }) });
+  const initiativeDialog = await openDialog(
+    page,
+    page.getByRole('button', { name: 'Add initiative', exact: true }),
+    'Add initiative',
+  );
+  const initiativeForm = initiativeDialog.locator('form');
 
   await initiativeForm.locator('input[name="code"]').fill('SI-01');
   await initiativeForm.locator('input[name="name"]').fill('Digital Workplace');
@@ -107,20 +118,31 @@ test('builds and reconciles the FY2027 plan end to end @t1', async ({ page }) =>
   await initiativeForm.locator('input[name="envelopeOpex"]').fill('1000000000');
   await initiativeForm.locator('input[name="priorCapex"]').fill('600000000');
   await initiativeForm.locator('input[name="priorOpex"]').fill('150000000');
-  await page.getByRole('button', { name: 'Add initiative' }).click();
+  await initiativeForm.getByRole('button', { name: 'Add initiative' }).click();
   await expect(page.getByText(/Strategic initiative SI-01 created\./)).toBeVisible();
-  await expect(page.getByText('SI-01 · Digital Workplace')).toBeVisible();
+  await expect(rowByText(page, 'SI-01 · Digital Workplace')).toBeVisible();
 
   // -------------------------------------------- annual plan and annual program
   await page.goto('/plan/annual');
-  await page.locator('select[name="fiscalYear"]').selectOption('2027');
-  await page.getByRole('button', { name: 'Create annual plan' }).click();
+  const createAnnualPlanDialog = await openDialog(
+    page,
+    page.getByRole('button', { name: 'New annual plan', exact: true }),
+    'New annual plan',
+  );
+  const annualPlanForm = createAnnualPlanDialog.locator('form');
+  await annualPlanForm.locator('select[name="fiscalYear"]').selectOption('2027');
+  await annualPlanForm.getByRole('button', { name: 'Create annual plan' }).click();
   await expect(page.getByText(/Annual plan FY2027 created\./)).toBeVisible();
 
   await page.locator('tbody tr', { hasText: 'FY2027' }).getByRole('link', { name: 'Open' }).click();
   await expect(page.getByRole('heading', { name: 'FY2027 annual plan' })).toBeVisible();
 
-  const programForm = page.locator('form').filter({ has: page.getByRole('button', { name: 'Add program' }) });
+  const programDialog = await openDialog(
+    page,
+    page.getByRole('button', { name: 'Add program', exact: true }),
+    'Add program',
+  );
+  const programForm = programDialog.locator('form');
   await programForm.locator('input[name="code"]').fill('PRG-2027-001');
   await programForm.locator('input[name="name"]').fill('Workplace Modernisation 2027');
   await programForm
@@ -128,10 +150,11 @@ test('builds and reconciles the FY2027 plan end to end @t1', async ({ page }) =>
     .selectOption({ label: 'SI-01 · Digital Workplace' });
   await programForm.locator('input[name="capexBudget"]').fill('1200000000');
   await programForm.locator('input[name="opexBudget"]').fill('300000000');
-  await page.getByRole('button', { name: 'Add program' }).click();
+  await programForm.getByRole('button', { name: 'Add program' }).click();
   await expect(page.getByText(/Annual program PRG-2027-001 created\./)).toBeVisible();
+  // Programs are register rows: identity comes from the row text, not a heading.
   await expect(
-    page.getByRole('heading', { name: 'PRG-2027-001 · Workplace Modernisation 2027' }),
+    rowByText(page, 'PRG-2027-001 · Workplace Modernisation 2027'),
   ).toBeVisible();
 
   // The post-close settlement fixture needs its own FY2027 program. It is also
@@ -139,9 +162,12 @@ test('builds and reconciles the FY2027 plan end to end @t1', async ({ page }) =>
   // program created later would have to start at zero and be funded by a
   // revision. Keeping both programs in the draft keeps this foundation on the
   // direct-edit path and lets the revision spec own the frozen path.
-  const postCloseProgramForm = page
-    .locator('form')
-    .filter({ has: page.getByRole('button', { name: 'Add program' }) });
+  const postCloseProgramDialog = await openDialog(
+    page,
+    page.getByRole('button', { name: 'Add program', exact: true }),
+    'Add program',
+  );
+  const postCloseProgramForm = postCloseProgramDialog.locator('form');
   await postCloseProgramForm.locator('input[name="code"]').fill('POST-CLOSE-PRG-27');
   await postCloseProgramForm
     .locator('input[name="name"]')
@@ -151,11 +177,11 @@ test('builds and reconciles the FY2027 plan end to end @t1', async ({ page }) =>
     .selectOption({ label: 'SI-01 · Digital Workplace' });
   await postCloseProgramForm.locator('input[name="capexBudget"]').fill('100000000');
   await postCloseProgramForm.locator('input[name="opexBudget"]').fill('0');
-  await page.getByRole('button', { name: 'Add program' }).click();
+  await postCloseProgramForm.getByRole('button', { name: 'Add program' }).click();
   await expect(page.getByText(/Annual program POST-CLOSE-PRG-27 created\./)).toBeVisible();
 
-  // W1a: the annual plan activation is in the page header too.
-  await activateFromHeader('Activate annual plan', 'FY2027 budget approved.');
+  // W1a: the annual plan activation is in the strip below its programs register.
+  await activateDraftPlan('Activate annual plan', 'FY2027 budget approved.');
   await expect(page.getByText(/Annual plan FY2027 activated\./)).toBeVisible();
 
   // W1a: the fiscal-year badge on the dashboard links to the annual plan page.
@@ -166,11 +192,9 @@ test('builds and reconciles the FY2027 plan end to end @t1', async ({ page }) =>
   await expect(page.getByRole('heading', { name: 'FY2027 annual plan' })).toBeVisible();
 
   // W1a: the program page's fiscal-year badge links to the annual plan it names.
-  const primaryProgramCard = page
-    .locator('section')
-    .filter({ hasText: 'PRG-2027-001 · Workplace Modernisation 2027' })
-    .last();
-  await primaryProgramCard.getByRole('link', { name: 'Thread' }).click();
+  // The program is a register row now, and its "Thread" link opens the thread.
+  const primaryProgramRow = rowByText(page, 'PRG-2027-001 · Workplace Modernisation 2027');
+  await primaryProgramRow.getByRole('link', { name: 'Thread' }).click();
   await expect(
     page.getByRole('heading', {
       level: 1,
@@ -186,9 +210,12 @@ test('builds and reconciles the FY2027 plan end to end @t1', async ({ page }) =>
 
   // ---------------------------------------------------------------- project
   await page.goto('/plan/projects');
-  const projectForm = page
-    .locator('form')
-    .filter({ has: page.getByRole('button', { name: 'Create project' }) });
+  const projectDialog = await openDialog(
+    page,
+    page.getByRole('button', { name: 'New project', exact: true }),
+    'Create project',
+  );
+  const projectForm = projectDialog.locator('form');
   await projectForm
     .locator('select[name="originatingProgramId"]')
     .selectOption({ label: 'PRG-2027-001 · Workplace Modernisation 2027 (FY2027, SI-01)' });
@@ -202,7 +229,7 @@ test('builds and reconciles the FY2027 plan end to end @t1', async ({ page }) =>
   // W5b acceptance: one invalid field returns the form with every value intact,
   // the message under the offending input, and nothing created.
   await projectForm.locator('input[name="startFiscalYear"]').fill('1999');
-  await page.getByRole('button', { name: 'Create project' }).click();
+  await projectForm.getByRole('button', { name: 'Create project' }).click();
   await expect(
     page.getByText('Start fiscal year must be between 2000 and 2100.'),
   ).toBeVisible();
@@ -218,7 +245,7 @@ test('builds and reconciles the FY2027 plan end to end @t1', async ({ page }) =>
   );
 
   await projectForm.locator('input[name="startFiscalYear"]').fill('2027');
-  await page.getByRole('button', { name: 'Create project' }).click();
+  await projectForm.getByRole('button', { name: 'Create project' }).click();
   await expect(page.getByText(/Project PRJ-2027-001 created\./)).toBeVisible();
   await expect(page.getByText('PRJ-2027-001').first()).toBeVisible();
 
@@ -292,26 +319,30 @@ test('builds and reconciles the FY2027 plan end to end @t1', async ({ page }) =>
   await expect(page.getByText('partially settled')).toBeVisible();
   endTiming('spend-entry', spendEntryStartedAt);
 
-  // ---------------------------------------- program card reflects the allocation
+  // ---------------------------- program register reflects the allocation
   await page.goto('/plan/annual');
   await page.locator('tbody tr', { hasText: 'FY2027' }).getByRole('link', { name: 'Open' }).click();
   await expect(page.getByRole('heading', { name: 'FY2027 annual plan' })).toBeVisible();
-  const programCard = page
-    .locator('section')
-    .filter({ hasText: 'PRG-2027-001 · Workplace Modernisation 2027' })
-    .last();
-  await expect(programCard.getByText('Capex allocated')).toBeVisible();
-  await expect(programCard.getByText('Rp 500.000.000')).toBeVisible();
-  await expect(programCard.getByText('Rp 700.000.000')).toBeVisible();
+  // The program is one row of the register: the label is the column header and
+  // the figures sit in the row's capex-allocated and capex-unallocated cells.
+  const programRow = rowByText(page, 'PRG-2027-001 · Workplace Modernisation 2027');
+  await expect(
+    page.getByRole('columnheader', { name: 'Capex allocated', exact: true }),
+  ).toBeVisible();
+  await expect(programRow.getByText('Rp 500.000.000')).toBeVisible();
+  await expect(programRow.getByText('Rp 700.000.000')).toBeVisible();
 
   // ------------------------- post-close settlement fixture (#98)
   // The dedicated FY2027 program was created while the plan was a draft. This
   // project spans FY2027–FY2028 so the execution journey can record an FY2028
   // payment that settles a commitment from the closed FY2027.
   await page.goto('/plan/projects');
-  const postCloseProjectForm = page
-    .locator('form')
-    .filter({ has: page.getByRole('button', { name: 'Create project' }) });
+  const postCloseProjectDialog = await openDialog(
+    page,
+    page.getByRole('button', { name: 'New project', exact: true }),
+    'Create project',
+  );
+  const postCloseProjectForm = postCloseProjectDialog.locator('form');
   await postCloseProjectForm
     .locator('select[name="originatingProgramId"]')
     .selectOption({
@@ -325,7 +356,7 @@ test('builds and reconciles the FY2027 plan end to end @t1', async ({ page }) =>
   await postCloseProjectForm
     .locator('input[name="allocatedBudgetFullLife"]')
     .fill('150000000');
-  await page.getByRole('button', { name: 'Create project' }).click();
+  await postCloseProjectForm.getByRole('button', { name: 'Create project' }).click();
   await expect(page.getByText(/Project PC-SETTLE-PRJ-1 created\./)).toBeVisible();
 
   await page
@@ -1111,11 +1142,14 @@ test('builds and reconciles the FY2027 plan end to end @t1', async ({ page }) =>
 
   // ------------------------------------------------ full annual cycle (M4/M5)
   await page.goto('/plan/annual');
-  const annualForm = page
-    .locator('form')
-    .filter({ has: page.getByRole('button', { name: 'Create annual plan' }) });
+  const createFY2028Dialog = await openDialog(
+    page,
+    page.getByRole('button', { name: 'New annual plan', exact: true }),
+    'New annual plan',
+  );
+  const annualForm = createFY2028Dialog.locator('form');
   await annualForm.locator('select[name="fiscalYear"]').selectOption('2028');
-  await page.getByRole('button', { name: 'Create annual plan' }).click();
+  await annualForm.getByRole('button', { name: 'Create annual plan' }).click();
   await expect(page.getByText(/Annual plan FY2028 created\./)).toBeVisible();
   await expect(page.locator('tbody tr', { hasText: 'FY2028' })).toBeVisible();
 
@@ -1123,19 +1157,25 @@ test('builds and reconciles the FY2027 plan end to end @t1', async ({ page }) =>
   await expect(page.getByRole('heading', { name: 'FY2028 annual plan' })).toBeVisible();
   // FY2028 becomes the open year: FY2027 closes below, and the later tiers write
   // their own programs, projects and allocations into this year.
-  await activateFromHeader('Activate annual plan', 'FY2028 provisional budget approved.');
+  await activateDraftPlan('Activate annual plan', 'FY2028 provisional budget approved.');
   await expect(page.getByText(/Annual plan FY2028 activated\./)).toBeVisible();
-  const continuationForm = page
-    .locator('form')
-    .filter({ has: page.getByRole('button', { name: 'Add program' }) });
+  const continuationDialog = await openDialog(
+    page,
+    page.getByRole('button', { name: 'Add program', exact: true }),
+    'Add program',
+  );
+  const continuationForm = continuationDialog.locator('form');
   await continuationForm.locator('input[name="name"]').fill('Workplace Modernisation 2028');
   await continuationForm.locator('select[name="siId"]').selectOption({ label: 'SI-01 · Digital Workplace' });
   await continuationForm
     .locator('select[name="prevProgramId"]')
     .selectOption({ label: 'PRG-2027-001 · Workplace Modernisation 2027 (FY2027, SI-01)' });
-  await page.getByRole('button', { name: 'Add program' }).click();
+  await continuationForm.getByRole('button', { name: 'Add program' }).click();
   await expect(page.getByText(/Annual program .* created\./)).toBeVisible();
-  await expect(page.getByText('Continues program').first()).toBeVisible();
+  // The row states its continuation instead of a per-program card heading.
+  await expect(
+    rowByText(page, 'PRG-2028-001 · Workplace Modernisation 2028'),
+  ).toContainText('Continues PRG-2027-001 · Workplace Modernisation 2027');
 
   // The FY2028 leg of the post-close project: its second allocation, still
   // before the FY2027 close below (the open-year allocation is created while
@@ -1256,11 +1296,11 @@ test('builds and reconciles the FY2027 plan end to end @t1', async ({ page }) =>
   // The program money line (#115, ADR-0006 §6): initial | carry-in received |
   // revisions | effective budget | allocations | commitments | spend | remaining,
   // per component, with the ledger receipts shown as provenance.
-  const continuingProgramCard = page
-    .locator('section')
-    .filter({ hasText: 'PRG-2028-001 · Workplace Modernisation 2028' })
-    .first();
-  await continuingProgramCard.getByRole('link', { name: 'Thread' }).click();
+  const continuingProgramRow = rowByText(
+    page,
+    'PRG-2028-001 · Workplace Modernisation 2028',
+  );
+  await continuingProgramRow.getByRole('link', { name: 'Thread' }).click();
   await expect(
     page.getByRole('heading', { name: 'PRG-2028-001 · Workplace Modernisation 2028' }),
   ).toBeVisible();

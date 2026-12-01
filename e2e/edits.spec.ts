@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openRowDialog, rowByText } from './support/dialogs';
 import { rp } from './support/money';
 import { createProgramFixture } from './support/programs';
+import { createProject } from './support/projects';
 
 /**
  * Edits (tier T2): the audited update paths for an annual program, a recurring
@@ -46,27 +48,16 @@ const createProgram = async (
     opex: Number(input.opex),
   });
   await page.reload();
-  await expect(page.getByText(`${input.code} · ${input.name}`).first()).toBeVisible();
+  await expect(rowByText(page, `${input.code} · ${input.name}`).first()).toBeVisible();
 };
 
-const createProject = async (page: Page, program: ProgramRef, project: ProjectRef): Promise<void> => {
-  await page.goto('/plan/projects');
-  const form = page.locator('form').filter({ has: page.getByRole('button', { name: 'Create project' }) });
-  await form
-    .locator('select[name="originatingProgramId"]')
-    .selectOption({ label: `${program.code} · ${program.name} (FY${FY}, SI-01)` });
-  await form.locator('input[name="code"]').fill(project.code);
-  await form.locator('input[name="name"]').fill(project.name);
-  await form.locator('input[name="startFiscalYear"]').fill(String(FY));
-  await form.locator('input[name="endFiscalYear"]').fill(String(FY));
-  await form.locator('input[name="allocatedBudgetFullLife"]').fill('50000000');
-  await form.getByRole('button', { name: 'Create project' }).click();
-  await expect(page.getByText(`Project ${project.code} created.`)).toBeVisible();
-};
+/** The label the project create form uses for an annual-program option. */
+const programOptionLabel = (program: ProgramRef): string =>
+  `${program.code} · ${program.name} (FY${FY}, SI-01)`;
 
 const openProject = async (page: Page, project: ProjectRef): Promise<void> => {
   await page.goto('/plan/projects');
-  await page.locator('tbody tr', { hasText: project.name }).getByRole('link', { name: 'Open' }).click();
+  await rowByText(page, project.name).getByRole('link', { name: 'Open' }).click();
   await expect(
     page.getByRole('heading', { name: `${project.code} · ${project.name}` }),
   ).toBeVisible();
@@ -102,7 +93,14 @@ const buildAllocation = async (
 ): Promise<void> => {
   await openAnnualPlan(page);
   await createProgram(page, { ...fixture.program, capex: '20000000', opex: '5000000' });
-  await createProject(page, fixture.program, fixture.project);
+  await createProject(page, {
+    programLabel: programOptionLabel(fixture.program),
+    code: fixture.project.code,
+    name: fixture.project.name,
+    startFiscalYear: FY,
+    endFiscalYear: FY,
+    fullLife: 50000000,
+  });
   await openProject(page, fixture.project);
   await addAllocation(page, fixture.program, amounts);
 };
@@ -138,35 +136,28 @@ test('edits a program in the open fiscal year @t2', async ({ page }) => {
     opex: '5000000',
   });
 
-  const card = page.locator('section').filter({ hasText: 'EDITS-PRG-1 · Edits program' });
-  await expect(card).toBeVisible();
-  await expect(cardValue(page, 'EDITS-PRG-1 · Edits program', 'Capex allocated')).toHaveText(rp(0));
+  // The programs register is a table: Program | Capex available | Capex
+  // allocated | Capex unallocated | Opex available | ...
+  const row = rowByText(page, 'EDITS-PRG-1 · Edits program');
+  await expect(row).toBeVisible();
+  await expect(row.getByRole('cell').nth(2)).toHaveText(rp(0));
 
-  await card.locator('summary', { hasText: 'Edit program' }).click();
-  const form = card
-    .locator('form')
-    .filter({ has: page.getByRole('button', { name: 'Save changes' }) });
+  // The edit form lives in the shared modal: it is not in the DOM until the
+  // row's trigger is pressed.
+  const dialog = await openRowDialog(page, row, 'Edit program');
+  const form = dialog.locator('form');
   // Activation freezes the budget inputs; a budget change is a revision now.
-  await expect(
-    form.locator('input[name="capexBudget"]:not([type="hidden"])'),
-  ).toHaveCount(0);
-  await expect(card.getByText(/Budgets are frozen while the plan is active/)).toBeVisible();
+  await expect(form.locator('input[name="capexBudget"]:not([type="hidden"])')).toHaveCount(0);
+  await expect(dialog.getByText(/Budgets are frozen while the plan is active/)).toBeVisible();
   await form.locator('input[name="name"]').fill('Edits program (revised)');
   await form.locator('textarea[name="reason"]').fill('Name corrected by the edit test.');
   await form.getByRole('button', { name: 'Save changes' }).click();
 
   await expect(page.getByText('Annual program EDITS-PRG-1 updated.')).toBeVisible();
-  // the new name is the card title; the budget is unchanged because it is frozen
-  await expect(
-    page.getByRole('heading', { name: 'EDITS-PRG-1 · Edits program (revised)' }),
-  ).toBeVisible();
-  await expect(
-    cardValue(
-      page,
-      'EDITS-PRG-1 · Edits program (revised)',
-      'Capex available (effective budget + carry-in)',
-    ),
-  ).toHaveText(rp(20000000));
+  // the new name is the row's first cell; the budget is unchanged because it is frozen
+  const revisedRow = rowByText(page, 'EDITS-PRG-1 · Edits program (revised)');
+  await expect(revisedRow).toBeVisible();
+  await expect(revisedRow.getByRole('cell').nth(1)).toHaveText(rp(20000000));
 });
 
 test('edits a recurring ops item in the open fiscal year @t2', async ({ page }) => {

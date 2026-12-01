@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openDialog, rowByText } from './support/dialogs';
 import { createProgramFixture } from './support/programs';
+import { createProject } from './support/projects';
 
 /**
  * Funding flags (src/domain/funding.ts, src/domain/plan.ts, ADR-0003 §6) on the
@@ -42,9 +44,14 @@ async function addInitiative(
   input: { code: string; name: string; envelopeCapex: string; envelopeOpex: string },
 ): Promise<void> {
   await page.goto('/plan/strategic');
-  const form = page
-    .locator('form')
-    .filter({ has: page.getByRole('button', { name: 'Add initiative' }) });
+  // The add form lives in the shared modal and is not in the DOM until the
+  // trigger is pressed, so open the dialog first and fill its form.
+  const dialog = await openDialog(
+    page,
+    page.getByRole('button', { name: 'Add initiative', exact: true }),
+    'Add initiative',
+  );
+  const form = dialog.locator('form');
   await form.locator('input[name="code"]').fill(input.code);
   await form.locator('input[name="name"]').fill(input.name);
   await form.locator('input[name="owner"]').fill(OWNER);
@@ -52,7 +59,7 @@ async function addInitiative(
   await form.locator('input[name="envelopeOpex"]').fill(input.envelopeOpex);
   await form.locator('input[name="priorCapex"]').fill('0');
   await form.locator('input[name="priorOpex"]').fill('0');
-  await page.getByRole('button', { name: 'Add initiative' }).click();
+  await form.getByRole('button', { name: 'Add initiative', exact: true }).click();
   await expect(
     page.getByText(`Strategic initiative ${input.code} created.`),
   ).toBeVisible();
@@ -83,37 +90,9 @@ async function addProgram(
     opex: 0,
   });
   await page.reload();
-  await expect(page.getByText(`${input.code} · ${input.name}`).first()).toBeVisible();
-}
-
-async function createProject(
-  page: Page,
-  input: {
-    programLabel: string;
-    name: string;
-    fullLife: string;
-    submittedPrice: string;
-    finalDealPrice: string;
-  },
-): Promise<void> {
-  await page.goto('/plan/projects');
-  const form = page
-    .locator('form')
-    .filter({ has: page.getByRole('button', { name: 'Create project' }) });
-  await form.locator('select[name="originatingProgramId"]').selectOption({
-    label: input.programLabel,
-  });
-  await form.locator('input[name="name"]').fill(input.name);
-  await form.locator('input[name="owner"]').fill(OWNER);
-  await form.locator('input[name="startFiscalYear"]').fill(String(FY));
-  await form.locator('input[name="endFiscalYear"]').fill(String(FY));
-  await form.locator('input[name="allocatedBudgetFullLife"]').fill(input.fullLife);
-  await form.locator('input[name="submittedPrice"]').fill(input.submittedPrice);
-  await form.locator('input[name="finalDealPrice"]').fill(input.finalDealPrice);
-  await page.getByRole('button', { name: 'Create project' }).click();
-  await expect(
-    page.getByText(`Project PRJ-${FY}-`),
-  ).toBeVisible();
+  // The programs are one table under the "Annual programs" card: assert the
+  // program's own row, not a card that happens to mention it.
+  await expect(rowByText(page, `${input.code} · ${input.name}`)).toBeVisible();
 }
 
 async function openProject(page: Page, name: string): Promise<void> {
@@ -146,12 +125,12 @@ test('flags an over-allocated program, over-committed contract and envelope over
   });
 
   // BR-2 on the strategic plan page (the check the funding page documents).
+  // The initiatives are one table: the badge and the headroom money live in the
+  // initiative's own row, because several initiatives share the table.
   await page.goto('/plan/strategic');
-  const initiativeCard = page
-    .locator('section')
-    .filter({ hasText: 'SI-7701 · Flags envelope initiative' });
-  await expect(initiativeCard.getByText('Over envelope', { exact: true })).toBeVisible();
-  await expect(initiativeCard.getByText('-Rp 50.000.000', { exact: true })).toBeVisible();
+  const initiativeRow = rowByText(page, 'SI-7701 · Flags envelope initiative');
+  await expect(initiativeRow.getByText('Over envelope', { exact: true })).toBeVisible();
+  await expect(initiativeRow.getByText('-Rp 50.000.000', { exact: true })).toBeVisible();
 
   // The same envelope overrun is a row badge in the SI five-year report.
   await page.goto('/reports/si-five-year');
@@ -162,6 +141,9 @@ test('flags an over-allocated program, over-committed contract and envelope over
   await createProject(page, {
     programLabel: 'PRG-2028-7701 · Flags envelope program 2028 (FY2028, SI-7701)',
     name: 'Allocation flags probe 2028',
+    owner: OWNER,
+    startFiscalYear: FY,
+    endFiscalYear: FY,
     fullLife: '1000000000',
     submittedPrice: '950000000',
     finalDealPrice: '900000000',
@@ -185,14 +167,12 @@ test('flags an over-allocated program, over-committed contract and envelope over
     page.getByText('allocations over full-life allocated', { exact: true }),
   ).toBeVisible();
 
-  // BR-7 on the annual plan page: the program card flags both components'
+  // BR-7 on the annual plan page: the program's own row flags both components'
   // unallocated money and shows the negative remainder.
   await openAnnualPlan(page);
-  const programCard = page
-    .locator('section')
-    .filter({ hasText: 'PRG-2028-7701 · Flags envelope program 2028' });
-  await expect(programCard.getByText('over-allocated', { exact: true })).toBeVisible();
-  await expect(programCard.getByText('-Rp 950.000.000', { exact: true })).toBeVisible();
+  const programRow = rowByText(page, 'PRG-2028-7701 · Flags envelope program 2028');
+  await expect(programRow.getByText('over-allocated', { exact: true }).first()).toBeVisible();
+  await expect(programRow.getByText('-Rp 950.000.000', { exact: true })).toBeVisible();
 
   // Execution: a spend above the fiscal-year commitment (BR-11) and then enough
   // commitments to exceed the contract value (BR-8 in the register).
@@ -280,6 +260,9 @@ test('flags a deal price above the approved and submitted figures @t2', async ({
   await createProject(page, {
     programLabel: 'PRG-2028-7702 · Flags pricing program 2028 (FY2028, SI-7702)',
     name: 'Pricing flags probe 2028',
+    owner: OWNER,
+    startFiscalYear: FY,
+    endFiscalYear: FY,
     fullLife: '800000000',
     submittedPrice: '400000000',
     finalDealPrice: '900000000',

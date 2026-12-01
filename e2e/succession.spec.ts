@@ -1,7 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { formatDate } from '../src/lib/format';
 import { withSql } from './support/db';
+import { openDialog, rowByText } from './support/dialogs';
 import { rp } from './support/money';
+import { activatePlan } from './support/plan-views';
 
 /**
  * Strategic plan succession (tier T4, #109 / ADR-0008).
@@ -97,6 +99,17 @@ const closeYearWithZeroCarry = async (page: Page, year: number): Promise<string>
   return annualUrl;
 };
 
+/** Opens the archive confirmation from the plan details card (a ConfirmDialog). */
+const openArchiveDialog = async (page: Page) =>
+  openDialog(
+    page,
+    page
+      .locator('section')
+      .filter({ has: page.getByRole('heading', { name: 'Plan details', exact: true }) })
+      .getByRole('button', { name: 'Archive plan' }),
+    'Archive the strategic plan?',
+  );
+
 test('final-closes the plan end year and archives the strategic plan @t4', async ({ page }) => {
   // Two full year closes, a final close and the horizon round trip rewrite much
   // of the shared plan; the default 120 s is not enough for the form filling.
@@ -111,21 +124,24 @@ test('final-closes the plan end year and archives the strategic plan @t4', async
   const planDetails = page
     .locator('section')
     .filter({ has: page.getByRole('heading', { name: 'Plan details', exact: true }) });
-  await planDetails.getByText('Edit plan', { exact: true }).click();
-  const editForm = planDetails
-    .locator('form')
-    .filter({ has: page.getByRole('button', { name: 'Save changes' }) });
+  const editDialog = await openDialog(
+    page,
+    planDetails.getByRole('button', { name: 'Edit plan', exact: true }),
+    'Edit plan',
+  );
+  const editForm = editDialog.locator('form');
 
   // FY2030 already has an annual plan, so an end year of 2029 would orphan it.
-  // The refusal must name the offending record, not just fail.
+  // The refusal must name the offending record and keeps the dialog open.
   await editForm.locator('input[name="endFiscalYear"]').fill('2029');
   await editForm.locator('textarea[name="reason"]').fill(HORIZON_REASON);
   await editForm.getByRole('button', { name: 'Save changes' }).click();
   await expect(editForm.getByRole('alert')).toContainText(
     'The new horizon excludes the FY2030 annual plan.',
   );
-  // A refused edit changes nothing and keeps the typed reason for a retry.
+  // A refused edit changes nothing: the dialog stays open with the typed values.
   await expect(editForm.locator('textarea[name="reason"]')).toHaveValue(HORIZON_REASON);
+  await expect(editForm.locator('input[name="endFiscalYear"]')).toHaveValue('2029');
 
   // A horizon that still contains every annual plan year saves and is audited.
   // The start year stays put on purpose: it is the opening-balance bridge year,
@@ -134,6 +150,8 @@ test('final-closes the plan end year and archives the strategic plan @t4', async
   await editForm.locator('input[name="endFiscalYear"]').fill('2030');
   await editForm.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByText(`Strategic plan “${ARCHIVED_PLAN}” updated.`)).toBeVisible();
+  // A successful save navigates away, so the dialog closes with its form.
+  await expect(editDialog).toHaveCount(0);
   await expect(page.getByText('2026–2030', { exact: true })).toBeVisible();
 
   const horizonAudit = await withSql(async (sql) => {
@@ -161,16 +179,7 @@ test('final-closes the plan end year and archives the strategic plan @t4', async
   // Archive is final, so it may not freeze an open annual plan that could never
   // be closed with a carry decision (#109 §2). The refusal names the first one.
   await page.goto('/plan/strategic');
-  await page
-    .locator('section')
-    .filter({ has: page.getByRole('heading', { name: 'Plan details', exact: true }) })
-    .getByRole('button', { name: 'Archive plan' })
-    .click();
-  // Scope by its own title: the initiative cards also render (closed) dialogs.
-  const archiveDialog = page
-    .getByRole('dialog')
-    .filter({ hasText: 'Archive the strategic plan?' });
-  await expect(archiveDialog).toBeVisible();
+  const archiveDialog = await openArchiveDialog(page);
   await archiveDialog.locator('textarea[name="reason"]').fill(ARCHIVE_REASON);
   await archiveDialog.getByRole('button', { name: 'Archive plan' }).click();
   await expect(archiveDialog.getByRole('alert')).toContainText(
@@ -264,15 +273,7 @@ test('final-closes the plan end year and archives the strategic plan @t4', async
 
   // ------------------------------------------------------------- archive
   await page.goto('/plan/strategic');
-  await page
-    .locator('section')
-    .filter({ has: page.getByRole('heading', { name: 'Plan details', exact: true }) })
-    .getByRole('button', { name: 'Archive plan' })
-    .click();
-  const dialog = page
-    .getByRole('dialog')
-    .filter({ hasText: 'Archive the strategic plan?' });
-  await expect(dialog).toBeVisible();
+  const dialog = await openArchiveDialog(page);
   await dialog.locator('textarea[name="reason"]').fill(ARCHIVE_REASON);
   await dialog.getByRole('button', { name: 'Archive plan' }).click();
   await expect(page.getByText(`Strategic plan “${ARCHIVED_PLAN}” archived.`)).toBeVisible();
@@ -286,9 +287,13 @@ test('final-closes the plan end year and archives the strategic plan @t4', async
   ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Archive plan' })).toHaveCount(0);
   await expect(page.getByText('Edit plan', { exact: true })).toHaveCount(0);
-  // The successor create card is the only form left: the archived plan itself
-  // offers no write control.
-  await expect(page.locator('main form')).toHaveCount(1);
+  // The successor create card is the only write affordance left, and even it
+  // keeps its form out of the DOM until its trigger opens the dialog.
+  await expect(
+    page.getByRole('button', { name: 'New strategic plan', exact: true }),
+  ).toBeVisible();
+  await expect(page.locator('main form')).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: 'New strategic plan', exact: true })).toHaveCount(0);
 
   // Between the archive and the successor the archived plan stays visible
   // read-only with the prompt to continue the portfolio (issue §4).
@@ -309,8 +314,14 @@ test('creates the successor plan, activates it and opens its first annual plan @
   const createCard = page
     .locator('section')
     .filter({ has: page.getByRole('heading', { name: 'Create the successor plan', exact: true }) });
-  const createForm = createCard.locator('form');
-  // The card defaults to the first year after the most recent archived horizon.
+  const createDialog = await openDialog(
+    page,
+    createCard.getByRole('button', { name: 'New strategic plan', exact: true }),
+    'New strategic plan',
+  );
+  const createForm = createDialog.locator('form');
+  // The form is not in the DOM before its trigger opens the dialog; once open it
+  // defaults to the first year after the most recent archived horizon.
   await expect(createForm.locator('input[name="startFiscalYear"]')).toHaveValue('2031');
   await expect(createForm.locator('input[name="endFiscalYear"]')).toHaveValue('2035');
 
@@ -323,6 +334,9 @@ test('creates the successor plan, activates it and opens its first annual plan @
   await expect(createForm.getByRole('alert')).toContainText(
     'The successor plan must start after FY2030, the end of “IT Strategic Plan 2026–2030”.',
   );
+  // The refusal keeps the dialog open and echoes the submitted horizon.
+  await expect(createForm.locator('input[name="startFiscalYear"]')).toHaveValue('2030');
+  await expect(createForm.locator('input[name="endFiscalYear"]')).toHaveValue('2034');
   // Nothing was created: the current plan is still the archived one.
   await expect(page.getByRole('heading', { name: SUCCESSOR_PLAN, exact: true })).toHaveCount(0);
   await expect(page.getByText(ARCHIVED_NOTICE)).toBeVisible();
@@ -332,6 +346,8 @@ test('creates the successor plan, activates it and opens its first annual plan @
   await createForm.locator('input[name="endFiscalYear"]').fill('2035');
   await createForm.getByRole('button', { name: 'Create plan' }).click();
   await expect(page.getByText(`Strategic plan “${SUCCESSOR_PLAN}” created.`)).toBeVisible();
+  // A successful create navigates away, so the dialog closes with its form.
+  await expect(createDialog).toHaveCount(0);
   const headerActions = page.getByRole('group', { name: 'Page header actions' });
   await expect(headerActions.getByText('draft', { exact: true })).toBeVisible();
 
@@ -358,9 +374,12 @@ test('creates the successor plan, activates it and opens its first annual plan @
   // A draft starts empty; the first activity is the initiative that carries the
   // successor's envelope.
   await page.goto('/plan/strategic');
-  const initiativeForm = page
-    .locator('form')
-    .filter({ has: page.getByRole('button', { name: 'Add initiative' }) });
+  const initiativeDialog = await openDialog(
+    page,
+    page.getByRole('button', { name: 'Add initiative', exact: true }),
+    'Add initiative',
+  );
+  const initiativeForm = initiativeDialog.locator('form');
   await initiativeForm.locator('input[name="code"]').fill(SUCCESSOR_SI.code);
   await initiativeForm.locator('input[name="name"]').fill(SUCCESSOR_SI.name);
   await initiativeForm.locator('input[name="envelopeCapex"]').fill('2000000000');
@@ -370,11 +389,10 @@ test('creates the successor plan, activates it and opens its first annual plan @
   await initiativeForm.getByRole('button', { name: 'Add initiative' }).click();
   await expect(page.getByText(`Strategic initiative ${SUCCESSOR_SI.code} created.`)).toBeVisible();
 
-  // Activation lives in the page header and is audited with its reason (BR-1:
-  // exactly one active plan, and the archived one is no longer active).
-  const activation = page.getByRole('group', { name: 'Page header actions' }).locator('form');
-  await activation.locator('textarea[name="reason"]').fill(ACTIVATION_REASON);
-  await activation.getByRole('button', { name: 'Activate plan' }).click();
+  // Activation lives in the strip below the initiatives register and is audited
+  // with its reason (BR-1: exactly one active plan, and the archived one is no
+  // longer active).
+  await activatePlan(page, 'Activate plan', ACTIVATION_REASON);
   await expect(page.getByText(`Strategic plan “${SUCCESSOR_PLAN}” activated.`)).toBeVisible();
   await expect(
     page.getByRole('group', { name: 'Page header actions' }).getByText('active', { exact: true }),
@@ -385,9 +403,12 @@ test('creates the successor plan, activates it and opens its first annual plan @
   // FY2031. The archived plan's years are not the current plan's register.
   await page.goto('/plan/annual');
   await expect(page.getByText(`Fiscal years 2031–2035 of ${SUCCESSOR_PLAN}`)).toBeVisible();
-  const annualForm = page
-    .locator('form')
-    .filter({ has: page.getByRole('button', { name: 'Create annual plan' }) });
+  const annualDialog = await openDialog(
+    page,
+    page.getByRole('button', { name: 'New annual plan', exact: true }),
+    'New annual plan',
+  );
+  const annualForm = annualDialog.locator('form');
   await annualForm.locator('select[name="fiscalYear"]').selectOption('2031');
   await annualForm.getByRole('button', { name: 'Create annual plan' }).click();
   await expect(page.getByText('Annual plan FY2031 created.')).toBeVisible();
@@ -426,9 +447,12 @@ test('records a reasoned manual carry-in receipt on the successor plan @t4', asy
   await expect(page.getByRole('heading', { name: 'FY2031 annual plan' })).toBeVisible();
 
   // The program the grant will fund. It starts with its initial budget only.
-  const programForm = page
-    .locator('form')
-    .filter({ has: page.getByRole('button', { name: 'Add program' }) });
+  const programDialog = await openDialog(
+    page,
+    page.getByRole('button', { name: 'Add program', exact: true }),
+    'Add program',
+  );
+  const programForm = programDialog.locator('form');
   await programForm.locator('input[name="code"]').fill('PRG-2031-001');
   await programForm.locator('input[name="name"]').fill('Successor first programme');
   await programForm
@@ -436,7 +460,7 @@ test('records a reasoned manual carry-in receipt on the successor plan @t4', asy
     .selectOption({ label: `${SUCCESSOR_SI.code} · ${SUCCESSOR_SI.name}` });
   await programForm.locator('input[name="capexBudget"]').fill('100000000');
   await programForm.locator('input[name="opexBudget"]').fill('0');
-  await page.getByRole('button', { name: 'Add program' }).click();
+  await programForm.getByRole('button', { name: 'Add program' }).click();
   await expect(page.getByText(/Annual program PRG-2031-001 created\./)).toBeVisible();
 
   const receiptCard = page
@@ -455,13 +479,12 @@ test('records a reasoned manual carry-in receipt on the successor plan @t4', asy
     page.getByText('Carry-in Rp 50.000.000 recorded for PRG-2031-001.'),
   ).toBeVisible();
 
-  // The money line shows the carry-in separately from the initial budget: the
-  // initial 100,000,000 is untouched and 50,000,000 arrives from the ledger.
-  const programCard = page
-    .locator('section')
-    .filter({ has: page.getByRole('heading', { name: 'PRG-2031-001 · Successor first programme' }) });
-  await expect(programCard.getByText(rp(100_000_000)).first()).toBeVisible();
-  await expect(programCard.getByText(rp(50_000_000)).first()).toBeVisible();
+  // The program's register row shows the carry-in separately from the initial
+  // budget: the initial 100,000,000 is untouched and 50,000,000 arrives from the
+  // ledger.
+  const programRow = rowByText(page, 'PRG-2031-001 · Successor first programme');
+  await expect(programRow).toContainText(`capex ${rp(100_000_000)}`);
+  await expect(programRow).toContainText(`capex ${rp(50_000_000)}`);
 
   // The program page reads the ledger, not a column: the receipt names its
   // origin and the reason the administrator typed.

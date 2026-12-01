@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { openDialog, openRowDialog, rowByText } from './support/dialogs';
 import { rp } from './support/money';
 
 /**
@@ -77,16 +78,21 @@ test('the closed FY2027 annual plan keeps its write surface hidden until a corre
   // the closed year still lists what it contains, each record with one affordance
   await expect(page.getByText('PRG-2027-001 · Workplace Modernisation 2027')).toBeVisible();
   await expect(page.getByText('Leased lines 2027')).toBeVisible();
-  const programCard = cardByHeading(page, 'PRG-2027-001 · Workplace Modernisation 2027');
+  const programRow = rowByText(page, 'PRG-2027-001 · Workplace Modernisation 2027');
   const itemCard = cardByHeading(page, 'Leased lines 2027');
-  await expect(programCard.getByRole('button', { name: 'Correct record' })).toBeVisible();
+  await expect(programRow.getByRole('button', { name: 'Correct record' })).toBeVisible();
   await expect(itemCard.getByRole('button', { name: 'Correct record' })).toBeVisible();
 
   // the form is not in the DOM until the affordance is pressed ...
-  await programCard.getByRole('button', { name: 'Correct record' }).click();
-  await expect(programCard.getByText(CORRECTION_BANNER)).toBeVisible();
+  const programDialog = await openRowDialog(
+    page,
+    programRow,
+    'Correct record',
+    'Correct program',
+  );
+  await expect(programDialog.getByText(CORRECTION_BANNER)).toBeVisible();
   await expect(page.locator('main form')).toHaveCount(1);
-  const form = programCard.locator('form');
+  const form = programDialog.locator('form');
   // ... and it is the existing edit form: same fields, budget included, one
   // open record at a time (the item's form is still absent)
   await expect(form.locator('input[name="capexBudget"]')).toBeVisible();
@@ -205,7 +211,12 @@ test('the closed FY2027 recurring ops item is correctable while its execution st
 
 test('refuses a project created under a closed-year program @t2', async ({ page }) => {
   await page.goto('/plan/projects');
-  const form = page.locator('form').filter({ has: page.getByRole('button', { name: 'Create project' }) });
+  const dialog = await openDialog(
+    page,
+    page.getByRole('button', { name: 'New project', exact: true }),
+    'Create project',
+  );
+  const form = dialog.locator('form');
   // the register still offers closed-year programs, so this refusal is reachable
   await form
     .locator('select[name="originatingProgramId"]')
@@ -214,13 +225,14 @@ test('refuses a project created under a closed-year program @t2', async ({ page 
   await form.locator('input[name="startFiscalYear"]').fill(String(CLOSED_YEAR));
   await form.locator('input[name="endFiscalYear"]').fill(String(CLOSED_YEAR));
   await form.locator('input[name="allocatedBudgetFullLife"]').fill('1000000');
-  await page.getByRole('button', { name: 'Create project' }).click();
+  await form.getByRole('button', { name: 'Create project' }).click();
 
+  // the refused submit keeps the dialog open and echoes every value
   await expect(
-    page.getByRole('alert').filter({ hasText: 'The originating fiscal year is closed and read-only.' }),
+    dialog.getByRole('alert').filter({ hasText: 'The originating fiscal year is closed and read-only.' }),
   ).toContainText('The originating fiscal year is closed and read-only.');
   // the refused form keeps what was typed and nothing was created
-  await expect(page.locator('input[name="name"]')).toHaveValue('Closed year project attempt');
+  await expect(form.locator('input[name="name"]')).toHaveValue('Closed year project attempt');
   await expect(page.locator('tbody tr', { hasText: 'Closed year project attempt' })).toHaveCount(0);
 });
 

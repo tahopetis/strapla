@@ -1,5 +1,8 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { openDialog, openRowDialog, rowByText } from './support/dialogs';
 import { rp } from './support/money';
+import { activatePlan } from './support/plan-views';
+import { createProject } from './support/projects';
 
 /**
  * Budget revisions and the plan-data import (tier T2, #112 / ADR-0006 §4 and
@@ -68,9 +71,12 @@ const openAnnualPlan = async (page: Page, year: number): Promise<void> => {
 const ensureAnnualPlan = async (page: Page, year: number): Promise<string> => {
   await page.goto('/plan/annual');
   if ((await page.locator('tbody tr', { hasText: `FY${year}` }).count()) === 0) {
-    const form = page
-      .locator('form')
-      .filter({ has: page.getByRole('button', { name: 'Create annual plan' }) });
+    const dialog = await openDialog(
+      page,
+      page.getByRole('button', { name: 'New annual plan', exact: true }),
+      'New annual plan',
+    );
+    const form = dialog.locator('form');
     await form.locator('select[name="fiscalYear"]').selectOption(String(year));
     await form.getByRole('button', { name: 'Create annual plan' }).click();
     await expect(page.getByText(`Annual plan FY${year} created.`)).toBeVisible();
@@ -83,21 +89,36 @@ const ensureAnnualPlan = async (page: Page, year: number): Promise<string> => {
 const activateAnnualPlan = async (page: Page, year: number): Promise<void> => {
   const headerActions = page.getByRole('group', { name: 'Page header actions' });
   await expect(headerActions.getByText('draft', { exact: true })).toBeVisible();
-  const activation = headerActions.locator('form');
-  await activation.locator('textarea[name="reason"]').fill(`FY${year} budget approved.`);
-  await activation.getByRole('button', { name: 'Activate annual plan' }).click();
+  // The activation form is the strip below the program register, not the header.
+  await activatePlan(page, 'Activate annual plan', `FY${year} budget approved.`);
   await expect(page.getByText(`Annual plan FY${year} activated.`)).toBeVisible();
   await expect(headerActions.getByText('active', { exact: true })).toBeVisible();
+};
+
+/** The "Add program" dialog's form: the trigger opens it and it is not in the DOM before. */
+const openProgramDialog = async (page: Page): Promise<Locator> =>
+  openDialog(
+    page,
+    page.getByRole('button', { name: 'Add program', exact: true }),
+    'Add program',
+  );
+
+const fillProgramDialog = async (
+  form: Locator,
+  program: { code: string; name: string },
+): Promise<void> => {
+  await form.locator('input[name="code"]').fill(program.code);
+  await form.locator('input[name="name"]').fill(program.name);
+  await form.locator('select[name="siId"]').selectOption({ label: SI_LABEL });
 };
 
 const createProgram = async (
   page: Page,
   program: { code: string; name: string },
 ): Promise<void> => {
-  const form = page.locator('form').filter({ has: page.getByRole('button', { name: 'Add program' }) });
-  await form.locator('input[name="code"]').fill(program.code);
-  await form.locator('input[name="name"]').fill(program.name);
-  await form.locator('select[name="siId"]').selectOption({ label: SI_LABEL });
+  const dialog = await openProgramDialog(page);
+  const form = dialog.locator('form');
+  await fillProgramDialog(form, program);
   await form.getByRole('button', { name: 'Add program' }).click();
   await expect(page.getByText(`Annual program ${program.code} created.`)).toBeVisible();
 };
@@ -137,27 +158,16 @@ const postRevision = async (
  * still has budget but no longer enough unallocated to cover a 50M switch.
  */
 const createFloorAllocation = async (page: Page): Promise<void> => {
-  await page.goto('/plan/projects');
-  const projectForm = page
-    .locator('form')
-    .filter({ has: page.getByRole('button', { name: 'Create project' }) });
-  await projectForm
-    .locator('select[name="originatingProgramId"]')
-    .selectOption({
-      label: `${PROGRAMS.donor.code} · ${PROGRAMS.donor.name} (FY${REVISION_YEAR}, SI-01)`,
-    });
-  await projectForm.locator('input[name="code"]').fill(FLOOR_PROJECT.code);
-  await projectForm.locator('input[name="name"]').fill(FLOOR_PROJECT.name);
-  await projectForm.locator('input[name="startFiscalYear"]').fill(String(REVISION_YEAR));
-  await projectForm.locator('input[name="endFiscalYear"]').fill(String(REVISION_YEAR));
-  await projectForm.locator('input[name="allocatedBudgetFullLife"]').fill('20000000');
-  await projectForm.getByRole('button', { name: 'Create project' }).click();
-  await expect(page.getByText(`Project ${FLOOR_PROJECT.code} created.`)).toBeVisible();
+  await createProject(page, {
+    programLabel: `${PROGRAMS.donor.code} · ${PROGRAMS.donor.name} (FY${REVISION_YEAR}, SI-01)`,
+    code: FLOOR_PROJECT.code,
+    name: FLOOR_PROJECT.name,
+    startFiscalYear: REVISION_YEAR,
+    endFiscalYear: REVISION_YEAR,
+    fullLife: 20_000_000,
+  });
 
-  await page
-    .locator('tbody tr', { hasText: FLOOR_PROJECT.name })
-    .getByRole('link', { name: 'Open' })
-    .click();
+  await rowByText(page, FLOOR_PROJECT.name).getByRole('link', { name: 'Open' }).click();
   const allocationForm = page
     .locator('form')
     .filter({ has: page.getByRole('button', { name: 'Add allocation' }) });
@@ -422,14 +432,19 @@ test('posts a revision with the decision awaited, then records it, and freezes t
   await activateAnnualPlan(page, REVISION_YEAR);
 
   // A program created while the year is active starts at zero: the budget
-  // fields are gone and the form says how it is funded.
+  // fields are gone and the form says how it is funded. The form only exists
+  // once its trigger opens the dialog.
+  const programDialog = await openProgramDialog(page);
+  const programForm = programDialog.locator('form');
   await expect(
-    page.getByText(/A program created while the plan is active starts with a zero budget/),
+    programForm.getByText(/A program created while the plan is active starts with a zero budget/),
   ).toBeVisible();
   await expect(
-    page.locator('form').filter({ has: page.getByRole('button', { name: 'Add program' }) }),
-  ).not.toContainText('Capex budget');
-  await createProgram(page, PROGRAMS.donor);
+    programForm.locator('input[name="capexBudget"]:not([type="hidden"])'),
+  ).toHaveCount(0);
+  await fillProgramDialog(programForm, PROGRAMS.donor);
+  await programForm.getByRole('button', { name: 'Add program' }).click();
+  await expect(page.getByText(`Annual program ${PROGRAMS.donor.code} created.`)).toBeVisible();
   await createProgram(page, PROGRAMS.receiver);
 
   // ---------------------------------------------------- post the revision
@@ -462,23 +477,20 @@ test('posts a revision with the decision awaited, then records it, and freezes t
   await expect(planHeader.getByText('1 revision', { exact: true })).toBeVisible();
   await expect(planHeader.getByText('1 awaiting decision', { exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Open the revision register' })).toBeVisible();
-  const donorCard = page
-    .locator('section')
-    .filter({
-      has: page.getByRole('heading', {
-        name: `${PROGRAMS.donor.code} · ${PROGRAMS.donor.name}`,
-      }),
-    })
-    .first();
-  await expect(donorCard.getByText(/Effective budget: capex/)).toBeVisible();
-  await expect(donorCard.getByText(rp(100_000_000)).first()).toBeVisible();
+  const donorRow = rowByText(page, `${PROGRAMS.donor.code} · ${PROGRAMS.donor.name}`);
+  await expect(donorRow).toContainText(`capex ${rp(100_000_000)}`);
+  await expect(donorRow).toContainText(`revisions ${rp(100_000_000)}`);
   // the edit form keeps the non-amount fields but has no budget inputs
-  await donorCard.getByText('Edit program').click();
-  await expect(donorCard.getByText(/Budgets are frozen while the plan is active/)).toBeVisible();
+  const editProgramDialog = await openRowDialog(page, donorRow, 'Edit program');
+  const editProgramForm = editProgramDialog.locator('form');
   await expect(
-    donorCard.locator('input[name="capexBudget"]:not([type="hidden"])'),
+    editProgramForm.getByText(/Budgets are frozen while the plan is active/),
+  ).toBeVisible();
+  await expect(
+    editProgramForm.locator('input[name="capexBudget"]:not([type="hidden"])'),
   ).toHaveCount(0);
-  await expect(donorCard.locator('input[name="name"]')).toHaveValue(PROGRAMS.donor.name);
+  await expect(editProgramForm.locator('input[name="name"]')).toHaveValue(PROGRAMS.donor.name);
+  await editProgramDialog.getByRole('button', { name: 'Cancel' }).click();
 
   // ------------------------------------------ record the formal decision
   await openRevisionRegister(page);

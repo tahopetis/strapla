@@ -1,6 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openDialog } from './support/dialogs';
 import { rp } from './support/money';
+import { activatePlan } from './support/plan-views';
 import { createProgramFixture } from './support/programs';
+import { createProject } from './support/projects';
 
 /**
  * Execution (tier T2): the commitment and spend lifecycle on a fresh FY2028
@@ -60,30 +63,6 @@ const createProgram = async (
   await expect(page.getByText(`${program.code} · ${program.name}`).first()).toBeVisible();
 };
 
-const createProject = async (
-  page: Page,
-  program: ProgramRef,
-  project: ProjectRef,
-  options: { siCode?: string; start?: number; end?: number } = {},
-): Promise<void> => {
-  // the originating-program option reads "<code> · <name> (FY<year>, <SI code>)"
-  const siCode = options.siCode ?? 'SI-01';
-  const start = options.start ?? FY;
-  const end = options.end ?? FY;
-  await page.goto('/plan/projects');
-  const form = page.locator('form').filter({ has: page.getByRole('button', { name: 'Create project' }) });
-  await form
-    .locator('select[name="originatingProgramId"]')
-    .selectOption({ label: `${program.code} · ${program.name} (FY${FY}, ${siCode})` });
-  await form.locator('input[name="code"]').fill(project.code);
-  await form.locator('input[name="name"]').fill(project.name);
-  await form.locator('input[name="startFiscalYear"]').fill(String(start));
-  await form.locator('input[name="endFiscalYear"]').fill(String(end));
-  await form.locator('input[name="allocatedBudgetFullLife"]').fill('50000000');
-  await form.getByRole('button', { name: 'Create project' }).click();
-  await expect(page.getByText(`Project ${project.code} created.`)).toBeVisible();
-};
-
 const openProject = async (page: Page, project: ProjectRef): Promise<void> => {
   await page.goto('/plan/projects');
   await page.locator('tbody tr', { hasText: project.name }).getByRole('link', { name: 'Open' }).click();
@@ -99,7 +78,14 @@ const buildAllocation = async (
 ): Promise<void> => {
   await openAnnualPlan(page);
   await createProgram(page, fixture.program);
-  await createProject(page, fixture.program, fixture.project);
+  await createProject(page, {
+    programLabel: `${fixture.program.code} · ${fixture.program.name} (FY${FY}, SI-01)`,
+    name: fixture.project.name,
+    code: fixture.project.code,
+    startFiscalYear: FY,
+    endFiscalYear: FY,
+    fullLife: '50000000',
+  });
   await openProject(page, fixture.project);
   const form = page.locator('form').filter({ has: page.getByRole('button', { name: 'Add allocation' }) });
   await form
@@ -181,22 +167,21 @@ const openAllocationCard = async (
 const ensureOpenYear = async (page: Page, year: number): Promise<void> => {
   await page.goto('/plan/annual');
   if ((await page.locator('tbody tr', { hasText: `FY${year}` }).count()) === 0) {
-    const form = page
-      .locator('form')
-      .filter({ has: page.getByRole('button', { name: 'Create annual plan' }) });
+    const dialog = await openDialog(
+      page,
+      page.getByRole('button', { name: 'New annual plan', exact: true }),
+      'New annual plan',
+    );
+    const form = dialog.locator('form');
     await form.locator('select[name="fiscalYear"]').selectOption(String(year));
-    await page.getByRole('button', { name: 'Create annual plan' }).click();
+    await form.getByRole('button', { name: 'Create annual plan' }).click();
     await expect(page.getByText(`Annual plan FY${year} created.`)).toBeVisible();
   }
   await page.locator('tbody tr', { hasText: `FY${year}` }).getByRole('link', { name: 'Open' }).click();
   await expect(page.getByRole('heading', { name: `FY${year} annual plan` })).toBeVisible();
   const headerActions = page.getByRole('group', { name: 'Page header actions' });
   if ((await headerActions.getByText('draft', { exact: true }).count()) > 0) {
-    const activation = headerActions.locator('form');
-    await activation
-      .locator('textarea[name="reason"]')
-      .fill(`FY${year} kept open for the cross-year test.`);
-    await activation.getByRole('button', { name: 'Activate annual plan' }).click();
+    await activatePlan(page, 'Activate annual plan', `FY${year} kept open for the cross-year test.`);
     await expect(page.getByText(`Annual plan FY${year} activated.`)).toBeVisible();
   }
 };
@@ -394,16 +379,19 @@ test('settles an FY2028 commitment from FY2029 without moving either year @t2', 
 
   // A dedicated SI keeps the extra programs out of SI-01's envelope check.
   await page.goto('/plan/strategic');
-  const initiativeForm = page
-    .locator('form')
-    .filter({ has: page.getByRole('button', { name: 'Add initiative' }) });
+  const initiativeDialog = await openDialog(
+    page,
+    page.getByRole('button', { name: 'Add initiative', exact: true }),
+    'Add initiative',
+  );
+  const initiativeForm = initiativeDialog.locator('form');
   await initiativeForm.locator('input[name="code"]').fill(initiative.code);
   await initiativeForm.locator('input[name="name"]').fill(initiative.name);
   await initiativeForm.locator('input[name="envelopeCapex"]').fill('500000000');
   await initiativeForm.locator('input[name="envelopeOpex"]').fill('0');
   await initiativeForm.locator('input[name="priorCapex"]').fill('0');
   await initiativeForm.locator('input[name="priorOpex"]').fill('0');
-  await page.getByRole('button', { name: 'Add initiative' }).click();
+  await initiativeForm.getByRole('button', { name: 'Add initiative' }).click();
   await expect(page.getByText(`Strategic initiative ${initiative.code} created.`)).toBeVisible();
   const siLabel = `${initiative.code} · ${initiative.name}`;
 
@@ -413,7 +401,14 @@ test('settles an FY2028 commitment from FY2029 without moving either year @t2', 
   await createProgram(page, program2028, siLabel, FY);
   await openAnnualPlan(page, NEXT_FY);
   await createProgram(page, program2029, siLabel, NEXT_FY);
-  await createProject(page, program2028, project, { siCode: initiative.code, start: FY, end: NEXT_FY });
+  await createProject(page, {
+    programLabel: `${program2028.code} · ${program2028.name} (FY${FY}, ${initiative.code})`,
+    name: project.name,
+    code: project.code,
+    startFiscalYear: FY,
+    endFiscalYear: NEXT_FY,
+    fullLife: '50000000',
+  });
   await openProject(page, project);
   await addAllocation(page, program2028, { capex: '20000000', opex: '0' });
   await addAllocation(page, program2029, { capex: '20000000', opex: '0' }, NEXT_FY);

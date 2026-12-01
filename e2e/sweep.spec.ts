@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { rowByText } from './support/dialogs';
 
 /**
  * Read-only render sweep (@t3): every authenticated route renders its heading
@@ -37,7 +38,8 @@ test('sweeps the planning routes with real portfolio data @t3', async ({ page })
 
   await page.goto('/plan/strategic');
   await expect(page.getByRole('heading', { name: 'Strategic plan & initiatives' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: /^SI-01 · / })).toBeVisible();
+  // Initiatives are register rows now: identity is the row text, not a heading.
+  await expect(rowByText(page, 'SI-01 · Digital Workplace')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Plan details' })).toBeVisible();
   // The archived-plans list is reachable from the plan navigation before any
   // plan is archived; its own heading and empty state are the content at this
@@ -56,7 +58,10 @@ test('sweeps the planning routes with real portfolio data @t3', async ({ page })
   // Annual detail → the program thread it links to.
   await page.locator('tbody tr', { hasText: 'FY2028' }).getByRole('link', { name: 'Open' }).click();
   await expect(page.getByRole('heading', { name: 'FY2028 annual plan', exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: /^PRG-2028-001 · / })).toBeVisible();
+  // Programs are one register table: the row carries the program identity.
+  await expect(
+    rowByText(page, 'PRG-2028-001 · Workplace Modernisation 2028'),
+  ).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Annual programs' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Recurring operations' })).toBeVisible();
 

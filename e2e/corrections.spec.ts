@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { openRowDialog, rowByText } from './support/dialogs';
 import { rp } from './support/money';
 
 /**
@@ -81,6 +82,12 @@ const ALLOCATION_REMAINING = ALLOCATION_CAPEX_CORRECTED - OPEN_COMMITMENT;
 /** The `<section>` a Card renders, found by its heading, so page copy cannot match. */
 const cardByHeading = (page: Page, name: string): Locator =>
   page.locator('section').filter({ has: page.getByRole('heading', { name, exact: true }) });
+
+/**
+ * One cell of the annual plan's programs register row. The columns are
+ * Program | Capex available | Capex allocated | Capex unallocated | …
+ */
+const rowCell = (row: Locator, column: number): Locator => row.getByRole('cell').nth(column);
 
 const openClosedAnnualPlan = async (page: Page): Promise<void> => {
   await page.goto('/plan/annual');
@@ -207,16 +214,27 @@ test('corrects closed-year records in place with a reason, and the records show 
   await expect(page.getByRole('heading', { name: CORRECTIONS_TITLE, exact: true })).toHaveCount(0);
 
   // The program budget starts at the foundation figure and carries no marker.
-  const programCard = cardByHeading(page, PROGRAM_LABEL);
-  await expect(programCard).toContainText(rp(PROGRAM_CAPEX_FOUNDATION));
-  await expect(programCard).toContainText(rp(ALLOCATION_CAPEX_FOUNDATION));
-  await expect(programCard).toContainText(rp(PROGRAM_FROZEN_AVAILABLE));
-  await expect(programCard.getByText(CORRECTED_AFTER_CLOSE, { exact: true })).toHaveCount(0);
+  // Programs are one table now, so the record is its register row.
+  const programRow = rowByText(page, PROGRAM_LABEL);
+  await expect(programRow).toBeVisible();
+  await expect(rowCell(programRow, 1)).toHaveText(rp(PROGRAM_CAPEX_FOUNDATION));
+  await expect(rowCell(programRow, 2)).toHaveText(rp(ALLOCATION_CAPEX_FOUNDATION));
+  await expect(rowCell(programRow, 3)).toHaveText(rp(PROGRAM_FROZEN_AVAILABLE));
+  await expect(programRow.getByText(CORRECTED_AFTER_CLOSE, { exact: true })).toHaveCount(0);
 
   // ------------------------------------------- program budget: the reason gate
-  await programCard.getByRole('button', { name: 'Correct record' }).click();
-  await expect(programCard.getByText(CORRECTION_BANNER)).toBeVisible();
-  const programForm = programCard.locator('form');
+  // The correction form is a modal: it is not in the DOM until the row's
+  // "Correct record" trigger is pressed (that is what keeps a closed page
+  // genuinely form-free), and the correction banner is its description.
+  const programDialog = await openRowDialog(
+    page,
+    programRow,
+    'Correct record',
+    'Correct program',
+  );
+  await expect(programDialog.getByText(CORRECTION_BANNER)).toBeVisible();
+  await expect(page.locator('main form')).toHaveCount(1);
+  const programForm = programDialog.locator('form');
   await expect(programForm).toBeVisible();
 
   // The reason is required. The browser blocks an empty submit (the field is
@@ -227,7 +245,8 @@ test('corrects closed-year records in place with a reason, and the records show 
   await reasonField.evaluate((element) => element.removeAttribute('required'));
   await programForm.getByRole('button', { name: 'Save changes' }).click();
   await expect(programForm.getByText('Reason for change is required.')).toBeVisible();
-  await expect(programCard.getByText(CORRECTION_BANNER)).toBeVisible();
+  await expect(programDialog).toBeVisible();
+  await expect(programDialog.getByText(CORRECTION_BANNER)).toBeVisible();
   await expect(page.getByText(`Annual program ${PROGRAM.code} updated.`)).toHaveCount(0);
 
   // A too-short reason passes the schema but not the correction guard (ADR-0007
@@ -235,10 +254,12 @@ test('corrects closed-year records in place with a reason, and the records show 
   await programForm.locator('textarea[name="reason"]').fill('ok');
   await programForm.getByRole('button', { name: 'Save changes' }).click();
   await expect(
-    programCard
+    programDialog
       .getByRole('alert')
       .filter({ hasText: 'Give a reason for a correction after close.' }),
   ).toBeVisible();
+  // the dialog stays open with the submitted values echoed back
+  await expect(programForm.locator('textarea[name="reason"]')).toHaveValue('ok');
   await expect(page.getByText(`Annual program ${PROGRAM.code} updated.`)).toHaveCount(0);
 
   // The corrected save is in place: same form, mandatory reason, no revision.
@@ -249,12 +270,12 @@ test('corrects closed-year records in place with a reason, and the records show 
 
   await expect(page.getByRole('heading', { name: CLOSED_PLAN_HEADING })).toBeVisible();
   await expect(page.locator('main form')).toHaveCount(0);
-  const correctedProgramCard = cardByHeading(page, PROGRAM_LABEL);
+  const correctedProgramRow = rowByText(page, PROGRAM_LABEL);
   await expect(
-    correctedProgramCard.getByText(CORRECTED_AFTER_CLOSE, { exact: true }),
+    correctedProgramRow.getByText(CORRECTED_AFTER_CLOSE, { exact: true }),
   ).toBeVisible();
-  await expect(correctedProgramCard).toContainText(rp(PROGRAM_CAPEX_CORRECTED));
-  await expect(correctedProgramCard).toContainText(
+  await expect(rowCell(correctedProgramRow, 1)).toHaveText(rp(PROGRAM_CAPEX_CORRECTED));
+  await expect(rowCell(correctedProgramRow, 3)).toHaveText(
     rp(PROGRAM_CAPEX_CORRECTED - ALLOCATION_CAPEX_FOUNDATION),
   );
   // A closed-year program budget is corrected in place, never by a revision.
@@ -338,16 +359,18 @@ test('corrects closed-year records in place with a reason, and the records show 
   await expect(finalCard.getByText(PROJECT_REASON)).toBeVisible();
   // badges are per record: the untouched foundation program carries none.
   await expect(
-    cardByHeading(page, PROGRAM_LABEL).getByText(CORRECTED_AFTER_CLOSE, { exact: true }),
+    rowByText(page, PROGRAM_LABEL).getByText(CORRECTED_AFTER_CLOSE, { exact: true }),
   ).toBeVisible();
   await expect(
-    cardByHeading(page, 'PRG-2027-001 · Workplace Modernisation 2027').getByText(
+    rowByText(page, 'PRG-2027-001 · Workplace Modernisation 2027').getByText(
       CORRECTED_AFTER_CLOSE,
       { exact: true },
     ),
   ).toHaveCount(0);
   // the live unallocated figure is the corrected one, not the frozen one.
-  await expect(cardByHeading(page, PROGRAM_LABEL)).toContainText(rp(PROGRAM_LIVE_UNALLOCATED));
+  await expect(rowCell(rowByText(page, PROGRAM_LABEL), 3)).toHaveText(
+    rp(PROGRAM_LIVE_UNALLOCATED),
+  );
 });
 
 /**
