@@ -1,8 +1,20 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Form, HiddenField, SelectField, SubmitButton, TextAreaField } from '@/components/form';
+import { Modal, ModalCloseButton } from '@/components/modal';
 import { PlanNav } from '@/components/plan-nav';
-import { Badge, Card, EmptyState, Flash, PageHeader, StatusBadge } from '@/components/ui';
+import {
+  Badge,
+  Card,
+  EmptyState,
+  Flash,
+  PageHeader,
+  StatusBadge,
+  Table,
+  Td,
+  Th,
+  primaryButtonClass,
+} from '@/components/ui';
 import { planYears } from '@/domain/plan';
 import { createAnnualPlanAction } from '@/server/plan/annual-actions';
 import { listAnnualPlans } from '@/server/plan/annual-queries';
@@ -81,22 +93,29 @@ export default async function AnnualPlansPage({
           description="The plan starts as a draft; activate it when the fiscal year's budget is settled."
           className="mb-6"
         >
-          <Form action={createAnnualPlanAction} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <HiddenField name="planId" value={strategicPlan.id} />
-            <SelectField
-              label="Fiscal year"
-              name="fiscalYear"
-              required
-              placeholder="Select a fiscal year"
-              options={availableYears.map((year) => ({ value: String(year), label: `FY${year}` }))}
-            />
-            <div className="sm:col-span-2">
-              <TextAreaField label="Notes" name="notes" rows={2} />
-            </div>
-            <div className="sm:col-span-2 lg:col-span-3">
-              <SubmitButton>Create annual plan</SubmitButton>
-            </div>
-          </Form>
+          <div className="flex justify-end">
+            <Modal
+              triggerLabel="New annual plan"
+              triggerClassName={primaryButtonClass}
+              title="New annual plan"
+            >
+              <Form action={createAnnualPlanAction} className="grid gap-4 sm:grid-cols-2">
+                <HiddenField name="planId" value={strategicPlan.id} />
+                <SelectField
+                  label="Fiscal year"
+                  name="fiscalYear"
+                  required
+                  placeholder="Select a fiscal year"
+                  options={availableYears.map((year) => ({ value: String(year), label: `FY${year}` }))}
+                />
+                <TextAreaField label="Notes" name="notes" rows={2} />
+                <div className="flex justify-end gap-2 sm:col-span-2">
+                  <ModalCloseButton />
+                  <SubmitButton>Create annual plan</SubmitButton>
+                </div>
+              </Form>
+            </Modal>
+          </div>
         </Card>
       ) : (
         <Card title="Every fiscal year in the horizon already has an annual plan">
@@ -111,40 +130,38 @@ export default async function AnnualPlansPage({
         {rows.length === 0 ? (
           <EmptyState>No annual plans yet.</EmptyState>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200 text-sm">
-              <thead>
-                <tr className="text-left text-xs uppercase tracking-wide text-slate-500">
-                  <th className="py-2 pr-4">Fiscal year</th>
-                  <th className="py-2 pr-4">Status</th>
-                  <th className="py-2 pr-4">Programs</th>
-                  <th className="py-2 pr-4">Recurring ops</th>
-                  <th className="py-2">Actions</th>
+          <Table>
+            <thead>
+              <tr>
+                <Th>Fiscal year</Th>
+                <Th>Status</Th>
+                <Th>Programs</Th>
+                <Th>Recurring ops</Th>
+                <Th>Actions</Th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {rows.map((row) => (
+                <tr key={row.annualPlan.id}>
+                  <Td className="font-medium">FY{row.annualPlan.fiscalYear}</Td>
+                  <Td>
+                    <StatusBadge status={row.annualPlan.status} />
+                  </Td>
+                  <Td>
+                    <Badge>{row.programCount}</Badge>
+                  </Td>
+                  <Td>
+                    <Badge>{row.recurringOpsCount}</Badge>
+                  </Td>
+                  <Td>
+                    <Link href={`/plan/annual/${row.annualPlan.id}`} className={linkClass}>
+                      Open
+                    </Link>
+                  </Td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {rows.map((row) => (
-                  <tr key={row.annualPlan.id}>
-                    <td className="py-3 pr-4 font-medium">FY{row.annualPlan.fiscalYear}</td>
-                    <td className="py-3 pr-4">
-                      <StatusBadge status={row.annualPlan.status} />
-                    </td>
-                    <td className="py-3 pr-4">
-                      <Badge>{row.programCount}</Badge>
-                    </td>
-                    <td className="py-3 pr-4">
-                      <Badge>{row.recurringOpsCount}</Badge>
-                    </td>
-                    <td className="py-3">
-                      <Link href={`/plan/annual/${row.annualPlan.id}`} className={linkClass}>
-                        Open
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              ))}
+            </tbody>
+          </Table>
         )}
       </Card>
 

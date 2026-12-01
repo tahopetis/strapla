@@ -1,6 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openDialog } from './support/dialogs';
 import { rp } from './support/money';
+import { activatePlan } from './support/plan-views';
 import { createProgramFixture } from './support/programs';
+import { createProject } from './support/projects';
 
 /**
  * Close (tier T2): the close preconditions the foundation journey does not
@@ -44,9 +47,7 @@ const openAnnualPlan = async (page: Page, year: number): Promise<void> => {
 const activateAnnualPlan = async (page: Page, year: number): Promise<void> => {
   const headerActions = page.getByRole('group', { name: 'Page header actions' });
   await expect(headerActions.getByText('draft', { exact: true })).toBeVisible();
-  const activation = headerActions.locator('form');
-  await activation.locator('textarea[name="reason"]').fill(`FY${year} budget approved.`);
-  await activation.getByRole('button', { name: 'Activate annual plan' }).click();
+  await activatePlan(page, 'Activate annual plan', `FY${year} budget approved.`);
   await expect(page.getByText(`Annual plan FY${year} activated.`)).toBeVisible();
   await expect(headerActions.getByText('active', { exact: true })).toBeVisible();
 };
@@ -62,21 +63,6 @@ const createProgram = async (page: Page, program: ProgramRef): Promise<void> => 
   });
   await page.reload();
   await expect(page.getByText(`${program.code} · ${program.name}`).first()).toBeVisible();
-};
-
-const createProject = async (page: Page, program: ProgramRef, project: ProjectRef): Promise<void> => {
-  await page.goto('/plan/projects');
-  const form = page.locator('form').filter({ has: page.getByRole('button', { name: 'Create project' }) });
-  await form
-    .locator('select[name="originatingProgramId"]')
-    .selectOption({ label: `${program.code} · ${program.name} (FY${OPEN_YEAR}, SI-01)` });
-  await form.locator('input[name="code"]').fill(project.code);
-  await form.locator('input[name="name"]').fill(project.name);
-  await form.locator('input[name="startFiscalYear"]').fill(String(OPEN_YEAR));
-  await form.locator('input[name="endFiscalYear"]').fill(String(NEXT_YEAR));
-  await form.locator('input[name="allocatedBudgetFullLife"]').fill('50000000');
-  await form.getByRole('button', { name: 'Create project' }).click();
-  await expect(page.getByText(`Project ${project.code} created.`)).toBeVisible();
 };
 
 const openProject = async (page: Page, project: ProjectRef): Promise<void> => {
@@ -107,11 +93,14 @@ test('activates FY2029 and its close page refuses while FY2030 is missing @t2', 
 }) => {
   // create and activate the year the foundation did not create
   await page.goto('/plan/annual');
-  const createForm = page
-    .locator('form')
-    .filter({ has: page.getByRole('button', { name: 'Create annual plan' }) });
+  const createDialog = await openDialog(
+    page,
+    page.getByRole('button', { name: 'New annual plan', exact: true }),
+    'New annual plan',
+  );
+  const createForm = createDialog.locator('form');
   await createForm.locator('select[name="fiscalYear"]').selectOption(String(NEXT_YEAR));
-  await page.getByRole('button', { name: 'Create annual plan' }).click();
+  await createForm.getByRole('button', { name: 'Create annual plan' }).click();
   await expect(page.getByText(`Annual plan FY${NEXT_YEAR} created.`)).toBeVisible();
 
   await page.locator('tbody tr', { hasText: `FY${NEXT_YEAR}` }).getByRole('link', { name: 'Open' }).click();
@@ -191,7 +180,14 @@ test('derives the carry-over preview from the per-program and per-allocation amo
   // an FY2028 allocation to fill in the per-allocation half of the preview
   await openAnnualPlan(page, OPEN_YEAR);
   await createProgram(page, fixture.program);
-  await createProject(page, fixture.program, fixture.project);
+  await createProject(page, {
+    programLabel: `${fixture.program.code} · ${fixture.program.name} (FY${OPEN_YEAR}, SI-01)`,
+    name: fixture.project.name,
+    code: fixture.project.code,
+    startFiscalYear: OPEN_YEAR,
+    endFiscalYear: NEXT_YEAR,
+    fullLife: '50000000',
+  });
   await openProject(page, fixture.project);
   await addAllocation(page, fixture.program, { capex: '10000000', opex: '0' });
 

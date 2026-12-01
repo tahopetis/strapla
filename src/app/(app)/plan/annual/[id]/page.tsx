@@ -1,8 +1,10 @@
 import type { Metadata } from 'next';
+import { Fragment } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { CustomFieldInputs, CustomFieldsPanel } from '@/components/custom-fields';
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { PlanActivationFooter, type PlanActivation } from '@/components/plan/plan-activation-footer';
 import { PlanHeaderActions } from '@/components/plan/plan-header-actions';
 import {
   Form,
@@ -14,11 +16,22 @@ import {
   TextAreaField,
   TextField,
 } from '@/components/form';
+import { Modal, ModalCloseButton } from '@/components/modal';
 import { CarryReceiptForm } from '@/components/plan/carry-receipt-form';
-import { CorrectionDisclosure } from '@/components/plan/correction-disclosure';
 import { RecurringOpsSection } from '@/components/plan/recurring-ops-section';
 import { PlanNav } from '@/components/plan-nav';
-import { Badge, Card, EmptyState, Flash, Money, PageHeader } from '@/components/ui';
+import {
+  Badge,
+  Card,
+  EmptyState,
+  Flash,
+  Money,
+  PageHeader,
+  Table,
+  Td,
+  Th,
+  primaryButtonClass,
+} from '@/components/ui';
 import type { CustomFieldDefinition, CustomFieldValues } from '@/domain/custom-fields';
 import { CORRECTED_AFTER_CLOSE_LABEL } from '@/domain/corrections';
 import { formatDate } from '@/lib/format';
@@ -38,8 +51,13 @@ import {
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Annual plan' };
 
-const summaryClass = 'cursor-pointer text-sm font-medium text-slate-700';
 const linkClass = 'text-slate-700 underline decoration-slate-300 underline-offset-2 hover:text-slate-900';
+/** One header per column in the programs register below. */
+const PROGRAM_COLUMNS = 10;
+/** The closed-year correction ceremony, kept identical to the other record edits. */
+const CORRECTION_BANNER =
+  'This fiscal year is closed. Saving is recorded as a correction after close, and the close snapshot does not change.';
+
 
 export default async function AnnualPlanPage({
   params,
@@ -98,19 +116,7 @@ export default async function AnnualPlanPage({
         title={`FY${detail.annualPlan.fiscalYear} annual plan`}
         description={detail.strategicPlan.name}
         actions={
-          <PlanHeaderActions
-            status={detail.annualPlan.status}
-            activation={
-              canActivate
-                ? {
-                    action: activateAnnualPlanAction,
-                    id: detail.annualPlan.id,
-                    label: 'Activate annual plan',
-                    hint: 'Activation is audited and freezes the program budgets; later budget changes are revisions.',
-                  }
-                : undefined
-            }
-          >
+          <PlanHeaderActions status={detail.annualPlan.status}>
             <Badge>
               {detail.revisions.count} revision{detail.revisions.count === 1 ? '' : 's'}
             </Badge>
@@ -254,6 +260,16 @@ export default async function AnnualPlanPage({
           correctedRecords={correctedRecords}
           customFields={programFields}
           customValues={programValues}
+          activation={
+            canActivate
+              ? {
+                  action: activateAnnualPlanAction,
+                  id: detail.annualPlan.id,
+                  label: 'Activate annual plan',
+                  hint: 'Activation is audited and freezes the program budgets; later budget changes are revisions.',
+                }
+              : undefined
+          }
         />
 
         <RecurringOpsSection
@@ -277,6 +293,7 @@ function ProgramsSection({
   correctedRecords,
   customFields,
   customValues,
+  activation,
 }: {
   detail: AnnualPlanDetail;
   editable: boolean;
@@ -285,102 +302,147 @@ function ProgramsSection({
   correctedRecords: ReadonlySet<string>;
   customFields: readonly CustomFieldDefinition[];
   customValues: Map<string, CustomFieldValues>;
+  activation?: PlanActivation;
 }) {
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold tracking-tight">Annual programs</h2>
-        <Badge>{detail.programs.length}</Badge>
-      </div>
-
-      {detail.initiativeOptions.length === 0 ? (
-        <EmptyState>
-          Add strategic initiatives to the strategic plan before creating programs.{' '}
-          <Link href="/plan/strategic" className={linkClass}>
-            Open the strategic plan
-          </Link>
-        </EmptyState>
-      ) : editable ? (
-        <Card
-          title="Add annual program"
-          description="A program belongs to exactly one SI (BR-4) and carries capex and opex budgets. A continuing program links to last year's program (program thread)."
-        >
-          <Form action={createProgramAction} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <HiddenField name="annualPlanId" value={detail.annualPlan.id} />
-            <TextField label="Code" name="code" defaultValue={detail.suggestedProgramCode} required maxLength={40} />
-            <TextField label="Name" name="name" required maxLength={160} />
-            <SelectField
-              label="Strategic initiative"
-              name="siId"
-              required
-              placeholder="Select an initiative"
-              options={detail.initiativeOptions}
-            />
-            <SelectField
-              label="Continues program"
-              name="prevProgramId"
-              placeholder="No continuation (new program)"
-              options={detail.continuationOptions}
-              hint="Optional: the prior fiscal year's program of the same SI."
-            />
-            {budgetEditable ? (
-              <>
-                <MoneyField label="Capex budget" name="capexBudget" defaultValue={0} required />
-                <MoneyField label="Opex budget" name="opexBudget" defaultValue={0} required />
-              </>
-            ) : (
-              <>
-                <HiddenField name="capexBudget" value="0" />
-                <HiddenField name="opexBudget" value="0" />
-                <p className="sm:col-span-2 lg:col-span-3 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
-                  A program created while the plan is active starts with a zero budget; fund it
-                  with a{' '}
-                  <Link href={`/plan/annual/${detail.annualPlan.id}/revisions`} className="underline">
-                    budget revision
-                  </Link>
-                  .
+    <Card
+      title="Annual programs"
+      description="A program belongs to exactly one SI (BR-4) and carries capex and opex budgets. A continuing program links to last year's program (program thread)."
+      actions={
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge>{detail.programs.length}</Badge>
+          {editable ? (
+            <Modal
+              triggerLabel="Add program"
+              triggerClassName={primaryButtonClass}
+              title="Add program"
+              className="max-w-3xl"
+            >
+              <Form
+                action={createProgramAction}
+                className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+              >
+                <HiddenField name="annualPlanId" value={detail.annualPlan.id} />
+                <TextField
+                  label="Code"
+                  name="code"
+                  defaultValue={detail.suggestedProgramCode}
+                  required
+                  maxLength={40}
+                />
+                <TextField label="Name" name="name" required maxLength={160} />
+                <SelectField
+                  label="Strategic initiative"
+                  name="siId"
+                  required
+                  placeholder="Select an initiative"
+                  options={detail.initiativeOptions}
+                />
+                <SelectField
+                  label="Continues program"
+                  name="prevProgramId"
+                  placeholder="No continuation (new program)"
+                  options={detail.continuationOptions}
+                  hint="Optional: the prior fiscal year's program of the same SI."
+                />
+                {budgetEditable ? (
+                  <>
+                    <MoneyField label="Capex budget" name="capexBudget" defaultValue={0} required />
+                    <MoneyField label="Opex budget" name="opexBudget" defaultValue={0} required />
+                  </>
+                ) : (
+                  <>
+                    <HiddenField name="capexBudget" value="0" />
+                    <HiddenField name="opexBudget" value="0" />
+                    <p className="sm:col-span-2 lg:col-span-3 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                      A program created while the plan is active starts with a zero budget; fund it
+                      with a{' '}
+                      <Link
+                        href={`/plan/annual/${detail.annualPlan.id}/revisions`}
+                        className="underline"
+                      >
+                        budget revision
+                      </Link>
+                      .
+                    </p>
+                  </>
+                )}
+                <p className="sm:col-span-2 lg:col-span-3 rounded border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                  Carry-in is not typed on a program: it is received through the carry-over ledger
+                  (a year close, the opening balances, or a reasoned manual receipt).
                 </p>
-              </>
-            )}
-            <p className="sm:col-span-2 lg:col-span-3 rounded border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
-              Carry-in is not typed on a program: it is received through the carry-over ledger
-              (a year close, the opening balances, or a reasoned manual receipt).
-            </p>
-            <div className="sm:col-span-2 lg:col-span-3">
-              <TextAreaField label="Notes" name="notes" rows={2} />
-            </div>
-            <CustomFieldInputs fields={customFields} />
-            <div className="sm:col-span-2 lg:col-span-3">
-              <SubmitButton>Add program</SubmitButton>
-            </div>
-          </Form>
-        </Card>
-      ) : null}
-
-      {detail.programs.length === 0 ? (
-        <EmptyState>No programs in this annual plan yet.</EmptyState>
-      ) : (
-        <div className="space-y-4">
-          {detail.programs.map((row) => (
-            <ProgramCard
-              key={row.program.id}
-              row={row}
-              detail={detail}
-              editable={editable}
-              correctable={correctable}
-              budgetEditable={budgetEditable}
-              corrected={correctedRecords.has(row.program.id)}
-              customFields={customFields}
-              customValues={customValues.get(row.program.id)}
-            />
-          ))}
+                <div className="sm:col-span-2 lg:col-span-3">
+                  <TextAreaField label="Notes" name="notes" rows={2} />
+                </div>
+                <CustomFieldInputs fields={customFields} />
+                <div className="flex justify-end gap-2 sm:col-span-2 lg:col-span-3">
+                  <ModalCloseButton />
+                  <SubmitButton>Add program</SubmitButton>
+                </div>
+              </Form>
+            </Modal>
+          ) : null}
         </div>
-      )}
-    </div>
+      }
+      footer={activation ? <PlanActivationFooter {...activation} /> : undefined}
+    >
+      <div className="space-y-4">
+        {detail.initiativeOptions.length === 0 ? (
+          <EmptyState>
+            Add strategic initiatives to the strategic plan before creating programs.{' '}
+            <Link href="/plan/strategic" className={linkClass}>
+              Open the strategic plan
+            </Link>
+          </EmptyState>
+        ) : null}
+
+        {detail.programs.length === 0 ? (
+          <EmptyState>No programs in this annual plan yet.</EmptyState>
+        ) : (
+          <>
+            <Table>
+              <thead>
+                <tr>
+                  <Th>Program</Th>
+                  <Th>Capex available</Th>
+                  <Th>Capex allocated</Th>
+                  <Th>Capex unallocated</Th>
+                  <Th>Opex available</Th>
+                  <Th>Opex allocated</Th>
+                  <Th>Opex unallocated</Th>
+                  <Th>Effective budget</Th>
+                  <Th>Carry-in</Th>
+                  <Th />
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {detail.programs.map((row) => (
+                  <ProgramRegisterRow
+                    key={row.program.id}
+                    row={row}
+                    detail={detail}
+                    editable={editable}
+                    correctable={correctable}
+                    budgetEditable={budgetEditable}
+                    corrected={correctedRecords.has(row.program.id)}
+                    customFields={customFields}
+                    customValues={customValues.get(row.program.id)}
+                  />
+                ))}
+              </tbody>
+            </Table>
+            <p className="text-xs text-slate-500">
+              Allocations above the program budget are flagged, never blocked (BR-7/BR-17).
+              Project allocations are managed on the project page.
+            </p>
+          </>
+        )}
+      </div>
+    </Card>
   );
 }
 
-function ProgramCard({
+function ProgramRegisterRow({
   row,
   detail,
   editable,
@@ -400,140 +462,139 @@ function ProgramCard({
   customValues?: CustomFieldValues;
 }) {
   const { program, availability, allocatedCapex, allocatedOpex, position } = row;
+  const hasCustomValues = customFields.some((field) => customValues?.[field.id] !== undefined);
+
   return (
-    <Card
-      title={`${program.code} · ${program.name}`}
-      description={`${row.siCode} · ${row.siName}`}
-      actions={
-        <div className="flex flex-wrap items-center gap-3">
-          {corrected ? (
-            <Badge tone="warning">{CORRECTED_AFTER_CLOSE_LABEL}</Badge>
+    <Fragment>
+      <tr>
+        <Td>
+          <p className="font-medium">
+            {program.code} · {program.name}
+          </p>
+          <p className="text-slate-600">
+            {row.siCode} · {row.siName}
+          </p>
+          {row.continuationLabel ? (
+            <p className="text-slate-600">Continues program {row.continuationLabel}.</p>
           ) : null}
-          <Badge tone="info">{row.siCode}</Badge>
-          <Link
-            href={`/plan/programs/${program.id}`}
-            className="text-xs font-medium text-slate-600 underline decoration-slate-300 underline-offset-2 hover:text-slate-900"
-          >
-            Thread
-          </Link>
-        </div>
-      }
-    >
-      <dl className="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
-        <div>
-          <dt className="text-slate-500">Capex available (effective budget + carry-in)</dt>
-          <dd className="mt-1 font-medium">
-            <Money value={availability.capexAvailable} />
-          </dd>
-        </div>
-        <div>
-          <dt className="text-slate-500">Capex allocated</dt>
-          <dd className="mt-1 font-medium">
-            <Money value={allocatedCapex} />
-          </dd>
-        </div>
-        <div>
-          <dt className="text-slate-500">Capex unallocated</dt>
-          <dd className="mt-1 font-medium">
-            <Money value={position.capex.unallocated} />
-            {position.capex.over ? <Badge tone="danger">over-allocated</Badge> : null}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-slate-500">Opex available (effective budget + carry-in)</dt>
-          <dd className="mt-1 font-medium">
-            <Money value={availability.opexAvailable} />
-          </dd>
-        </div>
-        <div>
-          <dt className="text-slate-500">Opex allocated</dt>
-          <dd className="mt-1 font-medium">
-            <Money value={allocatedOpex} />
-          </dd>
-        </div>
-        <div>
-          <dt className="text-slate-500">Opex unallocated</dt>
-          <dd className="mt-1 font-medium">
-            <Money value={position.opex.unallocated} />
-            {position.opex.over ? <Badge tone="danger">over-allocated</Badge> : null}
-          </dd>
-        </div>
-      </dl>
-
-      <p className="mt-3 text-sm text-slate-600">
-        Carry-in received from the ledger: capex <Money value={program.carryInCapex} /> · opex{' '}
-        <Money value={program.carryInOpex} />.
-      </p>
-
-      <p className="mt-3 text-sm text-slate-600">
-        Effective budget: capex <Money value={row.effectiveCapexBudget} /> (initial{' '}
-        <Money value={program.capexBudget} />, revisions <Money value={row.revisionCapex} />) · opex{' '}
-        <Money value={row.effectiveOpexBudget} /> (initial <Money value={program.opexBudget} />,
-        revisions <Money value={row.revisionOpex} />).
-      </p>
-
-      <p className="mt-3 text-xs text-slate-500">
-        Allocations above the program budget are flagged, never blocked (BR-7/BR-17). Project allocations are
-        managed on the project page.
-      </p>
-
-      {row.continuationLabel ? (
-        <p className="mt-3 text-sm text-slate-600">
-          Continues program <span className="font-medium">{row.continuationLabel}</span>.
-        </p>
-      ) : null}
-
-      {program.notes ? <p className="mt-3 text-sm text-slate-600">{program.notes}</p> : null}
-
-      <CustomFieldsPanel fields={customFields} values={customValues} />
-
-      {editable ? (
-        <div className="mt-5 grid gap-6 border-t border-slate-100 pt-4 lg:grid-cols-2">
-          <details>
-            <summary className={summaryClass}>Edit program</summary>
-            <ProgramEditForm
-              program={program}
-              detail={detail}
-              budgetEditable={budgetEditable}
-              customFields={customFields}
-              customValues={customValues}
-            />
-          </details>
-
-          <div className="flex items-start">
-            <ConfirmDialog
-              action={voidProgramAction}
-              triggerLabel="Void program"
-              title="Void this program?"
-              consequence="Voiding keeps the program and its history but removes it from active lists."
-              confirmLabel="Void program"
+          {program.notes ? <p className="mt-1 text-slate-600">{program.notes}</p> : null}
+          {corrected ? (
+            <p className="mt-1">
+              <Badge tone="warning">{CORRECTED_AFTER_CLOSE_LABEL}</Badge>
+            </p>
+          ) : null}
+        </Td>
+        <Td className="whitespace-nowrap">
+          <Money value={availability.capexAvailable} />
+        </Td>
+        <Td className="whitespace-nowrap">
+          <Money value={allocatedCapex} />
+        </Td>
+        <Td className="whitespace-nowrap">
+          <Money value={position.capex.unallocated} />
+          {position.capex.over ? <Badge tone="danger">over-allocated</Badge> : null}
+        </Td>
+        <Td className="whitespace-nowrap">
+          <Money value={availability.opexAvailable} />
+        </Td>
+        <Td className="whitespace-nowrap">
+          <Money value={allocatedOpex} />
+        </Td>
+        <Td className="whitespace-nowrap">
+          <Money value={position.opex.unallocated} />
+          {position.opex.over ? <Badge tone="danger">over-allocated</Badge> : null}
+        </Td>
+        <Td className="whitespace-nowrap">
+          <p>
+            capex <Money value={row.effectiveCapexBudget} />
+          </p>
+          <p className="text-xs text-slate-500">
+            initial <Money value={program.capexBudget} /> · revisions{' '}
+            <Money value={row.revisionCapex} />
+          </p>
+          <p>
+            opex <Money value={row.effectiveOpexBudget} />
+          </p>
+          <p className="text-xs text-slate-500">
+            initial <Money value={program.opexBudget} /> · revisions{' '}
+            <Money value={row.revisionOpex} />
+          </p>
+        </Td>
+        <Td className="whitespace-nowrap">
+          <p>
+            capex <Money value={program.carryInCapex} />
+          </p>
+          <p>
+            opex <Money value={program.carryInOpex} />
+          </p>
+        </Td>
+        <Td className="text-right">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <Link
+              href={`/plan/programs/${program.id}`}
+              className="text-xs font-medium text-slate-600 underline decoration-slate-300 underline-offset-2 hover:text-slate-900"
             >
-              <HiddenField name="id" value={program.id} />
-              <ReasonField hint="Recorded in the audit trail." />
-            </ConfirmDialog>
+              Thread
+            </Link>
+            {editable ? (
+              <>
+                <Modal triggerLabel="Edit program" title="Edit program" className="max-w-2xl">
+                  <ProgramEditForm
+                    program={program}
+                    detail={detail}
+                    budgetEditable={budgetEditable}
+                    customFields={customFields}
+                    customValues={customValues}
+                  />
+                </Modal>
+                <ConfirmDialog
+                  action={voidProgramAction}
+                  triggerLabel="Void program"
+                  title="Void this program?"
+                  consequence="Voiding keeps the program and its history but removes it from active lists."
+                  confirmLabel="Void program"
+                >
+                  <HiddenField name="id" value={program.id} />
+                  <ReasonField hint="Recorded in the audit trail." />
+                </ConfirmDialog>
+              </>
+            ) : correctable ? (
+              // A closed year keeps the read-only frame: the form is not in the
+              // DOM until the affordance is pressed, and no void control exists
+              // (ADR-0007 §1, §7).
+              <Modal
+                triggerLabel="Correct record"
+                title="Correct program"
+                notice={CORRECTION_BANNER}
+                className="max-w-2xl"
+              >
+                <ProgramEditForm
+                  program={program}
+                  detail={detail}
+                  budgetEditable={budgetEditable}
+                  customFields={customFields}
+                  customValues={customValues}
+                />
+              </Modal>
+            ) : null}
           </div>
-        </div>
-      ) : correctable ? (
-        // A closed year keeps the read-only frame: the same form is revealed by
-        // the affordance, and no void control is rendered (ADR-0007 §1, §7).
-        <CorrectionDisclosure>
-          <ProgramEditForm
-            program={program}
-            detail={detail}
-            budgetEditable={budgetEditable}
-            customFields={customFields}
-            customValues={customValues}
-          />
-        </CorrectionDisclosure>
+        </Td>
+      </tr>
+      {hasCustomValues ? (
+        <tr>
+          <Td colSpan={PROGRAM_COLUMNS} className="pt-0">
+            <CustomFieldsPanel fields={customFields} values={customValues} />
+          </Td>
+        </tr>
       ) : null}
-    </Card>
+    </Fragment>
   );
 }
 
 /**
- * The program edit form (W5b). The open-year page renders it inside its
- * disclosure; a closed year renders the same element inside the correction
- * affordance, so the correction can never become a different form (ADR-0007 §7).
+ * The program edit form (W5b). The open-year page renders it inside its edit
+ * modal; a closed year renders the same element inside the correction modal,
+ * so the correction can never become a different form (ADR-0007 §7).
  */
 function ProgramEditForm({
   program,
@@ -549,7 +610,7 @@ function ProgramEditForm({
   customValues?: CustomFieldValues;
 }) {
   return (
-    <Form action={updateProgramAction} className="mt-4 grid gap-3 sm:grid-cols-2">
+    <Form action={updateProgramAction} className="grid gap-3 sm:grid-cols-2">
       <HiddenField name="id" value={program.id} />
       <TextField label="Code" name="code" defaultValue={program.code} required maxLength={40} />
       <TextField label="Name" name="name" defaultValue={program.name} required maxLength={160} />
@@ -611,7 +672,8 @@ function ProgramEditForm({
       <div className="sm:col-span-2">
         <ReasonField />
       </div>
-      <div className="sm:col-span-2">
+      <div className="flex justify-end gap-2 sm:col-span-2">
+        <ModalCloseButton />
         <SubmitButton>Save changes</SubmitButton>
       </div>
     </Form>

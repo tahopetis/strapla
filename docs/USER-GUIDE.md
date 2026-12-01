@@ -175,8 +175,8 @@ budget, carry-in, project or initiative — and the successor starts empty (§6.
 
 | Record | Statuses | What changes it |
 | --- | --- | --- |
-| Strategic plan | `draft`, `active`, `archived` | **Activate plan** / **Archive plan** in the page header (reason required). An archive needs every annual plan under the plan closed; a draft plan, which has none, may be archived too. Archived is final and read-only, and a successor can then be created (§6.6). |
-| Annual plan | `draft`, `active`, `closed` | **Activate annual plan** in the page header; **Close fiscal year** workflow. Closed accepts reasoned corrections of existing records only; no reopen (see §6.3). |
+| Strategic plan | `draft`, `active`, `archived` | **Activate plan** in the strip below the plan register and **Archive plan** in the plan details card (reason required). An archive needs every annual plan under the plan closed; a draft plan, which has none, may be archived too. Archived is final and read-only, and a successor can then be created (§6.6). |
+| Annual plan | `draft`, `active`, `closed` | **Activate annual plan** in the strip below the programs register; **Close fiscal year** workflow. Closed accepts reasoned corrections of existing records only; no reopen (see §6.3). |
 | Project | `active`, `cancelled` | **Cancel project** (reason required). Cancelled is read-only. |
 | Commitment | `open`, `partially settled`, `settled` | Settlements: open = amount − settled. A commitment can be voided only while it has no settlements. |
 | Spend entry | current-year or prior-year opening classification; voided or not | Void with a reason; the settlement classification is fixed once settlements exist. |
@@ -250,9 +250,9 @@ owner.
 | Final deal price is above the highest submitted price | BR-18 | Project page and project register |
 | Lifetime commitments exceed the contract value | BR-8 | Project page and project register |
 | Annual allocations exceed the project full-life allocated budget | full-life consistency (soft) | Project page |
-| Allocations exceed the program's available budget | BR-7 | Program card and the program money line (`over-allocated`); reports |
+| Allocations exceed the program's available budget | BR-7 | Program row and the program money line (`over-allocated`); reports |
 | A cut left the program's remaining below zero | ADR-0006 §4 | Program money line (`unfunded`) |
-| SI program budgets exceed the SI envelope | BR-2 | SI card and reports (`Over envelope`) |
+| SI program budgets exceed the SI envelope | BR-2 | Initiative row and reports (`Over envelope`) |
 | Current-year spend exceeds the fiscal-year commitments | BR-11 | Allocation card, execution summary and reports |
 
 ## 3. Set up the portfolio
@@ -265,41 +265,42 @@ loaded in bulk from the generated templates once its annual plan is a draft (§3
 
 **Plan → Strategic plan & SIs**
 
-1. **Create the plan**: enter **Plan name**, **Start fiscal year** and **End fiscal year**, then click
-   **Create plan**. The horizon must be 1–10 years and end no earlier than it starts, and a successor's
-   start year must be after every archived plan's end year (§6.6). Only one plan can be active or
-   draft at a time, and only the first plan has opening balances (§3.6). Edit the existing plan to
-   change its name or horizon; a horizon edit cannot exclude an existing annual plan or a project's
-   full-life years (§6.6).
-2. For a draft plan, the page header carries the status and an **Activate plan** form; enter a reason
-   and activate it. Annual plans can only be created once the strategic plan is active. **Archive
-   plan** is final: everything becomes read-only, and a successor can then be created (§6.5–6.6). A
-   plan can be archived only when every annual plan under it is closed; a draft plan may also be
-   archived, so a plan created by mistake is not a dead end.
-3. **Add initiative** for each SI:
+1. **Create the plan**: click **New strategic plan** and enter **Plan name**, **Start fiscal year** and
+   **End fiscal year** in the dialog, then click **Create plan**. The horizon must be 1–10 years and
+   end no earlier than it starts, and a successor's start year must be after every archived plan's end
+   year (§6.6). Only one plan can be active or draft at a time, and only the first plan has opening
+   balances (§3.6). Edit the existing plan with **Edit plan** to change its name or horizon; a horizon
+   edit cannot exclude an existing annual plan or a project's full-life years (§6.6).
+2. For a draft plan, the page header carries the status; an **Activate plan** form sits in the strip
+   below the initiatives table — enter a reason and activate it. Annual plans can only be created
+   once the strategic plan is active. **Archive plan** is final: everything becomes read-only, and a
+   successor can then be created (§6.5–6.6). A plan can be archived only when every annual plan under
+   it is closed; a draft plan may also be archived, so a plan created by mistake is not a dead end.
+3. **Add initiative** for each SI; the dialog collects:
    - **Code** (letters, digits and hyphens, e.g. `SI-01`) and **Name**;
    - **Owner** and **Objective** (optional);
    - **Five-year envelope** — the five-year ceiling;
    - **Prior program budget consumed** — money used before Strapla (opening balance);
    - **Notes**.
-4. Each initiative card shows **Envelope**, **Prior consumed**, **In-app program budgets** and
+4. Each initiative row shows **Envelope**, **Prior consumed**, **In-app program budgets** and
    **Headroom**, with an **Over envelope** / **Within envelope** badge (BR-2). Use **Edit
-   initiative** or **Void initiative** below the card; an initiative with annual programs cannot be
-   voided until its programs are voided.
+   initiative** or **Void initiative** in the row's actions; an initiative with annual programs cannot
+   be voided until its programs are voided.
 
-**Archived plans** in the Plan sub-navigation lists every archived plan read-only — name, horizon,
-archived date and archived reason — and opens each plan's read-only page (§6.6).
+**Archived plans** in the Plan sub-navigation lists every archived plan read-only in a table — name,
+horizon, archived date and archived reason — and opens each plan's read-only page (§6.6).
 
 ### 3.2 Annual plans
 
 **Plan → Annual plans**
 
-1. Choose a **Fiscal year** inside the horizon and click **Create annual plan**. The plan starts as a
-   draft and is the only plan for that year.
-2. For a draft plan, the page header carries the status and an **Activate annual plan** form; enter a
-   reason and activate it when the budget is settled. Activation **freezes the program budgets**:
-   from then on a budget change is a budget revision (§3.9). Non-amount fields stay editable, and the
-   page header shows the revision count and how many are awaiting their decision reference.
+1. Click **New annual plan**, choose a **Fiscal year** inside the horizon and click **Create annual
+   plan**. The plan starts as a draft and is the only plan for that year.
+2. For a draft plan, the page header carries the status; an **Activate annual plan** form sits in the
+   strip below the programs table — enter a reason and activate it when the budget is settled.
+   Activation **freezes the program budgets**: from then on a budget change is a budget revision
+   (§3.9). Non-amount fields stay editable, and the **Budget revisions** card shows the revision count
+   and how many are awaiting their decision reference.
 3. While the plan is a **draft**, its page offers **Import plan data**: fill the year's annual
    programs, projects and project year allocations from generated CSV/XLSX templates (§3.8). The
    import needs the previous fiscal year's plan still open, and each data set loads once; the page
@@ -312,7 +313,7 @@ archived date and archived reason — and opens each plan's read-only page (§6.
 
 ### 3.3 Annual programs
 
-Open an annual plan and use **Add annual program**:
+Open an annual plan and use **Add program**:
 
 | Field | Notes |
 | --- | --- |
@@ -332,7 +333,7 @@ Rules:
 - A program belongs to exactly one annual plan and exactly one SI.
 - A continuation must be a program from an **earlier** fiscal year, in the same strategic plan and
   the same SI; a program cannot continue itself.
-- The program card shows **Capex available (effective budget + carry-in)**, **Capex allocated** and
+- The program row shows **Capex available (effective budget + carry-in)**, **Capex allocated** and
   **Capex unallocated**, and the same for opex. Allocating above available is flagged
   (`over-allocated`), never blocked (BR-7).
 - The program page (**Thread**) carries the full money line: initial budget | carry-in received |
@@ -346,7 +347,7 @@ Rules:
 
 **Plan → Projects**
 
-**Create project** fields:
+Click **New project** to open the create dialog; the fields are:
 
 | Field | Notes |
 | --- | --- |
@@ -405,6 +406,10 @@ import or the sign-off: it has no pre-app period of its own, and nothing carries
 boundary (§6.6). The first plan's signed-off figures stay readable from that plan's archived page:
 its **Opening balances** link opens the read-only view of the signed-off figures.
 
+Every register on the page is a table: the import data sets and their record counts, the initiative
+envelope reconciliation, annual-program carry-in, the project opening position and the control-total
+comparison.
+
 | Opening figure | Where you enter it |
 | --- | --- |
 | Prior program budget consumed | Strategic initiative form |
@@ -436,7 +441,8 @@ For each data set:
    `Opening balance — FY<closing year> close / <reference>`. Any custom-field values are stored on the
    new record and included in its audit entry. The import **creates** records and never updates
    existing ones; duplicate codes and unknown references fail the whole file.
-4. The **Opening import** card on **Opening balances** then shows the record count per data set.
+4. The **Opening import** card on **Opening balances** then shows the record count per data set in a
+   table.
 
 Allocation carry-in is **not** imported: the close writes it into the target-year allocation, and a
 manual grant goes through the carry-over ledger. Plans themselves, recurring ops items, commitments
@@ -633,10 +639,12 @@ Rules:
 - Capex and opex never shift into each other; every line names one component.
 - A cut that leaves a program over-allocated or unfunded is a **flag**, never a block (BR-17);
   resolve it with a later revision or a project de-allocation.
-- The register lists every revision with its date, decision reference (or the awaiting badge), reason,
-  total delta and each line; every program line links to that program's page.
-- The annual plan header shows the revision count and how many are awaiting a decision. The plan's
-  program cards show the effective budget (initial + revisions) and the initial/revision split.
+- The register lists every revision with its date, decision reference (or the awaiting badge), reason
+  and total delta, and each revision's lines in a table; every program line links to that program's
+  page.
+- The **Budget revisions** card on the annual plan page shows the revision count and how many are
+  awaiting a decision. The program rows show the effective budget (initial + revisions) and the
+  initial/revision split.
 
 ## 4. Execution: commitments, spend and settlement
 
@@ -890,7 +898,8 @@ rule.
 **How to correct a record.** Where it happens: open the record — the annual plan page for a program or a
 recurring ops item, the project page for the project or its ijin prinsip, the allocation page for a
 project year allocation or a commitment, or the recurring ops item page for its commitments. On a closed
-year the edit form is not shown; press **Correct record** instead. The form appears under a banner:
+year the edit form is not shown; press **Correct record** to reveal the correction form. The form
+appears under a banner:
 
 > This fiscal year is closed. Saving is recorded as a correction after close, and the close snapshot
 > does not change.
@@ -898,7 +907,7 @@ year the edit form is not shown; press **Correct record** instead. The form appe
 Change the figures, give the **Reason for change** and save. The form is the same one an open year
 shows, so a closed year gets no different fields and no weaker validation. In a draft or active year the
 usual edit form is shown directly under the ordinary rules, and the **Correct record** button does not
-appear. If you open the form by mistake, **Cancel** hides it again without saving anything.
+appear. If you open the form by mistake, **Cancel** closes it without saving anything.
 
 - **The reason is mandatory and is the whole ceremony.** There is no typed confirmation and no second
   prompt; the reason is what the history and the audit trail show. A blank reason is refused — the
@@ -960,7 +969,7 @@ amount, including an opening balance or a manual grant.
 
 ### 6.4 Program threads
 
-Open **Thread** on a program card, or a thread from **Plan → Annual plans → Program threads**, to see
+Open **Thread** on a program row, or a thread from **Plan → Annual plans → Program threads**, to see
 the program across fiscal years:
 
 - Each year's program with plan status, effective budget, revisions, carry-in, allocated,
@@ -1046,11 +1055,12 @@ portfolio.* — so the portfolio never falls back to an empty state.
 - **No restore.** An archived plan cannot be made active or draft again, and a closed year cannot be
   reopened; a wrong succession is corrected by starting another successor, never by undoing it.
 
-**Archived plans.** **Plan → Archived plans** lists every archived plan with its name, horizon,
-archived date and archived reason (the reason typed when the plan was archived, read from the audit
-trail). Each opens a read-only archived plan page: the plan's initiatives with their envelope figures,
-its annual plans, annual programs and projects, and links into the existing read-only annual plan,
-program, project and allocation pages. There are no add, edit, archive or void controls anywhere on an archived plan; for
+**Archived plans.** **Plan → Archived plans** lists every archived plan in a table with its name,
+horizon, archived date and archived reason (the reason typed when the plan was archived, read from
+the audit trail). Each opens a read-only archived plan page: the plan's initiatives with their envelope
+figures, its annual plans, annual programs and projects, and links into the existing read-only annual
+plan, program, project and allocation pages. There are no add, edit, archive or void controls anywhere
+on an archived plan; for
 the first plan, the page also links to its signed-off opening balances (§3.6).
 
 ## 7. Dashboard
@@ -1281,7 +1291,7 @@ Spend category:   active ──deactivate──▶ inactive ──reactivate─�
 | `Too many attempts. Try again in 15 minutes.` | Sign-in rate limit for that email. | Wait for the window to pass, then try again. |
 | `Your session ended. Sign in again to continue.` | The session expired, was revoked, or the account was deactivated. | Sign in again; if it repeats, ask an administrator to check the account. |
 | `Password must be at least 12 characters.` | Setup, member creation or password reset. | Use a password of at least 12 (and at most 200) characters. |
-| `Activate the strategic plan before creating annual plans.` / `... before creating projects.` | The strategic plan is not active. | Activate the plan in its page header. |
+| `Activate the strategic plan before creating annual plans.` / `... before creating projects.` | The strategic plan is not active. | Activate the plan in the strip below the plan register. |
 | `The strategic plan “<name>” is still <status>. Archive it before creating a successor plan.` | An active or draft plan exists, so no successor can be created yet. | Close its open annual plans (the plan's end year as a final close), then archive it and create the successor (§6.6). A mistaken draft plan can be archived directly. |
 | `The successor plan must start after FY<year>, the end of “<plan name>”.` | The new start year overlaps an archived plan's horizon. | Choose a start year after the archived plan's end year; the form defaults to the first free year (§6.6). |
 | `Every annual plan must be closed before the strategic plan is archived: FY<year> is still <status>.` | The plan still has an open annual plan. | Close that year (as a final close if it is the plan's end year) before archiving (§6.5–6.6). A draft plan with no annual plans can be archived directly. |

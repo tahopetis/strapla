@@ -15,6 +15,31 @@ build or tag was ever published.
 
 ## [Unreleased]
 
+### Changed
+
+**Plan registers are tables with add and edit dialogs** (#128)
+
+- Plan registers use the shared `Table` / `Th` / `Td` primitives: the project
+  register, the strategic initiatives, the **Annual plans** list, the annual programs, **Archived
+  plans**, the revision lines, and the opening-balance tables (data sets, initiative envelopes,
+  program carry-in, project opening position, control totals). A wide table scrolls inside the
+  wrapper on a narrow window; there is no card fallback.
+- Create and edit forms open in the shared `Modal` `<dialog>` from a button instead of rendering
+  inline: **New project**, **New annual plan**, **New strategic plan**, **Add initiative** and
+  **Add program** are primary buttons, while **Edit plan**, **Edit initiative**, **Edit program**,
+  **Archive plan** and the void confirmations sit beside the record they act on. A closed add/edit
+  dialog mounts no form, and a refused submission keeps the dialog open with the echoed values.
+- The **Activate plan** / **Activate annual plan** form moves out of the page header to a
+  full-width strip attached below the plan table, shown only while an activatable draft exists. The
+  page header keeps the status badge and the other header actions.
+- The `/plan` overview keeps its KPI cards, and plan detail pages stay record views; only the
+  collection pages became tables.
+
+### Documentation
+
+- `docs/USER-GUIDE.md` §2.3, §3.1, §3.2, §3.3, §3.6, §3.9 and §6.6 describe the table-first plan
+  registers, the add/edit dialogs and the activation strip below the table.
+
 ## [0.7.0] - 2026-11-30
 
 ### Added

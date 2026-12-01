@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { PlanNav } from '@/components/plan-nav';
-import { Card, EmptyState, PageHeader } from '@/components/ui';
+import { Card, EmptyState, PageHeader, Table, Td, Th } from '@/components/ui';
 import { formatDate } from '@/lib/format';
 import { listArchivedPlans } from '@/server/plan/queries';
 
@@ -30,36 +30,34 @@ export default async function ArchivedPlansPage() {
         {rows.length === 0 ? (
           <EmptyState>No archived strategic plans.</EmptyState>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200 text-sm">
-              <thead>
-                <tr className="text-left text-xs uppercase tracking-wide text-slate-500">
-                  <th className="py-2 pr-4">Name</th>
-                  <th className="py-2 pr-4">Horizon</th>
-                  <th className="py-2 pr-4">Archived</th>
-                  <th className="py-2">Reason</th>
+          <Table>
+            <thead>
+              <tr>
+                <Th>Name</Th>
+                <Th>Horizon</Th>
+                <Th>Archived</Th>
+                <Th>Reason</Th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {rows.map((row) => (
+                <tr key={row.plan.id}>
+                  <Td className="font-medium">
+                    <Link href={`/plan/strategic/${row.plan.id}`} className={linkClass}>
+                      {row.plan.name}
+                    </Link>
+                  </Td>
+                  <Td className="whitespace-nowrap">
+                    {row.plan.startFiscalYear}–{row.plan.endFiscalYear}
+                  </Td>
+                  <Td className="whitespace-nowrap">
+                    {row.archivedAt ? formatDate(row.archivedAt) : '—'}
+                  </Td>
+                  <Td>{row.archivedReason ?? '—'}</Td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {rows.map((row) => (
-                  <tr key={row.plan.id}>
-                    <td className="py-3 pr-4 font-medium">
-                      <Link href={`/plan/strategic/${row.plan.id}`} className={linkClass}>
-                        {row.plan.name}
-                      </Link>
-                    </td>
-                    <td className="py-3 pr-4 whitespace-nowrap">
-                      {row.plan.startFiscalYear}–{row.plan.endFiscalYear}
-                    </td>
-                    <td className="py-3 pr-4 whitespace-nowrap">
-                      {row.archivedAt ? formatDate(row.archivedAt) : '—'}
-                    </td>
-                    <td className="py-3">{row.archivedReason ?? '—'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              ))}
+            </tbody>
+          </Table>
         )}
       </Card>
     </div>

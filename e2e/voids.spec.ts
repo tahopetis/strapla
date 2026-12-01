@@ -1,6 +1,8 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { openDialog, rowByText, rowCell } from './support/dialogs';
 import { rp } from './support/money';
 import { createProgramFixture } from './support/programs';
+import { createProject } from './support/projects';
 
 /**
  * Voids (tier T2): void and cancel with a reason for the strategic initiative,
@@ -45,27 +47,16 @@ const createProgram = async (
     opex: Number(input.opex ?? '0'),
   });
   await page.reload();
-  await expect(page.getByText(`${input.code} · ${input.name}`).first()).toBeVisible();
+  await expect(rowByText(page, `${input.code} · ${input.name}`).first()).toBeVisible();
 };
 
-const createProject = async (page: Page, program: ProgramRef, project: ProjectRef): Promise<void> => {
-  await page.goto('/plan/projects');
-  const form = page.locator('form').filter({ has: page.getByRole('button', { name: 'Create project' }) });
-  await form
-    .locator('select[name="originatingProgramId"]')
-    .selectOption({ label: `${program.code} · ${program.name} (FY${FY}, SI-01)` });
-  await form.locator('input[name="code"]').fill(project.code);
-  await form.locator('input[name="name"]').fill(project.name);
-  await form.locator('input[name="startFiscalYear"]').fill(String(FY));
-  await form.locator('input[name="endFiscalYear"]').fill(String(FY));
-  await form.locator('input[name="allocatedBudgetFullLife"]').fill('50000000');
-  await form.getByRole('button', { name: 'Create project' }).click();
-  await expect(page.getByText(`Project ${project.code} created.`)).toBeVisible();
-};
+/** The label the project create form uses for an annual-program option. */
+const programOptionLabel = (program: ProgramRef): string =>
+  `${program.code} · ${program.name} (FY${FY}, SI-01)`;
 
 const openProject = async (page: Page, project: ProjectRef): Promise<void> => {
   await page.goto('/plan/projects');
-  await page.locator('tbody tr', { hasText: project.name }).getByRole('link', { name: 'Open' }).click();
+  await rowByText(page, project.name).getByRole('link', { name: 'Open' }).click();
   await expect(
     page.getByRole('heading', { name: `${project.code} · ${project.name}` }),
   ).toBeVisible();
@@ -100,7 +91,14 @@ const buildAllocation = async (
 ): Promise<void> => {
   await openAnnualPlan(page);
   await createProgram(page, fixture.program);
-  await createProject(page, fixture.program, fixture.project);
+  await createProject(page, {
+    programLabel: programOptionLabel(fixture.program),
+    code: fixture.project.code,
+    name: fixture.project.name,
+    startFiscalYear: FY,
+    endFiscalYear: FY,
+    fullLife: 50000000,
+  });
   await openProject(page, fixture.project);
   await addAllocation(page, fixture.program, amounts);
 };
@@ -149,7 +147,13 @@ const recordSpend = async (
 
 test('voids a strategic initiative and refuses one that has programs @t2', async ({ page }) => {
   await page.goto('/plan/strategic');
-  const createForm = page.locator('form').filter({ has: page.getByRole('button', { name: 'Add initiative' }) });
+  // Initiatives are one table: the add form is a modal, not a card.
+  const createDialog = await openDialog(
+    page,
+    page.getByRole('button', { name: 'Add initiative', exact: true }),
+    'Add initiative',
+  );
+  const createForm = createDialog.locator('form');
   await createForm.locator('input[name="code"]').fill('VOID-SI-1');
   await createForm.locator('input[name="name"]').fill('Void initiative');
   await createForm.locator('input[name="owner"]').fill('Head of Tests');
@@ -157,17 +161,18 @@ test('voids a strategic initiative and refuses one that has programs @t2', async
   await createForm.locator('input[name="envelopeOpex"]').fill('0');
   await createForm.locator('input[name="priorCapex"]').fill('0');
   await createForm.locator('input[name="priorOpex"]').fill('0');
-  await page.getByRole('button', { name: 'Add initiative' }).click();
+  await createForm.getByRole('button', { name: 'Add initiative', exact: true }).click();
   await expect(page.getByText('Strategic initiative VOID-SI-1 created.')).toBeVisible();
 
-  const card = page.locator('section').filter({ hasText: 'VOID-SI-1 · Void initiative' });
-  await card.getByRole('button', { name: 'Void initiative' }).click();
-  const dialog = card.getByRole('dialog');
+  const row = rowByText(page, 'VOID-SI-1 · Void initiative');
+  await expect(row).toBeVisible();
+  await row.getByRole('button', { name: 'Void initiative', exact: true }).click();
+  const dialog = row.getByRole('dialog');
   await expect(dialog.getByRole('heading', { name: 'Void this initiative?' })).toBeVisible();
   await dialog.locator('textarea[name="reason"]').fill('Created only to be voided.');
-  await dialog.getByRole('button', { name: 'Void initiative' }).click();
+  await dialog.getByRole('button', { name: 'Void initiative', exact: true }).click();
   await expect(page.getByText('Strategic initiative VOID-SI-1 voided.')).toBeVisible();
-  await expect(page.getByText('VOID-SI-1 · Void initiative')).toHaveCount(0);
+  await expect(rowByText(page, 'VOID-SI-1 · Void initiative')).toHaveCount(0);
 
   // the void is audited with its reason
   await page.goto('/admin/audit?entityType=strategic_initiative');
@@ -177,48 +182,55 @@ test('voids a strategic initiative and refuses one that has programs @t2', async
 
   // SI-01 carries programs, so it cannot be voided (the renewal guard)
   await page.goto('/plan/strategic');
-  const siCard = page.locator('section').filter({ hasText: 'SI-01 · Digital Workplace' });
-  await siCard.getByRole('button', { name: 'Void initiative' }).click();
-  const refused = siCard.getByRole('dialog');
+  const siRow = rowByText(page, 'SI-01 · Digital Workplace');
+  await siRow.getByRole('button', { name: 'Void initiative', exact: true }).click();
+  const refused = siRow.getByRole('dialog');
+  await expect(refused.getByRole('heading', { name: 'Void this initiative?' })).toBeVisible();
   await refused.locator('textarea[name="reason"]').fill('Should be refused.');
-  await refused.getByRole('button', { name: 'Void initiative' }).click();
+  await refused.getByRole('button', { name: 'Void initiative', exact: true }).click();
   await expect(
     refused.getByText('This initiative has annual programs. Void its programs first.'),
   ).toBeVisible();
-  await refused.getByRole('button', { name: 'Cancel' }).click();
+  await refused.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(refused).toBeHidden();
-  await expect(page.getByText('SI-01 · Digital Workplace')).toBeVisible();
+  await expect(siRow).toBeVisible();
 });
 
 test('voids a program with no projects and refuses one with projects @t2', async ({ page }) => {
   await openAnnualPlan(page);
   await createProgram(page, { code: 'VOID-PRG-1', name: 'Void program' });
 
-  const card = page.locator('section').filter({ hasText: 'VOID-PRG-1 · Void program' });
-  await card.getByRole('button', { name: 'Void program' }).click();
-  const dialog = card.getByRole('dialog');
+  const row = rowByText(page, 'VOID-PRG-1 · Void program');
+  await row.getByRole('button', { name: 'Void program', exact: true }).click();
+  const dialog = row.getByRole('dialog');
   await expect(dialog.getByRole('heading', { name: 'Void this program?' })).toBeVisible();
   await dialog.locator('textarea[name="reason"]').fill('Empty program, voided.');
-  await dialog.getByRole('button', { name: 'Void program' }).click();
+  await dialog.getByRole('button', { name: 'Void program', exact: true }).click();
   await expect(page.getByText('Annual program VOID-PRG-1 voided.')).toBeVisible();
-  await expect(page.getByText('VOID-PRG-1 · Void program')).toHaveCount(0);
+  await expect(rowByText(page, 'VOID-PRG-1 · Void program')).toHaveCount(0);
 
   // a program that has projects is protected
   const guardedProgram = { code: 'VOID-PRG-2', name: 'Void program with projects' };
   await createProgram(page, guardedProgram);
-  await createProject(page, guardedProgram, { code: 'VOID-PRJ-2', name: 'Void program project' });
+  await createProject(page, {
+    programLabel: programOptionLabel(guardedProgram),
+    code: 'VOID-PRJ-2',
+    name: 'Void program project',
+    startFiscalYear: FY,
+    endFiscalYear: FY,
+    fullLife: 50000000,
+  });
   await openAnnualPlan(page);
 
-  const guardedCard = page.locator('section').filter({
-    hasText: 'VOID-PRG-2 · Void program with projects',
-  });
-  await guardedCard.getByRole('button', { name: 'Void program' }).click();
-  const refused = guardedCard.getByRole('dialog');
+  const guardedRow = rowByText(page, 'VOID-PRG-2 · Void program with projects');
+  await guardedRow.getByRole('button', { name: 'Void program', exact: true }).click();
+  const refused = guardedRow.getByRole('dialog');
+  await expect(refused.getByRole('heading', { name: 'Void this program?' })).toBeVisible();
   await refused.locator('textarea[name="reason"]').fill('Should be refused.');
-  await refused.getByRole('button', { name: 'Void program' }).click();
+  await refused.getByRole('button', { name: 'Void program', exact: true }).click();
   await expect(refused.getByText('This program has projects and cannot be voided.')).toBeVisible();
-  await refused.getByRole('button', { name: 'Cancel' }).click();
-  await expect(page.getByText('VOID-PRG-2 · Void program with projects')).toBeVisible();
+  await refused.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(guardedRow).toBeVisible();
 });
 
 test('cancels a project with a reason and audits it @t2', async ({ page }) => {
@@ -226,7 +238,14 @@ test('cancels a project with a reason and audits it @t2', async ({ page }) => {
   const project = { code: 'VOID-PRJ-3', name: 'Void cancelled project' };
   await openAnnualPlan(page);
   await createProgram(page, program);
-  await createProject(page, program, project);
+  await createProject(page, {
+    programLabel: programOptionLabel(program),
+    code: project.code,
+    name: project.name,
+    startFiscalYear: FY,
+    endFiscalYear: FY,
+    fullLife: 50000000,
+  });
   await openProject(page, project);
 
   await page.getByRole('button', { name: 'Cancel project' }).click();
@@ -267,11 +286,10 @@ test('voids an allocation and re-creates the same fiscal year (restore path) @t2
 
   // before the void the program counts the allocation
   await openAnnualPlan(page);
-  const programCard = page.locator('section').filter({
-    hasText: 'VOID-PRG-4 · Void allocation program',
-  });
-  await expect(valueIn(programCard, 'Capex allocated')).toHaveText(rp(10000000));
-  await expect(valueIn(programCard, 'Capex unallocated')).toHaveText(rp(10000000));
+  const programRow = rowByText(page, 'VOID-PRG-4 · Void allocation program');
+  // Program | Capex available | Capex allocated | Capex unallocated | …
+  await expect(rowCell(programRow, 2)).toHaveText(rp(10000000));
+  await expect(rowCell(programRow, 3)).toHaveText(rp(10000000));
 
   await openProject(page, fixture.project);
   const allocationTitle = `FY${FY} · VOID-PRG-4 · Void allocation program`;
@@ -294,8 +312,8 @@ test('voids an allocation and re-creates the same fiscal year (restore path) @t2
 
   // the allocation is refunded to the program budget
   await openAnnualPlan(page);
-  await expect(valueIn(programCard, 'Capex allocated')).toHaveText(rp(0));
-  await expect(valueIn(programCard, 'Capex unallocated')).toHaveText(rp(20000000));
+  await expect(rowCell(programRow, 2)).toHaveText(rp(0));
+  await expect(rowCell(programRow, 3)).toHaveText(rp(20000000));
 
   // the same fiscal year can be allocated again (createAllocation restores the row)
   await openProject(page, fixture.project);
