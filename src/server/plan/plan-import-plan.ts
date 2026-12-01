@@ -3,6 +3,7 @@ import {
   type NewAnnualProgram,
   type NewIjinPrinsipRecord,
   type NewProject,
+  type NewStrategicInitiative,
 } from '@/db/schema';
 import {
   parseCustomFieldValues,
@@ -11,12 +12,14 @@ import {
 import {
   allocationCreateSchema,
   ijinPrinsipSaveSchema,
+  initiativeCreateSchema,
   programCreateSchema,
   projectCreateSchema,
   projectUpdateSchema,
 } from '@/domain/inputs';
 import {
   PLAN_IMPORT_DATA_SETS,
+  PLAN_IMPORT_PARENT_LABELS,
   type PlanImportDataSetId,
 } from '@/lib/plan-import/field-list';
 import type { ParseError, ParsedRow } from '@/lib/plan-import/parse';
@@ -31,18 +34,25 @@ import type { PlanCustomField } from './plan-import-fields';
 type NewProjectYearAllocation = typeof projectYearAllocations.$inferInsert;
 
 /**
- * Pure planning for the recurring plan-data import (#110).
+ * Pure planning for the recurring plan-data import (#110, #129).
  *
- * It turns validated parser rows into insert values for the three data sets —
- * annual programs, projects and project year allocations — resolving every code
- * against the existing plan and rejecting duplicates, unknown references and
- * out-of-horizon years with row-level errors. The caller writes only when
- * `errors` is empty, so a failed validation can never write anything: the whole
- * data set is all-or-nothing.
+ * It turns validated parser rows into insert values for the four data sets —
+ * strategic initiatives, annual programs, projects and project year
+ * allocations — rejecting duplicates, unknown references and out-of-horizon
+ * years with row-level errors. The caller writes only when `errors` is empty, so
+ * a failed validation can never write anything: the whole data set is
+ * all-or-nothing.
  *
- * It has no database access. The scene query resolves the codes once into a
- * `PlanImportContext`, which keeps the rules unit-testable and lets a dry-run
- * CLI plan a file without a transaction.
+ * The parent is never read from the file (#129): a load passes the wizard's
+ * wiring map (physical line → parent record id) as `options.load`, and the
+ * planner re-validates every id against the context. A dry run (`load` absent)
+ * validates everything that does not need a parent yet and returns the rows the
+ * wizard will wire; a project year allocation derives its parent from the
+ * project's own originating program in both modes.
+ *
+ * It has no database access. The scene queries resolve the codes once into a
+ * context, which keeps the rules unit-testable and lets a dry-run CLI plan a
+ * file without a transaction.
  */
 
 /** A program of the strategic plan, across all its annual plans. */
@@ -66,9 +76,9 @@ export interface PlanProjectRef {
 }
 
 /**
- * Everything the planner resolves a file against, loaded in one place by
- * `getPlanImportScene`. Programs are keyed by code across every year of the
- * plan: a code repeats year over year through the continuation link, so the
+ * Everything the annual-plan data sets resolve a file against, loaded in one
+ * place by `getPlanImportScene`. Programs are keyed by code across every year of
+ * the plan: a code repeats year over year through the continuation link, so the
  * scene keeps the target year's program when it exists (projects and
  * allocations refer to it) and otherwise the most recent earlier year.
  *
@@ -78,7 +88,8 @@ export interface PlanProjectRef {
  * include voided rows of the target year, so a collision is reported per line
  * instead of failing later as a database constraint violation.
  */
-export interface PlanImportContext {
+export interface PlanAnnualImportContext {
+  scope: 'annual-plan';
   annualPlanId: string;
   fiscalYear: number;
   planStartFiscalYear: number;
@@ -97,6 +108,19 @@ export interface PlanImportContext {
   occupiedAllocationProjectCodes: ReadonlySet<string>;
 }
 
+/**
+ * Everything the strategic-initiatives data set resolves a file against. The
+ * parent is the plan itself, so only the codes already taken matter.
+ */
+export interface PlanStrategicImportContext {
+  scope: 'strategic-plan';
+  strategicPlanId: string;
+  /** Every initiative code of the plan, voided included (the unique index is not partial). */
+  occupiedInitiativeCodes: ReadonlySet<string>;
+}
+
+export type PlanImportContext = PlanAnnualImportContext | PlanStrategicImportContext;
+
 /** One record the load will create, with its registry values keyed by field id. */
 export interface PlannedPlanRecord<T> {
   /** The physical file line the record came from; the load never needs it, the report does. */
@@ -113,6 +137,10 @@ export interface PlannedIjin {
 }
 
 export type PlanImportLoadPlan =
+  | {
+      dataSet: 'strategic-initiatives';
+      initiatives: PlannedPlanRecord<NewStrategicInitiative>[];
+    }
   | { dataSet: 'annual-programs'; programs: PlannedPlanRecord<NewAnnualProgram>[] }
   | {
       dataSet: 'projects';
@@ -124,8 +152,39 @@ export type PlanImportLoadPlan =
       allocations: PlannedPlanRecord<NewProjectYearAllocation>[];
     };
 
+/** One parsed row as the wizard's wiring step sees it. */
+export interface PlanImportPendingRow {
+  line: number;
+  /** The record label: the code for a program, project or initiative, the project code for an allocation. */
+  code: string;
+  name: string | null;
+  /** The optional intended-parent hint from the file; never validated. */
+  intendedParent: string | null;
+  /** The parent the file itself determines (an allocation's program), else null. */
+  derivedParent: string | null;
+}
+
+/**
+ * The load half of a plan: parent ids by physical line, and the lines the user
+ * ticked. `selectedLines` defaults to every parsed row.
+ */
+export interface PlanImportLoadOptions {
+  wiring: ReadonlyMap<number, string>;
+  selectedLines?: ReadonlySet<number>;
+}
+
+export interface PlanImportPlanOptions {
+  /**
+   * Present for a load. Absent for a dry run, where the parent columns are not
+   * required yet and only the file's own rules are validated.
+   */
+  load?: PlanImportLoadOptions;
+}
+
 export interface PlanImportPlanResult {
-  /** Present only when `errors` is empty: a partly valid file never plans a load. */
+  /** One summary per parsed row that passed every rule, in file order. */
+  rows: PlanImportPendingRow[];
+  /** The insert plan; present only for a load with no errors. */
   plan?: PlanImportLoadPlan;
   errors: ParseError[];
 }
@@ -138,6 +197,11 @@ export interface PlanImportPlanResult {
  * expect their typed strings).
  */
 const FORM_TEXT = {
+  initiativeCode: initiativeCreateSchema.shape.code,
+  initiativeName: initiativeCreateSchema.shape.name,
+  initiativeOwner: initiativeCreateSchema.shape.owner,
+  initiativeObjective: initiativeCreateSchema.shape.objective,
+  initiativeNotes: initiativeCreateSchema.shape.notes,
   programCode: programCreateSchema.shape.code,
   programName: programCreateSchema.shape.name,
   programNotes: programCreateSchema.shape.notes,
@@ -281,16 +345,202 @@ function planCustomFields(
   return null;
 }
 
+/** Every line of the file, the default selection of a load. */
+function allLines(rows: readonly ParsedRow[]): ReadonlySet<number> {
+  return new Set(rows.map((row) => row.line));
+}
+
+/** The lines this run validates and writes; a dry run covers the whole file. */
+function selectedLines(
+  rows: readonly ParsedRow[],
+  load: PlanImportLoadOptions | undefined,
+): ReadonlySet<number> {
+  return load?.selectedLines ?? allLines(rows);
+}
+
+function invert(codesById: ReadonlyMap<string, string>): ReadonlyMap<string, string> {
+  const inverted = new Map<string, string>();
+  for (const [code, id] of codesById) inverted.set(id, code);
+  return inverted;
+}
+
+function programsById(
+  context: PlanAnnualImportContext,
+): ReadonlyMap<string, PlanProgramRef> {
+  const byId = new Map<string, PlanProgramRef>();
+  for (const program of context.programsByCode.values()) byId.set(program.id, program);
+  return byId;
+}
+
+/** A program is a valid project origin only when it belongs to the target year. */
+function isTargetYearProgram(
+  program: PlanProgramRef | undefined,
+  context: PlanAnnualImportContext,
+): program is PlanProgramRef {
+  return (
+    program !== undefined &&
+    program.fiscalYear === context.fiscalYear &&
+    program.annualPlanId === context.annualPlanId
+  );
+}
+
+/**
+ * The target-year programs of a project's strategic initiative. An allocation
+ * takes the program the project's originating program belongs to; the scene may
+ * find zero (the year has no program for that SI) or several (the data is
+ * ambiguous), and either way the row cannot be wired.
+ */
+function candidateAllocationPrograms(
+  context: PlanAnnualImportContext,
+  project: PlanProjectRef,
+): PlanProgramRef[] {
+  const byId = new Map<string, PlanProgramRef>();
+  for (const program of context.programsByCode.values()) {
+    if (!isTargetYearProgram(program, context)) continue;
+    if (program.siId !== project.siId) continue;
+    byId.set(program.id, program);
+  }
+  return [...byId.values()].sort((a, b) => a.code.localeCompare(b.code));
+}
+
+/** The parent label the wiring errors name, from the field-list declaration. */
+function parentLabel(dataSet: PlanImportDataSetId): string {
+  return PLAN_IMPORT_PARENT_LABELS[PLAN_IMPORT_DATA_SETS[dataSet].parent];
+}
+
+function planInitiatives(
+  rows: readonly ParsedRow[],
+  context: PlanStrategicImportContext,
+  customFields: readonly PlanCustomField[],
+  load: PlanImportLoadOptions | undefined,
+): { plan: PlanImportLoadPlan; rows: PlanImportPendingRow[]; errors: ParseError[] } {
+  const dataSet = 'strategic-initiatives' as const;
+  const errors: ParseError[] = [];
+  // The unique index is not partial, so a voided initiative still owns its code.
+  const seen = new Set(context.occupiedInitiativeCodes);
+  const selected = selectedLines(rows, load);
+  const initiatives: PlannedPlanRecord<NewStrategicInitiative>[] = [];
+  const pending: PlanImportPendingRow[] = [];
+
+  for (const row of rows) {
+    const codeResult = formText(
+      FORM_TEXT.initiativeCode,
+      text(row, 'code'),
+      row,
+      labelFor(dataSet, 'code'),
+      errors,
+    );
+    const nameResult = formText(
+      FORM_TEXT.initiativeName,
+      text(row, 'name'),
+      row,
+      labelFor(dataSet, 'name'),
+      errors,
+    );
+    const ownerResult = formText(
+      FORM_TEXT.initiativeOwner,
+      text(row, 'owner'),
+      row,
+      labelFor(dataSet, 'owner'),
+      errors,
+    );
+    const objectiveResult = formText(
+      FORM_TEXT.initiativeObjective,
+      text(row, 'objective'),
+      row,
+      labelFor(dataSet, 'objective'),
+      errors,
+    );
+    const notesResult = formText(
+      FORM_TEXT.initiativeNotes,
+      text(row, 'notes'),
+      row,
+      labelFor(dataSet, 'notes'),
+      errors,
+    );
+    const code = codeResult.ok ? codeResult.value : null;
+    const name = nameResult.ok ? nameResult.value : null;
+    let valid =
+      codeResult.ok &&
+      nameResult.ok &&
+      ownerResult.ok &&
+      objectiveResult.ok &&
+      notesResult.ok;
+
+    if (code !== null && seen.has(code)) {
+      pushError(
+        errors,
+        row,
+        labelFor(dataSet, 'code'),
+        `Initiative code ${code} already exists in this plan.`,
+      );
+      valid = false;
+    }
+
+    const envelopeCapex = number(row, 'envelopeCapex');
+    const envelopeOpex = number(row, 'envelopeOpex');
+    for (const [column, value] of [
+      ['envelopeCapex', envelopeCapex],
+      ['envelopeOpex', envelopeOpex],
+    ] as const) {
+      const label = labelFor(dataSet, column);
+      if (value === null) {
+        pushError(errors, row, label, `${label} is required.`);
+        valid = false;
+      } else if (!validMoney(value, row, label, errors)) {
+        valid = false;
+      }
+    }
+
+    const custom = planCustomFields(customFields, row, errors);
+    if (custom === null) valid = false;
+    if (!valid || !code || !name || custom === null) continue;
+
+    seen.add(code);
+    pending.push({
+      line: row.line,
+      code,
+      name,
+      intendedParent: null,
+      derivedParent: null,
+    });
+
+    if (!load || !selected.has(row.line)) continue;
+
+    initiatives.push({
+      line: row.line,
+      values: {
+        planId: context.strategicPlanId,
+        code,
+        name,
+        owner: ownerResult.ok ? ownerResult.value : null,
+        objective: objectiveResult.ok ? objectiveResult.value : null,
+        envelopeCapex: envelopeCapex ?? 0,
+        envelopeOpex: envelopeOpex ?? 0,
+        notes: notesResult.ok ? notesResult.value : null,
+      },
+      customFieldValues: custom,
+    });
+  }
+
+  return { plan: { dataSet, initiatives }, rows: pending, errors };
+}
+
 function planPrograms(
   rows: readonly ParsedRow[],
-  context: PlanImportContext,
+  context: PlanAnnualImportContext,
   customFields: readonly PlanCustomField[],
-): { plan: PlanImportLoadPlan; errors: ParseError[] } {
+  load: PlanImportLoadOptions | undefined,
+): { plan: PlanImportLoadPlan; rows: PlanImportPendingRow[]; errors: ParseError[] } {
   const dataSet = 'annual-programs' as const;
   const errors: ParseError[] = [];
   // The unique index is not partial, so a voided program still owns its code.
   const seen = new Set(context.occupiedProgramCodes);
+  const initiativeCodeById = invert(context.initiativeIdByCode);
+  const wiredLabel = parentLabel(dataSet);
+  const selected = selectedLines(rows, load);
   const programs: PlannedPlanRecord<NewAnnualProgram>[] = [];
+  const pending: PlanImportPendingRow[] = [];
 
   for (const row of rows) {
     const codeResult = formText(
@@ -316,7 +566,6 @@ function planPrograms(
     );
     const code = codeResult.ok ? codeResult.value : null;
     const name = nameResult.ok ? nameResult.value : null;
-    const siCode = text(row, 'siCode');
     let valid = codeResult.ok && nameResult.ok && notesResult.ok;
 
     if (code !== null && seen.has(code)) {
@@ -329,21 +578,28 @@ function planPrograms(
       valid = false;
     }
 
+    // The parent is chosen in the wizard, never read from the file (#129).
     let siId: string | null = null;
-    const initiativeLabel = labelFor(dataSet, 'siCode');
-    if (!siCode) {
-      pushError(errors, row, initiativeLabel, `${initiativeLabel} is required.`);
-      valid = false;
-    } else {
-      siId = context.initiativeIdByCode.get(siCode) ?? null;
-      if (!siId) {
+    if (load && selected.has(row.line)) {
+      const parentId = load.wiring.get(row.line);
+      if (!parentId) {
         pushError(
           errors,
           row,
-          initiativeLabel,
-          `Strategic initiative ${siCode} does not exist in this plan.`,
+          wiredLabel,
+          `${wiredLabel} is required. Choose it in the wiring step.`,
         );
         valid = false;
+      } else if (!initiativeCodeById.has(parentId)) {
+        pushError(
+          errors,
+          row,
+          wiredLabel,
+          'The selected strategic initiative does not exist in this plan.',
+        );
+        valid = false;
+      } else {
+        siId = parentId;
       }
     }
 
@@ -396,9 +652,19 @@ function planPrograms(
 
     const custom = planCustomFields(customFields, row, errors);
     if (custom === null) valid = false;
-    if (!valid || !code || !name || !siId || custom === null) continue;
+    if (!valid || !code || !name || custom === null) continue;
 
     seen.add(code);
+    pending.push({
+      line: row.line,
+      code,
+      name,
+      intendedParent: text(row, 'intendedSiCode'),
+      derivedParent: null,
+    });
+
+    if (!load || !selected.has(row.line) || !siId) continue;
+
     programs.push({
       line: row.line,
       values: {
@@ -415,19 +681,24 @@ function planPrograms(
     });
   }
 
-  return { plan: { dataSet, programs }, errors };
+  return { plan: { dataSet, programs }, rows: pending, errors };
 }
 
 function planProjects(
   rows: readonly ParsedRow[],
-  context: PlanImportContext,
+  context: PlanAnnualImportContext,
   customFields: readonly PlanCustomField[],
-): { plan: PlanImportLoadPlan; errors: ParseError[] } {
+  load: PlanImportLoadOptions | undefined,
+): { plan: PlanImportLoadPlan; rows: PlanImportPendingRow[]; errors: ParseError[] } {
   const dataSet = 'projects' as const;
   const errors: ParseError[] = [];
   const usedCodes = new Set(context.existingProjectCodes);
+  const byId = programsById(context);
+  const wiredLabel = parentLabel(dataSet);
+  const selected = selectedLines(rows, load);
   const projects: PlannedPlanRecord<NewProject>[] = [];
   const ijins: PlannedIjin[] = [];
+  const pending: PlanImportPendingRow[] = [];
 
   for (const row of rows) {
     const codeResult = formText(
@@ -466,7 +737,6 @@ function planProjects(
       errors,
     );
     const name = nameResult.ok ? nameResult.value : null;
-    const programCode = text(row, 'programCode');
     let valid =
       codeResult.ok &&
       nameResult.ok &&
@@ -490,29 +760,29 @@ function planProjects(
       }
     }
 
-    const programLabel = labelFor(dataSet, 'programCode');
+    // The parent is chosen in the wizard, never read from the file (#129).
     let programId: string | null = null;
-    if (!programCode) {
-      pushError(errors, row, programLabel, `${programLabel} is required.`);
-      valid = false;
-    } else if (!context.targetProgramCodes.has(programCode)) {
-      pushError(
-        errors,
-        row,
-        programLabel,
-        `Annual program ${programCode} does not exist in FY${context.fiscalYear}.`,
-      );
-      valid = false;
-    } else {
-      programId = context.programsByCode.get(programCode)?.id ?? null;
-      if (!programId) {
+    if (load && selected.has(row.line)) {
+      const parentId = load.wiring.get(row.line);
+      const program = parentId ? byId.get(parentId) : undefined;
+      if (!parentId) {
         pushError(
           errors,
           row,
-          programLabel,
-          `Annual program ${programCode} does not exist in FY${context.fiscalYear}.`,
+          wiredLabel,
+          `${wiredLabel} is required. Choose it in the wiring step.`,
         );
         valid = false;
+      } else if (!isTargetYearProgram(program, context)) {
+        pushError(
+          errors,
+          row,
+          wiredLabel,
+          `The selected annual program does not exist in FY${context.fiscalYear}.`,
+        );
+        valid = false;
+      } else {
+        programId = program.id;
       }
     }
 
@@ -637,13 +907,22 @@ function planProjects(
       !valid ||
       !code ||
       !name ||
-      !programId ||
       startYear === null ||
       endYear === null ||
       custom === null
     ) {
       continue;
     }
+
+    pending.push({
+      line: row.line,
+      code,
+      name,
+      intendedParent: text(row, 'intendedProgramCode'),
+      derivedParent: null,
+    });
+
+    if (!load || !selected.has(row.line) || !programId) continue;
 
     projects.push({
       line: row.line,
@@ -668,23 +947,26 @@ function planProjects(
     }
   }
 
-  return { plan: { dataSet, projects, ijins }, errors };
+  return { plan: { dataSet, projects, ijins }, rows: pending, errors };
 }
 
 function planAllocations(
   rows: readonly ParsedRow[],
-  context: PlanImportContext,
+  context: PlanAnnualImportContext,
   customFields: readonly PlanCustomField[],
-): { plan: PlanImportLoadPlan; errors: ParseError[] } {
+  load: PlanImportLoadOptions | undefined,
+): { plan: PlanImportLoadPlan; rows: PlanImportPendingRow[]; errors: ParseError[] } {
   const dataSet = 'project-year-allocations' as const;
   const errors: ParseError[] = [];
   // The unique index is not partial, so a voided allocation still owns its key.
   const allocatedProjects = new Set(context.occupiedAllocationProjectCodes);
+  const allocationLabel = parentLabel(dataSet);
+  const selected = selectedLines(rows, load);
   const allocations: PlannedPlanRecord<NewProjectYearAllocation>[] = [];
+  const pending: PlanImportPendingRow[] = [];
 
   for (const row of rows) {
     const projectCode = text(row, 'projectCode');
-    const programCode = text(row, 'programCode');
     const notesResult = formText(
       FORM_TEXT.allocationNotes,
       text(row, 'notes'),
@@ -726,27 +1008,32 @@ function planAllocations(
       }
     }
 
-    const programLabel = labelFor(dataSet, 'programCode');
-    const program = programCode ? context.programsByCode.get(programCode) : undefined;
-    if (!programCode) {
-      pushError(errors, row, programLabel, `${programLabel} is required.`);
-      valid = false;
-    } else if (!context.targetProgramCodes.has(programCode) || !program) {
-      pushError(
-        errors,
-        row,
-        programLabel,
-        `Annual program ${programCode} does not exist in FY${context.fiscalYear}.`,
-      );
-      valid = false;
-    } else if (project && program.siId !== project.siId) {
-      pushError(
-        errors,
-        row,
-        programLabel,
-        `Annual program ${programCode} belongs to a different strategic initiative than project ${projectCode}.`,
-      );
-      valid = false;
+    // The parent is derived, never typed (#129): the allocation belongs to the
+    // target-year program sharing the project's originating strategic initiative.
+    let program: PlanProgramRef | null = null;
+    if (project) {
+      const candidates = candidateAllocationPrograms(context, project);
+      if (candidates.length === 0) {
+        pushError(
+          errors,
+          row,
+          allocationLabel,
+          `Project ${project.code} has no FY${context.fiscalYear} annual program for its strategic initiative.`,
+        );
+        valid = false;
+      } else if (candidates.length > 1) {
+        pushError(
+          errors,
+          row,
+          allocationLabel,
+          `Project ${project.code} matches more than one FY${context.fiscalYear} annual program for its strategic initiative (${candidates
+            .map((candidate) => candidate.code)
+            .join(', ')}).`,
+        );
+        valid = false;
+      } else {
+        program = candidates[0] ?? null;
+      }
     }
 
     const allocationCapex = number(row, 'allocationCapex');
@@ -762,7 +1049,17 @@ function planAllocations(
     if (custom === null) valid = false;
     if (!valid || !projectCode || !project || !program || custom === null) continue;
 
-    allocatedProjects.add(projectCode);
+    if (projectCode) allocatedProjects.add(projectCode);
+    pending.push({
+      line: row.line,
+      code: projectCode,
+      name: null,
+      intendedParent: null,
+      derivedParent: program.code,
+    });
+
+    if (!load || !selected.has(row.line)) continue;
+
     allocations.push({
       line: row.line,
       values: {
@@ -777,27 +1074,47 @@ function planAllocations(
     });
   }
 
-  return { plan: { dataSet, allocations }, errors };
+  return { plan: { dataSet, allocations }, rows: pending, errors };
 }
 
 /**
  * Plans one validated data set. Every bad row is reported with its physical line
  * and declared header; a single error withholds the whole plan, so the caller
- * cannot write a partial file even by mistake.
+ * cannot write a partial file even by mistake. `options.load` is what makes the
+ * run a load: it supplies the wiring map and the ticked lines.
  */
 export function planPlanImport(
   dataSet: PlanImportDataSetId,
   rows: readonly ParsedRow[],
   context: PlanImportContext,
   customFields: readonly PlanCustomField[] = [],
+  options: PlanImportPlanOptions = {},
 ): PlanImportPlanResult {
+  if (dataSet === 'strategic-initiatives') {
+    if (context.scope !== 'strategic-plan') {
+      throw new Error('The strategic-initiatives data set needs a strategic-plan import context.');
+    }
+    const planned = planInitiatives(rows, context, customFields, options.load);
+    return finish(planned, options.load);
+  }
+
+  if (context.scope !== 'annual-plan') {
+    throw new Error(`The ${dataSet} data set needs an annual-plan import context.`);
+  }
   const planned =
     dataSet === 'annual-programs'
-      ? planPrograms(rows, context, customFields)
+      ? planPrograms(rows, context, customFields, options.load)
       : dataSet === 'projects'
-        ? planProjects(rows, context, customFields)
-        : planAllocations(rows, context, customFields);
+        ? planProjects(rows, context, customFields, options.load)
+        : planAllocations(rows, context, customFields, options.load);
+  return finish(planned, options.load);
+}
 
-  if (planned.errors.length > 0) return { errors: planned.errors };
-  return { plan: planned.plan, errors: [] };
+function finish(
+  planned: { plan: PlanImportLoadPlan; rows: PlanImportPendingRow[]; errors: ParseError[] },
+  load: PlanImportLoadOptions | undefined,
+): PlanImportPlanResult {
+  const result: PlanImportPlanResult = { rows: planned.rows, errors: planned.errors };
+  if (load && planned.errors.length === 0) result.plan = planned.plan;
+  return result;
 }

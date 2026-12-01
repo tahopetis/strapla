@@ -1,9 +1,9 @@
 /**
- * The declared plan-data import schema (#110, the import decision).
+ * The declared plan-data import schema (#110, #129, the import decision).
  *
- * This module is the single source of truth for the recurring plan-data import
- * templates and parser: the CSV/XLSX headers, the type of every column, which
- * columns are required, the description shown to the owner, and the example row.
+ * This module is the single source of truth for the plan-data import templates
+ * and parser: the CSV/XLSX headers, the type of every column, which columns are
+ * required, the description shown to the owner, and the example row.
  *
  * A draft annual plan is built through three data sets in dependency order —
  * **annual programs**, then **projects**, then **project year allocations**
@@ -11,10 +11,19 @@
  * activate the target year). Each data set depends on the one before it, so a
  * file can refer to a code created by an earlier import.
  *
+ * One data set is plan-scoped: **strategic initiatives** belong to the draft
+ * strategic plan itself and are imported before the annual plan exists (#129).
+ *
  * Unlike the one-time opening load, nothing here is an opening balance: the
  * import **creates** new records for the target year and never updates existing
  * ones, and none of the opening figures (`openingAllocated`, `openingCommitted`,
  * `openingSpent`, program carry-in, allocation carry-in) is a column.
+ *
+ * The parent is never a data column (#129). Programs, projects and allocations
+ * are loaded as a list, and the wizard's third step wires each row to its
+ * parent — a strategic initiative, the originating annual program, or the
+ * program the allocation derives from. A file may carry an optional free-text
+ * hint column that only pre-selects that dropdown; it is never validated.
  *
  * Owner-added columns are declared in `PLAN_OWNER_COLUMNS` below — committed to
  * the repo and reviewed like configuration. That committed list is what the
@@ -27,12 +36,40 @@
 
 import type { DeclaredImportField, ImportField } from '../import/types.ts';
 
-export type PlanImportDataSetId = 'annual-programs' | 'projects' | 'project-year-allocations';
+export type PlanImportScope = 'strategic-plan' | 'annual-plan';
+
+export type PlanImportDataSetId =
+  | 'strategic-initiatives'
+  | 'annual-programs'
+  | 'projects'
+  | 'project-year-allocations';
+
+/** The annual-plan data sets; the strategic plan's initiative list is the exception. */
+export type PlanAnnualImportDataSetId = Exclude<PlanImportDataSetId, 'strategic-initiatives'>;
+
+/**
+ * How a row of the data set reaches its parent record.
+ *
+ * `none` — the row has no parent above it (a strategic initiative belongs to
+ * the plan itself). `strategic-initiative` — an annual program picks its SI.
+ * `annual-program` — a project picks its originating annual program.
+ * `derived-annual-program` — an allocation's parent is derived from the
+ * project's originating program, so the wizard shows it read-only.
+ */
+export type PlanImportParentKind =
+  | 'none'
+  | 'strategic-initiative'
+  | 'annual-program'
+  | 'derived-annual-program';
 
 export interface PlanImportDataSet {
   id: PlanImportDataSetId;
   title: string;
   description: string;
+  /** Which plan the data set is scoped to. */
+  scope: PlanImportScope;
+  /** How the wizard wires each created row to its parent. */
+  parent: PlanImportParentKind;
   /** App-owned columns only; `planImportFieldList` merges the owner columns in. */
   fields: readonly ImportField[];
 }
@@ -43,6 +80,66 @@ const TEXT = 'text' as const;
 const NUMBER = 'number' as const;
 const DATE = 'date' as const;
 
+const STRATEGIC_INITIATIVE_FIELDS: readonly ImportField[] = [
+  {
+    name: 'code',
+    label: 'Code',
+    type: TEXT,
+    required: true,
+    description: 'Unique initiative code within the draft strategic plan.',
+    example: 'SI-01',
+  },
+  {
+    name: 'name',
+    label: 'Name',
+    type: TEXT,
+    required: true,
+    description: 'Initiative name.',
+    example: 'Digital service platform',
+  },
+  {
+    name: 'owner',
+    label: 'Owner',
+    type: TEXT,
+    required: false,
+    description: 'Accountable person or role.',
+    example: 'Chief Information Officer',
+  },
+  {
+    name: 'objective',
+    label: 'Objective',
+    type: TEXT,
+    required: false,
+    description: 'Short objective of the initiative.',
+    example: 'Consolidate citizen-facing services on one platform.',
+  },
+  {
+    name: 'envelopeCapex',
+    label: 'Capex envelope (Rp)',
+    type: NUMBER,
+    required: true,
+    description:
+      'Five-year capex budget ceiling of the initiative, whole Rupiah. Capex and opex never share headroom.',
+    example: '9500000000',
+  },
+  {
+    name: 'envelopeOpex',
+    label: 'Opex envelope (Rp)',
+    type: NUMBER,
+    required: true,
+    description: 'Five-year opex budget ceiling of the initiative, whole Rupiah.',
+    example: '3000000000',
+  },
+  {
+    name: 'notes',
+    label: 'Notes',
+    type: TEXT,
+    required: false,
+    description: 'Free notes for the initiative.',
+    example: 'Signed off with the FY2026 close.',
+  },
+];
+
 const ANNUAL_PROGRAM_FIELDS: readonly ImportField[] = [
   {
     name: 'code',
@@ -50,7 +147,7 @@ const ANNUAL_PROGRAM_FIELDS: readonly ImportField[] = [
     type: TEXT,
     required: true,
     description:
-      'Unique program code within the target annual plan; the project and allocation data sets refer to it.',
+      'Unique program code within the target annual plan; the allocation data set refers to the program through the project.',
     example: 'PRG-2028-001',
   },
   {
@@ -62,11 +159,12 @@ const ANNUAL_PROGRAM_FIELDS: readonly ImportField[] = [
     example: 'Platform modernisation',
   },
   {
-    name: 'siCode',
-    label: 'Strategic initiative code',
+    name: 'intendedSiCode',
+    label: 'Intended strategic initiative code',
     type: TEXT,
-    required: true,
-    description: 'Code of the strategic initiative this program belongs to.',
+    required: false,
+    description:
+      'Optional hint used only to pre-select the strategic initiative dropdown in the wizard’s third step; never validated.',
     example: 'SI-01',
   },
   {
@@ -189,11 +287,12 @@ const PROJECT_FIELDS: readonly ImportField[] = [
     example: '1420000000',
   },
   {
-    name: 'programCode',
-    label: 'Originating program code',
+    name: 'intendedProgramCode',
+    label: 'Intended program code',
     type: TEXT,
-    required: true,
-    description: "Code of the target year's annual program the project derives from.",
+    required: false,
+    description:
+      'Optional hint used only to pre-select the originating annual program dropdown in the wizard’s third step; never validated.',
     example: 'PRG-2028-001',
   },
   {
@@ -256,15 +355,6 @@ const PROJECT_YEAR_ALLOCATION_FIELDS: readonly ImportField[] = [
     example: 'PRJ-2028-001',
   },
   {
-    name: 'programCode',
-    label: 'Annual program code',
-    type: TEXT,
-    required: true,
-    description:
-      "Code of the target year's annual program for the project's strategic initiative.",
-    example: 'PRG-2028-001',
-  },
-  {
     name: 'allocationCapex',
     label: 'Capex allocation (Rp)',
     type: NUMBER,
@@ -290,33 +380,48 @@ const PROJECT_YEAR_ALLOCATION_FIELDS: readonly ImportField[] = [
   },
 ];
 
-/** The data sets in dependency order: programs → projects → allocations. */
-export const PLAN_IMPORT_DATA_SET_ORDER: readonly PlanImportDataSetId[] = [
+/** The annual-plan data sets in dependency order: programs → projects → allocations. */
+export const PLAN_IMPORT_DATA_SET_ORDER: readonly PlanAnnualImportDataSetId[] = [
   'annual-programs',
   'projects',
   'project-year-allocations',
 ];
 
 export const PLAN_IMPORT_DATA_SETS: Record<PlanImportDataSetId, PlanImportDataSet> = {
+  'strategic-initiatives': {
+    id: 'strategic-initiatives',
+    title: 'Strategic initiatives',
+    description:
+      'The draft strategic plan’s initiatives with their owner, objective and capex/opex five-year envelope. The list only: each annual program is wired to its initiative in the wizard’s third step.',
+    scope: 'strategic-plan',
+    parent: 'none',
+    fields: STRATEGIC_INITIATIVE_FIELDS,
+  },
   'annual-programs': {
     id: 'annual-programs',
     title: 'Annual programs',
     description:
-      'Annual programs for the target fiscal year, with their strategic initiative, continuation link and capex/opex budgets.',
+      'Annual programs for the target fiscal year with their continuation link and capex/opex budgets. The list only: each program is wired to its strategic initiative in the wizard’s third step.',
+    scope: 'annual-plan',
+    parent: 'strategic-initiative',
     fields: ANNUAL_PROGRAM_FIELDS,
   },
   projects: {
     id: 'projects',
     title: 'Projects',
     description:
-      'New projects with their originating annual program, full-life figures and ijin prinsip record.',
+      'New projects with their full-life figures and ijin prinsip record. The list only: each project is wired to its originating annual program in the wizard’s third step.',
+    scope: 'annual-plan',
+    parent: 'annual-program',
     fields: PROJECT_FIELDS,
   },
   'project-year-allocations': {
     id: 'project-year-allocations',
     title: 'Project year allocations',
     description:
-      "Project year allocations for the target fiscal year, tying each active project to that year's annual program.",
+      "Project year allocations for the target fiscal year. The annual program is derived from the project's originating program, so the file carries no program column.",
+    scope: 'annual-plan',
+    parent: 'derived-annual-program',
     fields: PROJECT_YEAR_ALLOCATION_FIELDS,
   },
 };
@@ -331,6 +436,7 @@ export const PLAN_IMPORT_DATA_SETS: Record<PlanImportDataSetId, PlanImportDataSe
  * address the same column.
  */
 export const PLAN_OWNER_COLUMNS: Record<PlanImportDataSetId, readonly ImportField[]> = {
+  'strategic-initiatives': [],
   'annual-programs': [],
   projects: [
     {
@@ -345,8 +451,28 @@ export const PLAN_OWNER_COLUMNS: Record<PlanImportDataSetId, readonly ImportFiel
   'project-year-allocations': [],
 };
 
+/**
+ * The column-style label of each parent choice, used by the wizard's wiring
+ * table and by the planner's wiring errors. A file never carries these columns.
+ */
+export const PLAN_IMPORT_PARENT_LABELS: Record<PlanImportParentKind, string> = {
+  none: '',
+  'strategic-initiative': 'Strategic initiative',
+  'annual-program': 'Originating annual program',
+  'derived-annual-program': 'Annual program',
+};
+
 export function isPlanImportDataSetId(value: string): value is PlanImportDataSetId {
   return Object.prototype.hasOwnProperty.call(PLAN_IMPORT_DATA_SETS, value);
+}
+
+export function isPlanAnnualImportDataSetId(value: string): value is PlanAnnualImportDataSetId {
+  return isPlanImportDataSetId(value) && PLAN_IMPORT_DATA_SETS[value].scope === 'annual-plan';
+}
+
+/** The plan a data set is scoped to; the data set itself is the discriminator. */
+export function planImportScopeFor(dataSet: PlanImportDataSetId): PlanImportScope {
+  return PLAN_IMPORT_DATA_SETS[dataSet].scope;
 }
 
 /**

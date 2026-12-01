@@ -654,15 +654,44 @@ export type SpendCategoryStatusInput = z.infer<typeof spendCategoryStatusSchema>
  * validate/load intent; the data set guard is the field list's own, so a data
  * set added to the lib layer is offered here without a second declaration.
  */
-export const planImportFormSchema = z.object({
-  annualPlanId: idSchema,
-  dataSet: z.custom<PlanImportDataSetId>(
-    (value) => typeof value === 'string' && isPlanImportDataSetId(value),
-    'Choose a plan data set.',
-  ),
-  reference: requiredText('Load reason', 160),
-  intent: z.enum(['validate', 'load']),
-});
+export const planImportFormSchema = z
+  .object({
+    annualPlanId: z.string().trim().optional(),
+    strategicPlanId: z.string().trim().optional(),
+    dataSet: z.custom<PlanImportDataSetId>(
+      (value) => typeof value === 'string' && isPlanImportDataSetId(value),
+      'Choose a plan data set.',
+    ),
+    reference: requiredText('Load reason', 160),
+    intent: z.enum(['validate', 'load']),
+    /** The wizard's third step: the ticked physical lines and the parent ids, as JSON. */
+    selectedLines: z.string().optional(),
+    wiring: z.string().optional(),
+  })
+  .superRefine((value, ctx) => {
+    // The data set is the scope discriminator (#129): the strategic initiative
+    // list needs the plan id, every other data set needs the annual plan id.
+    if (value.dataSet === 'strategic-initiatives') {
+      requireRecordId(value.strategicPlanId, 'strategicPlanId', ctx);
+    } else {
+      requireRecordId(value.annualPlanId, 'annualPlanId', ctx);
+    }
+  });
+
+/** The one id a scoped import needs, validated exactly like a record id input. */
+function requireRecordId(
+  raw: string | undefined,
+  path: 'annualPlanId' | 'strategicPlanId',
+  ctx: z.RefinementCtx,
+): void {
+  const parsed = idSchema.safeParse(raw);
+  if (parsed.success) return;
+  ctx.addIssue({
+    code: 'custom',
+    path: [path],
+    message: parsed.error.issues[0]?.message ?? 'The record id is invalid.',
+  });
+}
 
 export type PlanImportFormInput = z.infer<typeof planImportFormSchema>;
 

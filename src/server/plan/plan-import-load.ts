@@ -4,10 +4,12 @@ import {
   ijinPrinsipRecords,
   projectYearAllocations,
   projects,
+  strategicInitiatives,
   type AnnualProgram,
   type IjinPrinsipRecord,
   type Project,
   type ProjectYearAllocation,
+  type StrategicInitiative,
 } from '@/db/schema';
 import {
   withCustomFields,
@@ -36,6 +38,19 @@ import type { PlanImportLoadPlan } from './plan-import-plan';
  * The target year's carry-in figures are deliberately absent: the plan import
  * creates programs and allocations, and carry-in comes from the close ledger.
  */
+
+/** The audit snapshot of a created strategic initiative: its own editable fields. */
+function initiativeAfter(row: StrategicInitiative): Record<string, unknown> {
+  return {
+    code: row.code,
+    name: row.name,
+    owner: row.owner,
+    objective: row.objective,
+    envelopeCapex: row.envelopeCapex,
+    envelopeOpex: row.envelopeOpex,
+    notes: row.notes,
+  };
+}
 
 /** The audit snapshot of a created annual program: its own editable fields. */
 function programAfter(row: AnnualProgram): Record<string, unknown> {
@@ -121,6 +136,34 @@ export async function writePlanImport(
 
   return getDb().transaction(async (tx) => {
     let created = 0;
+
+    if (plan.dataSet === 'strategic-initiatives') {
+      for (const planned of plan.initiatives) {
+        const [row] = await tx
+          .insert(strategicInitiatives)
+          .values({ ...planned.values, createdBy: userId, updatedBy: userId })
+          .returning();
+        if (!row) throw new Error('failed to create the strategic initiative');
+        await storeCustomFieldValues(
+          tx,
+          'strategic_initiative',
+          row.id,
+          definitions,
+          planned.customFieldValues,
+          userId,
+        );
+        await recordAudit(tx, {
+          actorUserId: userId,
+          action: 'create',
+          entityType: 'strategic_initiative',
+          entityId: row.id,
+          after: withCustomFields(initiativeAfter(row), definitions, planned.customFieldValues),
+          reason,
+        });
+        created += 1;
+      }
+      return created;
+    }
 
     if (plan.dataSet === 'annual-programs') {
       for (const planned of plan.programs) {

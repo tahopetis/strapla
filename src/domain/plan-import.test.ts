@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   planImportGuardError,
+  planImportStrategicGuardError,
   planImportSurfaceGuardError,
   type PlanImportSurfaceState,
 } from './plan-import';
@@ -195,6 +196,24 @@ describe('planImportGuardError', () => {
       }),
     ).toBe(
       'FY2027 is closed. Import the FY2028 plan data before closing the previous fiscal year.',
+    );
+  });
+});
+
+describe('planImportStrategicGuardError', () => {
+  it('allows a draft strategic plan', () => {
+    expect(planImportStrategicGuardError('draft')).toBeNull();
+  });
+
+  it('refuses an active plan: the initiative list is frozen', () => {
+    expect(planImportStrategicGuardError('active')).toBe(
+      'Strategic initiatives can only be imported into a draft strategic plan.',
+    );
+  });
+
+  it('refuses an archived plan as read-only', () => {
+    expect(planImportStrategicGuardError('archived')).toBe(
+      'The strategic plan is archived and read-only.',
     );
   });
 });

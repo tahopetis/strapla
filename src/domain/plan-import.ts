@@ -21,10 +21,13 @@
  * submitted data set's own occupancy.
  */
 
-import type { PlanImportDataSetId } from '@/lib/plan-import/field-list';
+import type { PlanAnnualImportDataSetId } from '@/lib/plan-import/field-list';
 
 /** The lifecycle status of an annual plan, as the guard needs it. */
 export type PlanImportAnnualStatus = 'draft' | 'active' | 'closed';
+
+/** The lifecycle status of the strategic plan, as the initiative guard needs it. */
+export type PlanImportStrategicStatus = 'draft' | 'active' | 'archived';
 
 /** The checks that block every data set of the import surface. */
 export type PlanImportSurfaceState = {
@@ -76,7 +79,7 @@ export function planImportSurfaceGuardError(state: PlanImportSurfaceState): stri
  * programs still accepts the allocations load and vice versa.
  */
 export function planImportGuardError(
-  input: PlanImportSurfaceState & { dataSet: PlanImportDataSetId },
+  input: PlanImportSurfaceState & { dataSet: PlanAnnualImportDataSetId },
 ): string | null {
   const surfaceError = planImportSurfaceGuardError(input);
   if (surfaceError !== null) return surfaceError;
@@ -96,4 +99,18 @@ export function planImportGuardError(
   }
 
   return null;
+}
+
+/**
+ * The refusal that blocks the strategic-initiatives data set, or null when the
+ * plan is a draft (#129). The initiative list is the plan's own content, so the
+ * gate is the lifecycle: an active plan is frozen and an archived one is
+ * read-only. There is no role check and no activation guard.
+ */
+export function planImportStrategicGuardError(
+  status: PlanImportStrategicStatus,
+): string | null {
+  if (status === 'draft') return null;
+  if (status === 'archived') return 'The strategic plan is archived and read-only.';
+  return 'Strategic initiatives can only be imported into a draft strategic plan.';
 }
