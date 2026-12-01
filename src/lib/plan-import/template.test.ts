@@ -88,7 +88,7 @@ describe('buildPlanCsvTemplate', () => {
 
   it('includes a commented example row built from the declared examples', () => {
     expect(csv).toContain(
-      '# PRG-2028-001,Platform modernisation,SI-01,PRG-2027-001,1500000000,400000000,Imported with the FY2028 plan draft.',
+      '# PRG-2028-001,Platform modernisation,SI-01,PRG-2027-001,1500000000,400000000,Imported with the plan draft.',
     );
   });
 

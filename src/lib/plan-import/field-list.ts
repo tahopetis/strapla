@@ -136,7 +136,7 @@ const STRATEGIC_INITIATIVE_FIELDS: readonly ImportField[] = [
     type: TEXT,
     required: false,
     description: 'Free notes for the initiative.',
-    example: 'Signed off with the FY2026 close.',
+    example: 'Signed off with the prior-year close.',
   },
 ];
 
@@ -198,7 +198,7 @@ const ANNUAL_PROGRAM_FIELDS: readonly ImportField[] = [
     type: TEXT,
     required: false,
     description: 'Free notes for the program.',
-    example: 'Imported with the FY2028 plan draft.',
+    example: 'Imported with the plan draft.',
   },
 ];
 
@@ -376,7 +376,7 @@ const PROJECT_YEAR_ALLOCATION_FIELDS: readonly ImportField[] = [
     type: TEXT,
     required: false,
     description: 'Free notes for the allocation. Carry-in is not a column: the ledger delivers it.',
-    example: 'Initial FY2028 allocation.',
+    example: 'Initial allocation for the year.',
   },
 ];
 

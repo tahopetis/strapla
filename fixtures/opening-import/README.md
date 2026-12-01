@@ -1,7 +1,7 @@
 # Opening-balance import sample workbooks
 
 These files are **fictitious** and exist only for the unit tests of the opening-balance import
-foundation (W3a, `src/lib/opening-import/`). The real FY2026 workbook stays off-repo.
+foundation (W3a, `src/lib/opening-import/`). A real workbook stays off-repo.
 
 | File | Purpose |
 | --- | --- |

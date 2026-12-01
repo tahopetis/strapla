@@ -80,7 +80,7 @@ export default function HelpPage() {
             <li>
               Or build the draft year from the generated templates: on the annual plan page choose{' '}
               <strong>Import plan data</strong>, download the template for one data set, validate the file,
-              wire each row's parent in the wizard and commit. Nothing is written until the wiring is
+              wire each row&apos;s parent in the wizard and commit. Nothing is written until the wiring is
               complete.
             </li>
             <li>
@@ -436,7 +436,7 @@ Unallocated program budget = effective budget + carry-in
               spend over commitments, allocation over the program budget, or an envelope overrun.
             </li>
             <li>
-              <strong>A form refuses your amount.</strong> Money is typed as digits in the currency's smallest
+              <strong>A form refuses your amount.</strong> Money is typed as digits in the currency&apos;s smallest
               unit; grouping dots and spaces are ignored. The hint beside the field names the unit.
             </li>
             <li>

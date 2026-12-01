@@ -328,7 +328,7 @@ function ProgramsSection({
   return (
     <Card
       title="Annual programs"
-      description="A program belongs to exactly one SI (BR-4) and carries capex and opex budgets. A continuing program links to last year's program (program thread)."
+      description="A program belongs to exactly one SI and carries capex and opex budgets. A continuing program links to last year's program (program thread)."
       actions={
         <div className="flex flex-wrap items-center gap-2">
           <Badge>{detail.programs.length}</Badge>
@@ -454,7 +454,7 @@ function ProgramsSection({
               </tbody>
             </Table>
             <p className="text-xs text-slate-500">
-              Allocations above the program budget are flagged, never blocked (BR-7/BR-17).
+              Allocations above the program budget are flagged, never blocked.
               Project allocations are managed on the project page.
             </p>
           </>

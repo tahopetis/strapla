@@ -73,7 +73,7 @@ export default async function ProjectsPage({
     <div>
       <PageHeader
         title="Projects"
-        description={`Multi-year projects under the annual programs of ${plan.name}. A project is created once and appears in every active fiscal year (BR-5/BR-6).`}
+        description={`Multi-year projects under the annual programs of ${plan.name}. A project is created once and appears in every active fiscal year.`}
         actions={
           importScene ? (
             <PlanImportWizard

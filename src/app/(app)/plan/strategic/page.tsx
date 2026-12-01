@@ -320,7 +320,7 @@ function InitiativesSection({
                   label="Prior program budget consumed (capex)"
                   name="priorCapex"
                   required
-                  hint="Opening balance before the first in-app fiscal year."
+                  hint="Opening balance consumed before the first fiscal year tracked here."
                 />
                 <MoneyField label="Prior program budget consumed (opex)" name="priorOpex" required />
                 <TextField label="Notes" name="notes" />
