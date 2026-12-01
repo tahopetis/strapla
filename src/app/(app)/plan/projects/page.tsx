@@ -2,8 +2,20 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { CustomFieldInputs } from '@/components/custom-fields';
 import { Form, MoneyField, SelectField, SubmitButton, TextField } from '@/components/form';
+import { Modal, ModalCloseButton } from '@/components/modal';
 import { PlanNav } from '@/components/plan-nav';
-import { Badge, Card, EmptyState, Flash, Money, PageHeader } from '@/components/ui';
+import {
+  Badge,
+  Card,
+  EmptyState,
+  Flash,
+  Money,
+  PageHeader,
+  Table,
+  Td,
+  Th,
+  primaryButtonClass,
+} from '@/components/ui';
 import type { ProjectListRow } from '@/server/plan/project-queries';
 import { listAnnualPlans } from '@/server/plan/annual-queries';
 import { listCustomFieldDefinitions } from '@/server/custom-fields/data';
@@ -89,81 +101,84 @@ export default async function ProjectsPage({
           </p>
         </Card>
       ) : canCreate ? (
-        <Card
-          title="Create project"
-          description="The full-life figures are recorded now; annual allocations are added on the project page."
-          className="mb-6"
-        >
-          <Form action={createProjectAction} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <SelectField
-              label="Originating program"
-              name="originatingProgramId"
-              required
-              placeholder="Select an annual program"
-              options={programOptions}
-            />
-            <TextField label="Name" name="name" required maxLength={160} />
-            <TextField
-              label="Project code"
-              name="code"
-              placeholder="Auto: PRJ-<FY>-<nnn>"
-              hint="Leave empty to generate the next code for the start fiscal year."
-              maxLength={40}
-            />
-            <TextField label="Owner" name="owner" maxLength={160} />
-            <TextField label="External reference" name="externalReference" maxLength={120} />
-            <div className="grid grid-cols-2 gap-4">
-              <TextField
-                label="Start fiscal year"
-                name="startFiscalYear"
+        <div className="mb-6">
+          <Modal
+            triggerLabel="New project"
+            triggerClassName={primaryButtonClass}
+            title="Create project"
+            description="The full-life figures are recorded now; annual allocations are added on the project page."
+            className="max-w-3xl"
+          >
+            <Form action={createProjectAction} className="grid gap-4 sm:grid-cols-2">
+              <SelectField
+                label="Originating program"
+                name="originatingProgramId"
                 required
-                defaultValue={String(activeYear)}
-                maxLength={4}
+                placeholder="Select an annual program"
+                options={programOptions}
               />
+              <TextField label="Name" name="name" required maxLength={160} />
               <TextField
-                label="End fiscal year"
-                name="endFiscalYear"
-                required
-                defaultValue={String(activeYear)}
-                maxLength={4}
+                label="Project code"
+                name="code"
+                placeholder="Auto: PRJ-<FY>-<nnn>"
+                hint="Leave empty to generate the next code for the start fiscal year."
+                maxLength={40}
               />
-            </div>
-            <MoneyField label="Full-life allocated budget" name="allocatedBudgetFullLife" defaultValue={0} required />
-            <MoneyField label="Submitted price" name="submittedPrice" hint="Highest vendor quote." />
-            <MoneyField label="Final deal price" name="finalDealPrice" hint="Contract value when known." />
-            <CustomFieldInputs fields={projectFields} />
-            <div className="sm:col-span-2 lg:col-span-3">
-              <SubmitButton>Create project</SubmitButton>
-            </div>
-          </Form>
-        </Card>
+              <TextField label="Owner" name="owner" maxLength={160} />
+              <TextField label="External reference" name="externalReference" maxLength={120} />
+              <div className="grid grid-cols-2 gap-4">
+                <TextField
+                  label="Start fiscal year"
+                  name="startFiscalYear"
+                  required
+                  defaultValue={String(activeYear)}
+                  maxLength={4}
+                />
+                <TextField
+                  label="End fiscal year"
+                  name="endFiscalYear"
+                  required
+                  defaultValue={String(activeYear)}
+                  maxLength={4}
+                />
+              </div>
+              <MoneyField label="Full-life allocated budget" name="allocatedBudgetFullLife" defaultValue={0} required />
+              <MoneyField label="Submitted price" name="submittedPrice" hint="Highest vendor quote." />
+              <MoneyField label="Final deal price" name="finalDealPrice" hint="Contract value when known." />
+              <CustomFieldInputs fields={projectFields} />
+              <div className="flex justify-end gap-2 sm:col-span-2">
+                <ModalCloseButton />
+                <SubmitButton>Create project</SubmitButton>
+              </div>
+            </Form>
+          </Modal>
+        </div>
       ) : null}
 
       <Card title="Project register" description="Open a project to record its ijin prinsip and full-life figures.">
         {rows.length === 0 ? (
           <EmptyState>No projects yet.</EmptyState>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200 text-sm">
-              <thead>
-                <tr className="text-left text-xs uppercase tracking-wide text-slate-500">
-                  <th className="py-2 pr-4">Project</th>
-                  <th className="py-2 pr-4">Program / SI</th>
-                  <th className="py-2 pr-4">Years</th>
-                  <th className="py-2 pr-4">Allocated</th>
-                  <th className="py-2 pr-4">Approved</th>
-                  <th className="py-2 pr-4">Final deal</th>
-                  <th className="py-2 pr-4">Flags</th>
-                  <th className="py-2" />
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {rows.map((row) => (
-                  <ProjectRow key={row.project.id} row={row} />
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <Table>
+            <thead>
+              <tr>
+                <Th>Project</Th>
+                <Th>Program / SI</Th>
+                <Th>Years</Th>
+                <Th>Allocated</Th>
+                <Th>Approved</Th>
+                <Th>Final deal</Th>
+                <Th>Flags</Th>
+                <Th />
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {rows.map((row) => (
+                <ProjectRow key={row.project.id} row={row} />
+              ))}
+            </tbody>
+          </Table>
         )}
       </Card>
     </div>
@@ -174,29 +189,29 @@ function ProjectRow({ row }: { row: ProjectListRow }) {
   const { project, flags } = row;
   return (
     <tr>
-      <td className="py-3 pr-4">
+      <Td>
         <p className="font-medium">{project.code}</p>
         <p className="text-slate-600">{project.name}</p>
-      </td>
-      <td className="py-3 pr-4">
+      </Td>
+      <Td>
         <p>{row.programCode}</p>
         <p className="text-slate-600">
           {row.siCode} · {row.siName}
         </p>
-      </td>
-      <td className="py-3 pr-4 whitespace-nowrap">
+      </Td>
+      <Td className="whitespace-nowrap">
         {project.startFiscalYear}–{project.endFiscalYear}
-      </td>
-      <td className="py-3 pr-4 whitespace-nowrap">
+      </Td>
+      <Td className="whitespace-nowrap">
         <Money value={project.allocatedBudgetFullLife} />
-      </td>
-      <td className="py-3 pr-4 whitespace-nowrap">
+      </Td>
+      <Td className="whitespace-nowrap">
         <Money value={row.ijin?.approvedAmount ?? null} />
-      </td>
-      <td className="py-3 pr-4 whitespace-nowrap">
+      </Td>
+      <Td className="whitespace-nowrap">
         <Money value={project.finalDealPrice} />
-      </td>
-      <td className="py-3 pr-4">
+      </Td>
+      <Td>
         <div className="flex flex-wrap gap-1">
           {project.status === 'cancelled' ? <Badge tone="danger">cancelled</Badge> : null}
           {flags.overApprovedBudget ? <Badge tone="danger">over approved</Badge> : null}
@@ -205,12 +220,12 @@ function ProjectRow({ row }: { row: ProjectListRow }) {
             <Badge tone="success">ok</Badge>
           ) : null}
         </div>
-      </td>
-      <td className="py-3 text-right">
+      </Td>
+      <Td className="text-right">
         <Link href={`/plan/projects/${project.id}`} className={linkClass}>
           Open
         </Link>
-      </td>
+      </Td>
     </tr>
   );
 }
