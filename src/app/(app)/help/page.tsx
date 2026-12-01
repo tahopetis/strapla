@@ -22,7 +22,7 @@ export default function HelpPage() {
     <div>
       <PageHeader
         title="Help & user guide"
-        description="Quick start, concepts, workflows and troubleshooting for v0.5.0 (beta). The full guide lives in docs/USER-GUIDE.md in the repository."
+        description="Quick start, concepts, workflows and troubleshooting — everything this page needs is on it."
         actions={<PrintButton />}
       />
 
@@ -76,6 +76,12 @@ export default function HelpPage() {
             <li>
               On each project, add the <strong>annual allocation</strong> for the fiscal year (program of the
               same SI, capex/opex amounts and carry-in).
+            </li>
+            <li>
+              Or build the draft year from the generated templates: on the annual plan page choose{' '}
+              <strong>Import plan data</strong>, download the template for one data set, validate the file,
+              wire each row&apos;s parent in the wizard and commit. Nothing is written until the wiring is
+              complete.
             </li>
             <li>
               Add the <strong>recurring operations</strong> items (opex only) on the annual plan page.
@@ -134,15 +140,16 @@ Unallocated program budget = effective budget + carry-in
                 Cross-year settlements and prior-year opening payments do <strong>not</strong> reduce the current
                 year&apos;s remaining.
               </li>
-              <li>Current-year spend above the year&apos;s commitments is flagged (BR-11), never blocked.</li>
+              <li>Current-year spend above the year&apos;s commitments is flagged, never blocked.</li>
               <li>
                 A payment recorded after a year closes can settle that year&apos;s commitment; the
                 treatment you choose decides whether the closed-year portion reduces the current
                 year&apos;s remaining.
               </li>
               <li>
-                Amounts are whole Rupiah; dots are ignored when typing (<span className={codeClass}>1.234.567</span>{' '}
-                = <span className={codeClass}>1234567</span>).
+                Money is shown in the instance&apos;s currency (Administration → Instance settings). Amounts are
+                entered in the currency&apos;s smallest unit; grouping dots and spaces are ignored when typing
+                (<span className={codeClass}>1.234.567</span> = <span className={codeClass}>1234567</span>).
               </li>
             </ul>
           </Card>
@@ -161,7 +168,7 @@ Unallocated program budget = effective budget + carry-in
               <p className="font-medium">Record spend</p>
               <p className="mt-1">
                 Component, amount, date, category, vendor, invoice/reference, description and classification:
-                current-year spend or payment of a pre-Strapla commitment.
+                current-year spend or payment of a commitment from before this instance.
               </p>
             </div>
             <div>
@@ -282,6 +289,13 @@ Unallocated program budget = effective budget + carry-in
               deleted.
             </li>
             <li>
+              <Link href="/admin/settings" className={linkClass}>
+                Instance settings
+              </Link>{' '}
+              — the time zone, locale and currency every page, report and export uses, with the currency&apos;s
+              minor unit. Changing them never rewrites stored figures.
+            </li>
+            <li>
               <Link href="/admin/custom-fields" className={linkClass}>
                 Custom fields
               </Link>{' '}
@@ -350,9 +364,20 @@ Unallocated program budget = effective budget + carry-in
             </FaqItem>
             <FaqItem question="How do I know which version of Strapla is running?">
               <p>
-                The header shows <span className={codeClass}>v&lt;version&gt; · &lt;commit&gt;</span>. Deployment
-                updates: <span className={codeClass}>docker compose pull app && docker compose up -d --force-recreate app</span>{' '}
-                (see docs/operations.md).
+                The header shows <span className={codeClass}>v&lt;version&gt; · &lt;commit&gt;</span>, so you
+                can tell which build is deployed. Upgrade with your own deployment tooling; migrations run
+                when the instance starts.
+              </p>
+            </FaqItem>
+            <FaqItem question="Can I change the time zone and currency?">
+              <p>
+                Yes, in{' '}
+                <Link href="/admin/settings" className={linkClass}>
+                  Administration → Instance settings
+                </Link>
+                . The time zone affects every displayed date and time; the currency, its symbol and its
+                decimal places affect money and exports. Existing whole-currency figures stay valid under
+                the defaults, and every change is audited.
               </p>
             </FaqItem>
             <FaqItem question="Why can I still settle a closed-year commitment?">
@@ -388,37 +413,43 @@ Unallocated program budget = effective budget + carry-in
             </FaqItem>
             <FaqItem question="Can I import my spreadsheet, attach documents or send notifications?">
               <p>
-                Opening balances can be imported as CSV or XLSX in Plan → Opening balances → Opening
-                import (validate first, then load; nothing is written on a bad file). All other plan data
-                is entered through the forms. Documents are referenced by number and link — there are no
-                file uploads — and there are no email notifications. Reports export as CSV/XLSX.
+                Two imports take CSV or XLSX: the one-time opening balances (Plan → Opening balances), and
+                the plan data that builds a draft year (Import plan data on the plan pages — template,
+                validate, wire the parents, commit). A bad file writes nothing. Everything else is entered
+                through the forms. Documents are referenced by number and link — there are no file uploads —
+                and there are no email notifications. Reports export as CSV, XLSX or print.
               </p>
             </FaqItem>
           </div>
         </Card>
 
-        <Card title="Where to read more" description="The full documentation lives in the repository docs folder.">
-          <ul className="list-disc space-y-1 pl-5 text-sm">
+        <Card title="Troubleshooting" description="The checks that resolve most questions.">
+          <ul className="list-disc space-y-2 pl-5 text-sm text-slate-700">
             <li>
-              <span className={codeClass}>docs/USER-GUIDE.md</span> — the complete guide (all fields, error
-              messages, annual-cycle checklist).
+              <strong>A page says a record is read-only.</strong> Its fiscal year is closed or its strategic
+              plan is archived. A closed year accepts corrections with a reason; an archived plan is fully
+              read-only.
             </li>
             <li>
-              <span className={codeClass}>docs/OPENING-BALANCE-LOAD.md</span> — the opening-balance
-              workplan.
+              <strong>A flag is showing.</strong> Flags compare the live figures and never block entry. Open the
+              flagged record and read the label: over budget, over submitted price, commitments over contract,
+              spend over commitments, allocation over the program budget, or an envelope overrun.
             </li>
             <li>
-              <span className={codeClass}>docs/GO-LIVE-CHECKLIST.md</span> and{' '}
-              <span className={codeClass}>docs/operations.md</span> — deployment, backups and updates.
+              <strong>A form refuses your amount.</strong> Money is typed as digits in the currency&apos;s smallest
+              unit; grouping dots and spaces are ignored. The hint beside the field names the unit.
             </li>
             <li>
-              <span className={codeClass}>docs/RELEASE-NOTES-0.5.0.md</span> and{' '}
-              <span className={codeClass}>CHANGELOG.md</span> — what is in this release and the full
-              history.
+              <strong>An import wrote nothing.</strong> That is the contract: one bad row fails the whole file
+              and reports it by line. Fix the row, or untick valid rows you do not want, then validate again.
+            </li>
+            <li>
+              <strong>You need help from an administrator.</strong> Every account is an administrator here; use
+              Administration → Audit trail to see who changed what, and Members to manage access.
             </li>
           </ul>
           <p className="mt-3 text-xs text-slate-500">
-            Found a problem? Report it with the page, the steps, what you expected and a screenshot so it can be
+            Found a problem? Report the page, the steps, what you expected and what happened, so it can be
             triaged as a defect.
           </p>
         </Card>

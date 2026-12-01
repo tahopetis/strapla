@@ -2,19 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { dryRunImport, formatDryRunReport } from './dry-run';
 
 const GOOD_CSV = [
-  'Code,Name,Strategic initiative code,Capex budget (Rp),Opex budget (Rp)',
+  'Code,Name,Strategic initiative code,Capex budget,Opex budget',
   'PRG-01,Platform modernisation,SI-01,8000000000,2500000000',
   'PRG-02,Network refresh,SI-02,1200000000,300000000',
 ].join('\r\n');
 
 const MIXED_CSV = [
-  'Code,Name,Strategic initiative code,Capex budget (Rp),Opex budget (Rp)',
+  'Code,Name,Strategic initiative code,Capex budget,Opex budget',
   'PRG-01,Platform modernisation,SI-01,8000000000,2500000000',
   'PRG-02,Network refresh,SI-02,not-a-number,300000000',
 ].join('\r\n');
 
 const BAD_CSV = [
-  'Code,Name,Strategic initiative code,Capex budget (Rp),Opex budget (Rp)',
+  'Code,Name,Strategic initiative code,Capex budget,Opex budget',
   'PRG-01,Platform modernisation,SI-01,eight billion,2500000000',
   ',Network refresh,SI-02,1200000000,300000000',
 ].join('\r\n');
@@ -45,7 +45,7 @@ describe('dryRunImport — mixed file', () => {
 
     const text = formatDryRunReport(report, 'annual-programs.mixed.csv');
     expect(text).toContain('line 2: OK');
-    expect(text).toContain('line 3: ERROR column "Capex budget (Rp)"');
+    expect(text).toContain('line 3: ERROR column "Capex budget"');
     expect(text).toContain('Result: INVALID — 1 error(s). Nothing would be written.');
   });
 });
@@ -68,7 +68,7 @@ describe('formatDryRunReport', () => {
     const text = formatDryRunReport(report, 'annual-programs.invalid.csv');
 
     expect(text).toContain(
-      'line 2: ERROR column "Capex budget (Rp)": Capex budget (Rp) must be a whole, non-negative number (got "eight billion").',
+      'line 2: ERROR column "Capex budget": Capex budget must be a whole, non-negative number (got "eight billion").',
     );
     expect(text).toContain('line 3: ERROR column "Code": Code is required.');
     expect(text).toContain('Result: INVALID — 2 error(s). Nothing would be written.');
@@ -78,7 +78,7 @@ describe('formatDryRunReport', () => {
   it('reports a header-only template as a valid empty load', async () => {
     const report = await dryRunImport({
       dataSet: 'annual-programs',
-      bytes: 'Code,Name,Strategic initiative code,Capex budget (Rp),Opex budget (Rp)',
+      bytes: 'Code,Name,Strategic initiative code,Capex budget,Opex budget',
     });
     const text = formatDryRunReport(report);
     expect(text).toContain('Result: VALID — 0 row(s) ready to import.');

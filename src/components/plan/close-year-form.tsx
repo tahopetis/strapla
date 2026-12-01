@@ -9,7 +9,9 @@ import {
   type CarryOverAmount,
   type CarryOverTotalsByEntity,
 } from '@/domain/close';
-import { formatRupiah, parseRupiah } from '@/domain/money';
+import { parseRupiah } from '@/domain/money';
+import { formatMoney } from '@/domain/instance-settings';
+import { useInstanceSettings } from '@/components/settings-provider';
 import { initialFormState } from '@/lib/form-state';
 import {
   carryOverFieldName,
@@ -95,6 +97,7 @@ export function CloseYearForm({
   allocations,
   finalClose,
 }: CloseYearFormProps) {
+  const settings = useInstanceSettings();
   const confirmationPhrase = closeConfirmationPhrase(fiscalYear);
   const [state, formAction] = useActionState(closeFiscalYearAction, initialFormState);
   const [programAmounts, setProgramAmounts] = useState<Amounts>(() => initialAmounts(programs));
@@ -533,7 +536,7 @@ export function CloseYearForm({
         )}
       </Card>
 
-      <Card title="Approval and close" description="Closing is irreversible: there is no reopen in v1 (charter §6.7).">
+      <Card title="Approval and close" description="Closing is irreversible: a closed year cannot be reopened.">
         <section
           aria-label="Carry-over totals preview"
           className="mb-5 rounded border border-slate-200 bg-slate-50 px-4 py-3 text-sm"
@@ -542,19 +545,19 @@ export function CloseYearForm({
           <dl className="mt-2 grid grid-cols-2 gap-x-6 gap-y-1 sm:grid-cols-4">
             <div>
               <dt className="text-slate-500">Program capex</dt>
-              <dd className="font-medium tabular-nums">{formatRupiah(totals.program.capex)}</dd>
+              <dd className="font-medium tabular-nums">{formatMoney(totals.program.capex, settings)}</dd>
             </div>
             <div>
               <dt className="text-slate-500">Program opex</dt>
-              <dd className="font-medium tabular-nums">{formatRupiah(totals.program.opex)}</dd>
+              <dd className="font-medium tabular-nums">{formatMoney(totals.program.opex, settings)}</dd>
             </div>
             <div>
               <dt className="text-slate-500">Allocation capex</dt>
-              <dd className="font-medium tabular-nums">{formatRupiah(totals.allocation.capex)}</dd>
+              <dd className="font-medium tabular-nums">{formatMoney(totals.allocation.capex, settings)}</dd>
             </div>
             <div>
               <dt className="text-slate-500">Allocation opex</dt>
-              <dd className="font-medium tabular-nums">{formatRupiah(totals.allocation.opex)}</dd>
+              <dd className="font-medium tabular-nums">{formatMoney(totals.allocation.opex, settings)}</dd>
             </div>
           </dl>
           <p className="mt-2 text-xs text-slate-500">
@@ -563,7 +566,7 @@ export function CloseYearForm({
           </p>
           {hasInvalid ? (
             <p role="alert" className="mt-2 text-xs text-red-700">
-              Every carry-over field needs a whole Rupiah amount; enter 0 for none. A blank or non-numeric
+              Every carry-over field needs an amount in the currency&apos;s smallest unit; enter 0 for none. A blank or non-numeric
               field blocks the close.
             </p>
           ) : null}

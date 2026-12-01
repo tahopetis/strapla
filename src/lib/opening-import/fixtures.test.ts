@@ -84,9 +84,9 @@ describe('sample workbooks', () => {
     if (result.ok) return;
     expect(result.errors.map((error) => [error.line, error.column])).toEqual([
       [3, 'Name'],
-      [3, 'Full-life allocated budget (Rp)'],
+      [3, 'Full-life allocated budget'],
       [3, 'Ijin prinsip document date'],
-      [4, 'Opening actual spend (Rp)'],
+      [4, 'Opening actual spend'],
     ]);
   });
 

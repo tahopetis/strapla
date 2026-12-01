@@ -22,7 +22,7 @@ export default async function AdminPage() {
     <div className="space-y-6">
       <PageHeader
         title="Administration"
-        description="Every account is an administrator in v1 (ADR-0004): member management and the full audit trail."
+        description="Every account is an administrator: member management and the full audit trail."
       />
 
       <div className="grid gap-6 lg:grid-cols-2">
@@ -48,8 +48,7 @@ export default async function AdminPage() {
           actions={<Badge>{auditCount} entries</Badge>}
         >
           <p className="text-sm text-slate-700">
-            The audit trail is append-only and is written in the same transaction as every mutation
-            (ADR-0004).
+            The audit trail is append-only and is written in the same transaction as every mutation.
           </p>
           <p className="mt-4 text-sm">
             <Link href="/admin/audit" className={linkClass}>
@@ -90,6 +89,23 @@ export default async function AdminPage() {
           </p>
         </Card>
 
+
+        <Card
+          title="Instance settings"
+          description="The time zone and currency every page, report and export renders in."
+          actions={<Badge>instance</Badge>}
+        >
+          <p className="text-sm text-slate-700">
+            A self-hosted installation configures its time zone, locale and currency here instead of
+            editing source. The defaults keep the existing whole-Rupiah data exactly valid.
+          </p>
+          <p className="mt-4 text-sm">
+            <Link href="/admin/settings" className={linkClass}>
+              Open instance settings
+            </Link>
+          </p>
+        </Card>
+
         <Card title="Signed in as" description="Your session details.">
           <dl className="grid gap-2 text-sm sm:grid-cols-2">
             <div>
@@ -103,7 +119,7 @@ export default async function AdminPage() {
           </dl>
         </Card>
 
-        <Card title="Access model (v1)" description="Recorded in the charter and ADR-0004.">
+        <Card title="Access model" description="How accounts and access work in this installation.">
           <ul className="list-disc space-y-2 pl-5 text-sm text-slate-700">
             <li>Every authenticated user is an administrator; there are no editor or viewer roles.</li>
             <li>There is no self-service signup; accounts are created here.</li>

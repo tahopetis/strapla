@@ -76,7 +76,7 @@ There is no self-service sign-up or password reset; if the only administrator lo
 - **Dashboard** — portfolio health at a glance.
 - **Plan** — the planning side, with its own sub-navigation: **Overview**, **Strategic plan & SIs**,
   **Annual plans**, **Projects**, **Opening balances**, **Archived plans**. A draft annual plan also
-  offers **Import plan data** on its own page (§3.8).
+  offers a **popup import wizard** from its page header (§3.8).
 - **Funding** — allocations, balances, flags and the execution model, with links into the workflows.
 - **Reports** — the four reports, exports and print views.
 - **Administration** — **Members**, **Audit trail**, **Custom fields** and **Spend categories**;
@@ -301,10 +301,11 @@ horizon, archived date and archived reason — and opens each plan's read-only p
    Activation **freezes the program budgets**: from then on a budget change is a budget revision
    (§3.9). Non-amount fields stay editable, and the **Budget revisions** card shows the revision count
    and how many are awaiting their decision reference.
-3. While the plan is a **draft**, its page offers **Import plan data**: fill the year's annual
-   programs, projects and project year allocations from generated CSV/XLSX templates (§3.8). The
-   import needs the previous fiscal year's plan still open, and each data set loads once; the page
-   explains the cycle and shows which data sets are still available.
+3. While the plan is a **draft**, its page header offers **Import plan data**: a popup wizard that
+   fills the year's annual programs, projects and project year allocations from generated CSV/XLSX
+   templates (§3.8). The import needs the previous fiscal year's plan still open, and each data set
+   loads once; the wizard explains the cycle and shows which data sets are still available. The same
+   popup opens from **Plan → Strategic plan** (the draft plan's initiatives) and **Plan → Projects**.
 4. A plan can be closed only through the year-close workflow (§6). The annual plan in the strategic
    plan's end year closes as a **final close** with no next-year plan (§6.5). A successor plan's first
    annual plan is created the same way once that plan is active. The **Annual plans** table lists
@@ -492,8 +493,8 @@ Rules and behaviour:
   automatically when the project spans into the target year. A closed year's allocation accepts a
   reasoned correction of its figures (§6.3) but keeps no spend form; record new spend in the open
   year (§4.4).
-- A draft year's allocations can be loaded from the generated template, one row per project and
-  program (§3.8).
+- A draft year's allocations can be loaded from the generated template, one row per project; the
+  program is derived from the project's originating program (§3.8).
 
 ### 3.8 Building a fiscal year with the import
 
@@ -503,13 +504,37 @@ A new fiscal year's plan records can be built from generated CSV/XLSX templates 
 every record. The import fills a **draft** annual plan and is separate from the one-time
 opening-balance load (§3.6): it carries no opening figures, no carry-in and no sign-off.
 
-**The three data sets.** Load them in this dependency order; each depends on the one before it:
+The same popup opens from every plan page, one data set per run:
+
+| Entry point | Data sets offered |
+| --- | --- |
+| **Plan → Strategic plan → Import initiatives** | Strategic initiatives (draft strategic plan only) |
+| **Plan → Annual plans → open a draft annual plan → Import plan data** | Annual programs, projects, project year allocations |
+| **Plan → Projects → Import projects** | Projects, project year allocations (in the draft year) |
+
+**The wizard has three steps.** Download the template and upload the file; validate it (a dry run
+that writes nothing and reports every bad row by physical line); then wire every ticked row to its
+parent and commit. The template carries the **list only** — a program's strategic initiative, a
+project's originating program and an allocation's program are chosen in the third step, never typed
+as data columns. An optional free-text *intended parent* column only pre-selects the dropdown and is
+never validated; a file with no hint column is fine. Unticking a row skips it, so a partial file can
+be imported; whatever is imported is fully wired, and nothing reaches the database without a parent.
+The commit re-posts the file and the server re-parses, re-plans and re-validates every parent id
+before writing.
+
+**The strategic initiative list** is plan-scoped: it is available only while the strategic plan is a
+**draft** (an active plan is frozen and an archived one is read-only). It creates initiatives with
+their code, name, owner, objective and capex/opex five-year envelope; it is loaded once, before the
+annual cycle that wires the programs to it.
+
+**The three annual-plan data sets.** Load them in this dependency order; each depends on the one
+before it:
 
 | Data set | What it creates | Depends on |
 | --- | --- | --- |
-| Annual programs | The year's programs with SI, optional continuation link, capex/opex budget and notes | The SI codes in the strategic plan |
-| Projects | New projects with full-life figures, originating program and their ijin prinsip record | The year's annual programs, already imported |
-| Project year allocations | One allocation per project and year, tied to a program of the project's SI | The projects and the year's programs |
+| Annual programs | The year's programs with optional continuation link, capex/opex budget and notes; the SI is wired in step three | The strategic initiatives in the plan |
+| Projects | New projects with full-life figures and their ijin prinsip record; the originating program is wired in step three | The year's annual programs, already imported ("wired") |
+| Project year allocations | One allocation per project and year; the program is derived from the project's originating program | The projects and the year's programs |
 
 **The year cycle.** Import the three data sets, then close the previous fiscal year — its carry-over
 targets are the continuation programs you imported — and finally activate the target year when its
@@ -525,7 +550,7 @@ is refused (the year already has live allocations); the wizard keeps the remaini
 **Projects** has no occupancy check of its own — it needs the imported programs, and existing project
 codes are refused row by row.
 
-**Template, validate, load.** For each data set:
+**Template, validate, wire, commit.** For each data set:
 
 1. Choose the **Data set** and enter a **Load reason** — the reference that names the load.
 2. Download the **CSV template** or **XLSX template**. It carries the headers, the type rules, an
@@ -536,9 +561,13 @@ codes are refused row by row.
 3. Upload the **CSV or XLSX file** (maximum 10 MB) and click **Validate file**. Validation writes
    nothing and reports every bad row by physical line — the spreadsheet row number for XLSX — with the
    rule it broke. One invalid row imports nothing.
-4. Click **Validate and load**. The file is re-validated and the whole data set is written in **one
-   transaction**, with one audit entry per created record using the load reason. Custom-field values
-   are stored on the new record, and the page reports how many records of that data set were created.
+4. Click **Continue to wiring**. The validated rows are listed; tick the rows to import and choose the
+   parent of each: the strategic initiative for a program, the target year's annual program for a
+   project. An allocation shows the program it derives from read-only.
+5. Click **Import**. The same file is re-validated with the wiring and the ticked rows are written in
+   **one transaction**, with one audit entry per created record using the load reason. Custom-field
+   values are stored on the new record, and the page reports how many records of that data set were
+   created.
 
 **Create-only.** The import never updates or deletes. A program code that already exists in the year,
 a project code that exists anywhere, and an allocation the project already has for the year are
@@ -548,21 +577,38 @@ it is active (§3.9).
 
 **Rules the rows must satisfy.**
 
-- **Annual programs:** the SI code exists in the strategic plan; the code is unique in the target
-  year; a continuation code names a program of the same SI in an earlier fiscal year; capex and opex
-  are whole, non-negative Rupiah.
-- **Projects:** the code is new across the deployment; the originating program exists in the target
-  year; the start and end years are ordered and inside the plan horizon; the money fields follow the
-  money rules; the ijin prinsip fields follow the project form's rules, and the approved amount is
-  required when any ijin prinsip column is filled.
-- **Project year allocations:** the project exists and is active in the target year; the annual
-  program exists in the target year and belongs to the same SI as the project's originating program;
-  the project has no allocation for the year yet; capex and opex are whole, non-negative Rupiah.
+- **Strategic initiatives:** the code is unique in the plan and matches the initiative code rule; the
+  name is required; capex and opex envelopes are whole, non-negative Rupiah.
+- **Annual programs:** the code is unique in the target year; a continuation code names a program of
+  the same SI in an earlier fiscal year (the SI the wizard wires); capex and opex are whole,
+  non-negative Rupiah. The wired strategic initiative must exist in the plan.
+- **Projects:** the code is new across the deployment; the wired originating program must be a program
+  of the target year; the start and end years are ordered and inside the plan horizon; the money
+  fields follow the money rules; the ijin prinsip fields follow the project form's rules, and the
+  approved amount is required when any ijin prinsip column is filled.
+- **Project year allocations:** the project exists and is active in the target year; exactly one
+  annual program of the target year shares the project's strategic initiative (zero or several is a
+  row error naming the project); the project has no allocation for the year yet; capex and opex are
+  whole, non-negative Rupiah.
 - **Custom fields:** the registry's rules apply (a required value must be present, and the type rules
   and form limits), so an imported record is editable afterwards.
 
 **Column reference.** The template is the contract: do not rename or add columns. Every data set
-appends the entity's active custom fields after the fixed columns.
+appends the entity's active custom fields after the fixed columns. The intended-parent columns are
+optional free text and are never validated.
+
+**Strategic initiatives**
+
+| Column | Required | Notes |
+| --- | --- | --- |
+| Code | Yes | Unique initiative code in the plan, for example `SI-01`. |
+| Name | Yes | Initiative name. |
+| Owner | No | Accountable person or role. |
+| Objective | No | Short objective of the initiative. |
+| Capex envelope (Rp) | Yes | Five-year ceiling, whole Rupiah. Capex and opex never share headroom. |
+| Opex envelope (Rp) | Yes | Five-year ceiling, whole Rupiah. |
+| Notes | No | Free text. |
+| *custom fields* | Per field | The entity's active fields under Administration → Custom fields. |
 
 **Annual programs**
 
@@ -570,7 +616,7 @@ appends the entity's active custom fields after the fixed columns.
 | --- | --- | --- |
 | Code | Yes | Unique program code within the target plan, for example `PRG-2028-001`. |
 | Name | Yes | Program name. |
-| Strategic initiative code | Yes | An SI in the strategic plan, for example `SI-01`. |
+| Intended strategic initiative code | No | Free-text hint that pre-selects the wiring dropdown, for example `SI-01`; never validated. |
 | Continuation program code | No | A program of the same SI in an earlier fiscal year; blank when there is none. |
 | Capex budget (Rp) | Yes | Whole Rupiah. |
 | Opex budget (Rp) | Yes | Whole Rupiah. |
@@ -591,7 +637,7 @@ appends the entity's active custom fields after the fixed columns.
 | Full-life allocated budget (Rp) | Yes | Whole Rupiah. |
 | Submitted price (Rp) | No | Highest vendor price submitted. |
 | Final deal price (Rp) | No | Negotiated contract value. |
-| Originating program code | Yes | A program in the target year; the project's SI derives from it (BR-6). |
+| Intended program code | No | Free-text hint that pre-selects the originating-program dropdown; never validated. |
 | Ijin prinsip document number | No | |
 | Ijin prinsip document date | No | `YYYY-MM-DD` or `DD/MM/YYYY`. |
 | Ijin prinsip approved amount (Rp) | Conditional | Required when any other ijin prinsip column is filled. |
@@ -608,15 +654,15 @@ figures are not columns: the opening load covers them once, for the first year (
 | Column | Required | Notes |
 | --- | --- | --- |
 | Project code | Yes | An existing project, active in the target fiscal year. |
-| Annual program code | Yes | A program in the target year, in the project's SI. |
 | Capex allocation (Rp) | Yes | Whole Rupiah. |
 | Opex allocation (Rp) | Yes | Whole Rupiah. |
 | Notes | No | Free text. |
 | *custom fields* | Per field | The entity's active fields under Administration → Custom fields. |
 
-Carry-in is not a column: the year close writes it into the target allocation through the ledger.
-Recurring ops items, commitments and spend entries are not importable, and there is no copy-forward
-from the previous year; those remain form entry.
+The annual program is not a column: it is derived from the project's originating program, so the
+wizard shows it read-only. Carry-in is not a column either: the year close writes it into the target
+allocation through the ledger. Recurring ops items, commitments and spend entries are not importable,
+and there is no copy-forward from the previous year; those remain form entry.
 
 ### 3.9 Budget revisions (active years)
 
@@ -1208,6 +1254,30 @@ reordered / deactivated / reactivated*, with entity *Spend category*.
   revision (§3.9); otherwise document the problem and raise it with the engineering lead or as a
   GitHub issue.
 
+### 8.6 Instance settings
+
+**Administration → Instance settings** configures how this installation presents dates and money. It
+is instance-wide, not per user, and every change is audited.
+
+- **Time zone** — an IANA zone such as `Asia/Jakarta` or `America/New_York`. Every displayed date and
+  time uses it; stored timestamps stay UTC.
+- **Number locale** — controls grouping and the currency symbol, for example `id-ID` or `en-US`.
+- **Currency code** — the three-letter ISO 4217 code, for example `IDR` or `USD`.
+- **Minor units** — the currency's decimal places: 0 for whole Rupiah, 2 for dollar cents. Stored
+  amounts are integers in that unit; the money fields and the imports show the configured symbol and
+  name the unit in their hint.
+
+The validation refuses an unknown zone, locale or currency before saving, so a typo cannot break the
+pages. The defaults are the values the product shipped with (Jakarta, Indonesian Rupiah, no minor
+unit), and existing amounts stay valid under them.
+
+**Changing the currency or minor unit reinterprets every stored integer** — it does not convert the
+figures. Choose the currency before entering data; an instance that already holds data keeps its
+currency.
+
+Before the change, download or print any report you need for the record: reports and exports follow the
+new setting immediately after saving.
+
 ## 9. The annual cycle: checklist
 
 **Before the fiscal year**
@@ -1397,10 +1467,11 @@ snapshot and the carry-over figures do not change. There is no typed confirmatio
 **Can I import a spreadsheet?**
 Yes, in two places. **Plan → Opening balances → Opening import** loads the one-time opening balances
 for strategic initiatives, annual programs and projects at go-live, with the reconciliation sign-off. A
-draft annual plan's **Import plan data** page loads the year's annual programs, new projects and project
-year allocations from generated CSV/XLSX templates, including the active custom fields. Both validate
-the whole file first and write nothing on a bad file; the plan-data import is create-only, and recurring
-ops items, commitments and spend entries are not importable (§3.6, §3.8).
+draft annual plan's **Import plan data** popup loads the year's annual programs, new projects and
+project year allocations from generated CSV/XLSX templates, including the active custom fields; the
+strategic plan page imports its initiatives the same way. Both validate the whole file first and write
+nothing on a bad file; the plan-data import is create-only, and recurring ops items, commitments and
+spend entries are not importable (§3.6, §3.8).
 
 **Can I attach documents?**
 No. Ijin prinsip documents are referenced by number and link (URL). The only file uploads are the

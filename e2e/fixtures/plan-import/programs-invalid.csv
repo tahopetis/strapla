@@ -1,2 +1,2 @@
-Code,Name,Strategic initiative code,Continuation program code,Capex budget (Rp),Opex budget (Rp)
-PRG-2030-IMP-99,Unknown initiative program,SI-99,,10000000,1000000
+Code,Name,Intended strategic initiative code,Continuation program code,Capex budget,Opex budget
+PRG-2030-IMP-99,Invalid amount program,SI-99,,not-a-number,1000000

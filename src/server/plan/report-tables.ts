@@ -23,7 +23,7 @@ export const REPORT_TITLES: Record<ReportKey, string> = {
 };
 
 export const EXECUTION_NOTE =
-  'Program budgets and project year allocations are effective: the initial figure plus every posted revision delta (a de-allocation is a revision line). Carry-in is a separate input. Commitments and actual spend come from the execution module. Prior-year settlements are spend paying earlier-year commitments (excluded from the current year); prior-year opening payments settle pre-app commitments. Post-close adjustments are closed-year settlements kept as a reserve; they never enter the locked close snapshot or the carry-over figures.';
+  'Program budgets and project year allocations are effective: the initial figure plus every posted revision delta (a de-allocation is a revision line). Carry-in is a separate input. Commitments and actual spend come from the execution module. Prior-year settlements are spend paying earlier-year commitments (excluded from the current year); prior-year opening payments settle commitments from before the app. Post-close adjustments are closed-year settlements kept as a reserve; they never enter the locked close snapshot or the carry-over figures.';
 
 /**
  * The fixed footnote a report carries when one of its rows is marked corrected

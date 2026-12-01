@@ -40,7 +40,7 @@ Usage:
 Data sets: ${DATA_SETS}
 
 Examples:
-  pnpm opening:template annual-programs --closing-fiscal-year 2026 --format csv
+  pnpm opening:template annual-programs --closing-fiscal-year <year> --format csv
   pnpm opening:validate annual-programs fixtures/opening-import/annual-programs.sample.csv
 `;
 
@@ -105,7 +105,7 @@ function requireDataSet(value: string | undefined): OpeningDataSetId {
 function requireClosingFiscalYear(value: string | undefined): number {
   if (value === undefined) {
     throw new CliError(
-      '--closing-fiscal-year is required; it is the fiscal year being closed (for example 2026 for the FY2027 cut-over).',
+      '--closing-fiscal-year is required; it is the fiscal year being closed (the year before the first year the app tracks).',
     );
   }
   const year = Number(value);

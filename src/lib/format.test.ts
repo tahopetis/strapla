@@ -7,6 +7,13 @@ describe('formatDate', () => {
     // 2026-10-25T20:00Z is already 26 October in Jakarta (UTC+7)
     expect(formatDate('2026-10-25T20:00:00Z')).toBe('26/10/2026');
   });
+
+  it('uses a configured time zone instead of the default', () => {
+    // 2026-10-25T20:00Z is still 25 October in New York (UTC-4 in October).
+    expect(formatDate('2026-10-25T20:00:00Z', 'America/New_York')).toBe('25/10/2026');
+    expect(formatDateTime('2026-10-25T12:07:59Z', 'America/New_York')).toBe('25/10/2026, 08:07');
+    expect(toDateInputValue('2026-10-25T02:00:00Z', 'America/New_York')).toBe('2026-10-24');
+  });
 });
 
 describe('formatDateTime', () => {

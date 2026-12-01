@@ -1,9 +1,11 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { SubmitButton } from '@/components/form';
+import { InstanceSettingsProvider } from '@/components/settings-provider';
 import { formatBuildVersion } from '@/lib/format';
 import { logoutAction } from '@/server/auth/actions';
 import { requireUser } from '@/server/auth/session';
+import { getInstanceSettings } from '@/server/settings/instance';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,8 +25,12 @@ const versionLabel = shortCommit ? `${buildVersion} · ${shortCommit}` : buildVe
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const user = await requireUser();
+  // Issue #131: money and dates render in the instance settings, so the values
+  // are loaded once and provided to every client component in the shell.
+  const settings = await getInstanceSettings();
 
   return (
+    <InstanceSettingsProvider settings={settings}>
     <div className="min-h-screen">
       <header className="app-header border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3">
@@ -72,5 +78,6 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         <main className="min-w-0 flex-1">{children}</main>
       </div>
     </div>
+    </InstanceSettingsProvider>
   );
 }

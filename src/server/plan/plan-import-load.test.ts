@@ -372,3 +372,80 @@ describe('writePlanImport: project year allocations', () => {
     });
   });
 });
+
+describe('writePlanImport: strategic initiatives', () => {
+  const plan: PlanImportLoadPlan = {
+    dataSet: 'strategic-initiatives',
+    initiatives: [
+      {
+        line: 2,
+        values: {
+          planId: 'plan-1',
+          code: 'SI-10',
+          name: 'Digital service platform',
+          owner: 'CIO',
+          objective: 'One platform.',
+          envelopeCapex: 9_500_000_000,
+          envelopeOpex: 3_000_000_000,
+          notes: null,
+        },
+        customFieldValues: {},
+      },
+    ],
+  };
+
+  it('creates the initiative and one audit entry carrying the load reason', async () => {
+    const { tx, transaction, chains } = transactionWith([
+      {
+        id: 'si-10',
+        code: 'SI-10',
+        name: 'Digital service platform',
+        owner: 'CIO',
+        objective: 'One platform.',
+        envelopeCapex: 9_500_000_000,
+        envelopeOpex: 3_000_000_000,
+        notes: null,
+      },
+    ]);
+
+    const created = await writePlanImport(plan, [], USER_ID, REASON);
+
+    expect(created).toBe(1);
+    expect(transaction).toHaveBeenCalledTimes(1);
+    expect(chains[0]?.values).toHaveBeenCalledWith(
+      expect.objectContaining({
+        planId: 'plan-1',
+        code: 'SI-10',
+        createdBy: USER_ID,
+        updatedBy: USER_ID,
+      }),
+    );
+    expect(mocks.recordAudit).toHaveBeenCalledTimes(1);
+    expect(mocks.recordAudit).toHaveBeenCalledWith(tx, {
+      actorUserId: USER_ID,
+      action: 'create',
+      entityType: 'strategic_initiative',
+      entityId: 'si-10',
+      after: {
+        code: 'SI-10',
+        name: 'Digital service platform',
+        owner: 'CIO',
+        objective: 'One platform.',
+        envelopeCapex: 9_500_000_000,
+        envelopeOpex: 3_000_000_000,
+        notes: null,
+      },
+      reason: REASON,
+    });
+  });
+
+  it('propagates a failure out of the single transaction', async () => {
+    const { transaction } = transactionWith([]);
+
+    await expect(writePlanImport(plan, [], USER_ID, REASON)).rejects.toThrow(
+      'failed to create the strategic initiative',
+    );
+    expect(transaction).toHaveBeenCalledTimes(1);
+    expect(mocks.recordAudit).not.toHaveBeenCalled();
+  });
+});

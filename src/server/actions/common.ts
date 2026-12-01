@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import type { z } from 'zod';
-import { MoneyError, formatRupiah } from '@/domain/money';
+import { MoneyError } from '@/domain/money';
+import { DEFAULT_INSTANCE_SETTINGS, formatMoney, type InstanceSettings } from '@/domain/instance-settings';
 import { SettlementError } from '@/domain/settlement';
 import {
   errorFormState,
@@ -78,6 +79,7 @@ export function settlementFieldError(
   error: unknown,
   splits: readonly SettlementSplitInput[],
   spendAmount: number,
+  settings: InstanceSettings = DEFAULT_INSTANCE_SETTINGS,
 ): FieldError | null {
   if (error instanceof SettlementError) {
     if (error.message === SETTLEMENT_DUPLICATE) {
@@ -111,7 +113,7 @@ export function settlementFieldError(
       if (overOpen) {
         return new FieldError({
           [settlementFieldName(overOpen.commitmentId)]:
-            `This settlement is more than the commitment's open amount (${formatRupiah(openAmount(overOpen))}).`,
+            `This settlement is more than the commitment's open amount (${formatMoney(openAmount(overOpen), settings)}).`,
         });
       }
     }
@@ -120,7 +122,7 @@ export function settlementFieldError(
       case SETTLEMENT_OVER_SPEND:
         return new FieldError(
           {},
-          `The settlements add up to more than the spend amount (${formatRupiah(spendAmount)}).`,
+          `The settlements add up to more than the spend amount (${formatMoney(spendAmount, settings)}).`,
         );
       case SETTLEMENT_UNSAFE_TOTAL:
         return new FieldError({}, 'The settlement total is too large to record.');

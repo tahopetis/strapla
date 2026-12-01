@@ -139,7 +139,7 @@ describe('copy guard rules', () => {
     });
     expect(result.violations).toEqual([]);
     expect(result.files.length).toBeGreaterThan(0);
-    expect(result.allowedOccurrences).toBe(44);
+    expect(result.allowedOccurrences).toBe(0);
   });
 
   it('reports planted violations with their file and line', () => {
@@ -190,6 +190,65 @@ describe('copy guard rules', () => {
     expect(result.stale).toEqual(['src/app/page.tsx :: BR-11 (allowlist 2, found 1)']);
   });
 
+  it('scans .ts sources and catches citations, history and interpolated years', async () => {
+    const root = await createRoot({
+      'src/lib/copy.ts': [
+        "export const a = 'The first in-app fiscal year was FY2027.';",
+        'export const b = `Bridge from the FY${priorYear} spreadsheets into the app.`;',
+        "export const c = 'See charter §6.7 and ADR-0003 for the rule.';",
+        '// A comment may mention FY2027, ADR-0003 and charter §6.7 without being copy.',
+      ].join('\n'),
+    });
+    const result = runCopyGuard({
+      root,
+      allowlistPath: join(REPO_ROOT, 'scripts', 'copy-guard-allowlist.json'),
+    });
+    const messages = result.violations.map((violation) => violation.message);
+    expect(messages).toContain('deployment-history phrasing "first in-app fiscal year"');
+    expect(messages).toContain('hard-coded fiscal year "FY2027"');
+    expect(messages).toContain('narrated fiscal year beside an interpolated year');
+    expect(messages).toContain('document section citation "§"');
+    expect(messages).toContain('internal document reference "charter"');
+    expect(messages.some((message) => message.includes('ADR-0003'))).toBe(true);
+    // Line 4 is a comment: comments never become copy.
+    expect(result.violations.some((violation) => violation.line === 4)).toBe(false);
+    await rm(root, { recursive: true, force: true });
+  });
+
+  it('allows a dynamic FY label that is not narrated history', async () => {
+    const root = await createRoot({
+      'src/app/page.tsx': [
+        'export default function Page() {',
+        '  const fiscalYear = 2028;',
+        '  return <p>{`FY${fiscalYear} annual plan`}</p>;',
+        '}',
+        '',
+      ].join('\n'),
+    });
+    const result = runCopyGuard({
+      root,
+      allowlistPath: join(REPO_ROOT, 'scripts', 'copy-guard-allowlist.json'),
+    });
+    expect(result.violations).toEqual([]);
+    await rm(root, { recursive: true, force: true });
+  });
+
+  it('does not scan test files', async () => {
+    const root = await createRoot({
+      'src/lib/keep.ts': ["export const keep = 'clean copy';", ''].join('\n'),
+      'src/lib/example.test.ts': [
+        "export const fixture = 'FY2027 ADR-0003 charter §6.7';",
+        '',
+      ].join('\n'),
+    });
+    const result = runCopyGuard({
+      root,
+      allowlistPath: join(REPO_ROOT, 'scripts', 'copy-guard-allowlist.json'),
+    });
+    expect(result.violations).toEqual([]);
+    await rm(root, { recursive: true, force: true });
+  });
+
   it('fails closed on setup problems', async () => {
     expect(() =>
       runCopyGuard({ root: badRoot, allowlistPath: join(badRoot, 'missing.json') }),
@@ -205,7 +264,7 @@ describe('copy guard rules', () => {
 
     const emptyRoot = await createRoot({ 'src/app/notes.txt': 'not a page' });
     expect(() => runCopyGuard({ root: emptyRoot, allowlistPath: allowedListPath })).toThrow(
-      /no .tsx files found/,
+      /no source files found/,
     );
     await rm(emptyRoot, { recursive: true, force: true });
   });
@@ -218,6 +277,6 @@ describe('copy guard CLI', () => {
       maxBuffer: 5 * 1024 * 1024,
     });
     expect(stdout).toContain('0 violations');
-    expect(stdout).toContain('44 ADR/BR occurrences');
+    expect(stdout).toContain('0 ADR/BR occurrences');
   });
 });

@@ -6,6 +6,7 @@ import { CustomFieldInputs, CustomFieldsPanel } from '@/components/custom-fields
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { PlanActivationFooter, type PlanActivation } from '@/components/plan/plan-activation-footer';
 import { PlanHeaderActions } from '@/components/plan/plan-header-actions';
+import { PlanImportWizard } from '@/components/plan/plan-import-wizard';
 import {
   Form,
   HiddenField,
@@ -35,10 +36,12 @@ import {
 import type { CustomFieldDefinition, CustomFieldValues } from '@/domain/custom-fields';
 import { CORRECTED_AFTER_CLOSE_LABEL } from '@/domain/corrections';
 import { formatDate } from '@/lib/format';
+import { PLAN_IMPORT_DATA_SET_ORDER } from '@/lib/plan-import/field-list';
 import { isRecordId } from '@/lib/record-id';
 import type { AnnualPlanDetail, ProgramRow } from '@/server/plan/annual-queries';
 import { getAnnualPlanDetail } from '@/server/plan/annual-queries';
 import { listCarryTargetOptions } from '@/server/plan/carry-queries';
+import { getPlanImportScene } from '@/server/plan/plan-import-queries';
 import { listPlanCorrections, type PlanCorrection } from '@/server/plan/correction-queries';
 import { listCustomFieldDefinitions, readCustomFieldValuesMap } from '@/server/custom-fields/data';
 import {
@@ -47,6 +50,7 @@ import {
   updateProgramAction,
   voidProgramAction,
 } from '@/server/plan/annual-actions';
+import { getInstanceSettings } from '@/server/settings/instance';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Annual plan' };
@@ -68,9 +72,18 @@ export default async function AnnualPlanPage({
 }) {
   const { id } = await params;
   if (!isRecordId(id)) notFound();
+  const settings = await getInstanceSettings();
   const { error, message } = await searchParams;
   const detail = await getAnnualPlanDetail(id);
   if (!detail) notFound();
+
+  // The popup import wizard (#129) replaces the retired import page: the menu
+  // entry carries the same server scene, so the guard the page renders and the
+  // guard the action enforces can never disagree. Only a draft year imports.
+  const importScene =
+    detail.annualPlan.status === 'draft'
+      ? await getPlanImportScene(detail.annualPlan.id)
+      : null;
 
   const editable = detail.annualPlan.status !== 'closed' && detail.strategicPlan.status !== 'archived';
   // Correction mode (ADR-0007 §7): a closed year still accepts in-place updates
@@ -125,13 +138,17 @@ export default async function AnnualPlanPage({
                 {detail.revisions.awaitingDecision} awaiting decision
               </Badge>
             ) : null}
-            {detail.annualPlan.status === 'draft' ? (
-              <Link
-                href={`/plan/annual/${detail.annualPlan.id}/import`}
-                className="text-sm font-medium text-slate-700 underline decoration-slate-300 underline-offset-2 hover:text-slate-900"
-              >
-                Import plan data
-              </Link>
+            {importScene ? (
+              <PlanImportWizard
+                scope="annual-plan"
+                annualPlanId={detail.annualPlan.id}
+                fiscalYear={detail.annualPlan.fiscalYear}
+                dataSets={PLAN_IMPORT_DATA_SET_ORDER}
+                dataSetStatus={importScene.dataSetStatus}
+                parentOptions={importScene.parentOptions}
+                guardError={importScene.guardError}
+                triggerLabel="Import plan data"
+              />
             ) : null}
             {detail.annualPlan.status === 'active' ? (
               <Link
@@ -203,7 +220,7 @@ export default async function AnnualPlanPage({
                   <p className="mt-1 text-xs text-slate-500">
                     {correction.reason ?? 'No reason recorded'} ·{' '}
                     {correction.actorName ?? correction.actorEmail ?? 'system'} ·{' '}
-                    {formatDate(correction.correctedAt)}
+                    {formatDate(correction.correctedAt, settings.timeZone)}
                   </p>
                 </li>
               ))}
@@ -260,6 +277,7 @@ export default async function AnnualPlanPage({
           correctedRecords={correctedRecords}
           customFields={programFields}
           customValues={programValues}
+          timeZone={settings.timeZone}
           activation={
             canActivate
               ? {
@@ -273,6 +291,7 @@ export default async function AnnualPlanPage({
         />
 
         <RecurringOpsSection
+          timeZone={settings.timeZone}
           detail={detail}
           editable={editable}
           correctable={correctable}
@@ -294,6 +313,7 @@ function ProgramsSection({
   customFields,
   customValues,
   activation,
+  timeZone,
 }: {
   detail: AnnualPlanDetail;
   editable: boolean;
@@ -303,11 +323,12 @@ function ProgramsSection({
   customFields: readonly CustomFieldDefinition[];
   customValues: Map<string, CustomFieldValues>;
   activation?: PlanActivation;
+  timeZone: string;
 }) {
   return (
     <Card
       title="Annual programs"
-      description="A program belongs to exactly one SI (BR-4) and carries capex and opex budgets. A continuing program links to last year's program (program thread)."
+      description="A program belongs to exactly one SI and carries capex and opex budgets. A continuing program links to last year's program (program thread)."
       actions={
         <div className="flex flex-wrap items-center gap-2">
           <Badge>{detail.programs.length}</Badge>
@@ -427,12 +448,13 @@ function ProgramsSection({
                     corrected={correctedRecords.has(row.program.id)}
                     customFields={customFields}
                     customValues={customValues.get(row.program.id)}
+                    timeZone={timeZone}
                   />
                 ))}
               </tbody>
             </Table>
             <p className="text-xs text-slate-500">
-              Allocations above the program budget are flagged, never blocked (BR-7/BR-17).
+              Allocations above the program budget are flagged, never blocked.
               Project allocations are managed on the project page.
             </p>
           </>
@@ -451,6 +473,7 @@ function ProgramRegisterRow({
   corrected,
   customFields,
   customValues,
+  timeZone,
 }: {
   row: ProgramRow;
   detail: AnnualPlanDetail;
@@ -460,6 +483,7 @@ function ProgramRegisterRow({
   corrected: boolean;
   customFields: readonly CustomFieldDefinition[];
   customValues?: CustomFieldValues;
+  timeZone: string;
 }) {
   const { program, availability, allocatedCapex, allocatedOpex, position } = row;
   const hasCustomValues = customFields.some((field) => customValues?.[field.id] !== undefined);
@@ -583,7 +607,7 @@ function ProgramRegisterRow({
       {hasCustomValues ? (
         <tr>
           <Td colSpan={PROGRAM_COLUMNS} className="pt-0">
-            <CustomFieldsPanel fields={customFields} values={customValues} />
+            <CustomFieldsPanel fields={customFields} values={customValues} timeZone={timeZone} />
           </Td>
         </tr>
       ) : null}

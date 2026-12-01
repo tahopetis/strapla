@@ -20,6 +20,14 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('next/navigation', () => ({ redirect: mocks.redirect }));
+vi.mock('@/server/settings/instance', () => ({
+  getInstanceSettings: async () => ({
+    timeZone: 'Asia/Jakarta',
+    locale: 'id-ID',
+    currencyCode: 'IDR',
+    minorUnits: 0,
+  }),
+}));
 vi.mock('@/server/auth/session', () => ({ requireUser: mocks.requireUser }));
 vi.mock('@/db/client', () => ({ getDb: mocks.getDb }));
 vi.mock('@/server/custom-fields/form', () => ({

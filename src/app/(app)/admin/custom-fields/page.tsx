@@ -34,6 +34,7 @@ import {
   type ArchivedCustomField,
   type CustomFieldWithUsage,
 } from '@/server/custom-fields/data';
+import { getInstanceSettings } from '@/server/settings/instance';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Custom fields' };
@@ -217,7 +218,7 @@ function archivedUsageLabel(recordsWithValue: number): string {
   return `${recordCount(recordsWithValue)} with a value`;
 }
 
-function ArchivedFieldRow({ field }: { field: ArchivedCustomField }) {
+function ArchivedFieldRow({ field, timeZone }: { field: ArchivedCustomField; timeZone: string }) {
   return (
     <li className="rounded border border-slate-200 bg-slate-50 px-4 py-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -225,7 +226,7 @@ function ArchivedFieldRow({ field }: { field: ArchivedCustomField }) {
           <p className="font-medium">{field.name}</p>
           <p className="mt-1 font-mono text-xs text-slate-500">key: {field.key}</p>
           <p className="mt-1 text-sm text-slate-600">
-            Archived {formatDate(field.archivedAt)} — {field.archivedReason}
+            Archived {formatDate(field.archivedAt, timeZone)} — {field.archivedReason}
           </p>
           <p className="mt-1 text-sm text-slate-600">{archivedUsageLabel(field.recordsWithValue)}</p>
         </div>
@@ -253,10 +254,12 @@ function EntityCard({
   entityType,
   fields,
   archivedFields,
+  timeZone,
 }: {
   entityType: CustomFieldEntityType;
   fields: CustomFieldWithUsage[];
   archivedFields: ArchivedCustomField[];
+  timeZone: string;
 }) {
   return (
     <Card
@@ -291,7 +294,7 @@ function EntityCard({
           </div>
           <ul aria-label="Archived fields" className="mt-3 space-y-3">
             {archivedFields.map((field) => (
-              <ArchivedFieldRow key={field.id} field={field} />
+              <ArchivedFieldRow key={field.id} field={field} timeZone={timeZone} />
             ))}
           </ul>
         </div>
@@ -309,6 +312,7 @@ export default async function CustomFieldsPage({
 }) {
   const { error, message } = await searchParams;
   await requireUser();
+  const settings = await getInstanceSettings();
   const [fields, archived] = await Promise.all([
     listCustomFieldDefinitionsWithUsage(),
     listArchivedCustomFields(),
@@ -353,6 +357,7 @@ export default async function CustomFieldsPage({
             entityType={entity.type}
             fields={fields.filter((field) => field.entityType === entity.type)}
             archivedFields={archived.filter((field) => field.entityType === entity.type)}
+            timeZone={settings.timeZone}
           />
         ))}
       </div>

@@ -10,6 +10,8 @@ import {
 } from 'react';
 import { useFormStatus } from 'react-dom';
 import { initialFormState, type FormAction, type FormState } from '@/lib/form-state';
+import { currencySymbol, moneyFieldHint } from '@/domain/instance-settings';
+import { useInstanceSettings } from './settings-provider';
 import {
   dangerButtonClass,
   inputClass,
@@ -220,6 +222,7 @@ export function MoneyField({
   hint?: ReactNode;
 }) {
   const { error, echo, errorId, hintId, describedBy, invalid } = useFieldState(name);
+  const settings = useInstanceSettings();
   const value =
     echo ?? (defaultValue === null || defaultValue === undefined ? undefined : String(defaultValue));
 
@@ -227,7 +230,7 @@ export function MoneyField({
     <label className={`${labelClass} block`}>
       {label}
       <div className="mt-1 flex items-center gap-2">
-        <span className="text-sm text-slate-500">Rp</span>
+        <span className="text-sm text-slate-500">{currencySymbol(settings)}</span>
         <input
           name={name}
           inputMode="numeric"
@@ -240,7 +243,7 @@ export function MoneyField({
         />
       </div>
       <FieldHint id={hintId}>
-        Whole Rupiah, digits only (dots are ignored). {hint ?? null}
+        {moneyFieldHint(settings)} {hint ?? null}
       </FieldHint>
       <FieldErrorText id={errorId} error={error} />
     </label>
@@ -383,7 +386,7 @@ export function ReasonField({ name = 'reason', hint }: { name?: string; hint?: R
       name={name}
       required
       rows={2}
-      hint={hint ?? 'Required: recorded in the audit trail (ADR-0004).'}
+      hint={hint ?? 'Required: recorded in the audit trail.'}
     />
   );
 }

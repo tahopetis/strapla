@@ -1,16 +1,23 @@
 /**
- * Money primitives. Every monetary value in Strapla is a whole Rupiah integer.
- * This module is framework-free and is the only place allowed to do money
- * arithmetic — see ADR-0003 and docs/data-model.md.
+ * Money primitives. Every monetary value in Strapla is a safe integer in the
+ * currency's minor unit (whole Rupiah under the default settings, cents under a
+ * two-decimal currency). This module is framework-free and is the only place
+ * allowed to do money arithmetic — see ADR-0003 and docs/data-model.md.
+ *
+ * Presentation is not here: time zone and currency come from instance settings
+ * (#131), and the formatters live in `src/domain/instance-settings.ts`.
  */
 
-export type Rupiah = number;
+export type Money = number;
+
+/** The previous name of `Money`, kept for the arithmetic call sites. */
+export type Rupiah = Money;
 
 export class MoneyError extends Error {}
 
-export function assertRupiah(value: number, label = 'amount'): Rupiah {
+export function assertRupiah(value: number, label = 'amount'): Money {
   if (!Number.isSafeInteger(value)) {
-    throw new MoneyError(`${label} must be a whole-Rupiah safe integer (got ${value})`);
+    throw new MoneyError(`${label} must be a safe integer (got ${value})`);
   }
   if (value < 0) {
     throw new MoneyError(`${label} must not be negative (got ${value})`);
@@ -18,8 +25,8 @@ export function assertRupiah(value: number, label = 'amount'): Rupiah {
   return value;
 }
 
-/** Sum a list of Rupiah amounts, rejecting unsafe or negative input. */
-export function sumRupiah(values: readonly Rupiah[]): Rupiah {
+/** Sum a list of amounts, rejecting unsafe or negative input. */
+export function sumRupiah(values: readonly Money[]): Money {
   let total = 0;
   for (const value of values) {
     total += assertRupiah(value);
@@ -28,31 +35,19 @@ export function sumRupiah(values: readonly Rupiah[]): Rupiah {
   return total;
 }
 
-/** Display: "Rp 1.234.567". Grouping is done manually so the output does not depend on the host ICU locale data. */
-export function formatRupiah(value: Rupiah): string {
-  assertRupiah(value);
-  const grouped = String(value).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-  return `Rp ${grouped}`;
-}
-
-/** Display a computed amount that may be negative (for example over-allocated unallocated budget). */
-export function formatRupiahSigned(value: number): string {
-  if (!Number.isSafeInteger(value)) {
-    throw new MoneyError(`amount must be a safe integer (got ${value})`);
-  }
-  const sign = value < 0 ? '-' : '';
-  const grouped = String(Math.abs(value)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-  return `${sign}Rp ${grouped}`;
-}
-
-/** Parse user input such as "1.234.567", "1234567" or "Rp 1 234 567" into whole Rupiah. */
-export function parseRupiah(input: string): Rupiah {
+/**
+ * Parse a typed amount into its smallest-unit integer: digits only, with the
+ * grouping dots and spaces (and a leading Rupiah marker) ignored. The value is
+ * interpreted in the configured currency's minor unit, which is why the rules
+ * here stay currency-neutral.
+ */
+export function parseRupiah(input: string): Money {
   const cleaned = input
     .trim()
     .replace(/^rp\.?\s*/i, '')
     .replace(/[\s.]/g, '');
   if (!/^\d+$/.test(cleaned)) {
-    throw new MoneyError(`not a valid Rupiah amount: ${input}`);
+    throw new MoneyError(`not a valid amount: ${input}`);
   }
   return assertRupiah(Number.parseInt(cleaned, 10));
 }

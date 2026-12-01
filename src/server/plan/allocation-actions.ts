@@ -181,7 +181,7 @@ function requireNoComponentShift(
 function requireProjectActiveYear(project: Project, fiscalYear: number): void {
   if (project.startFiscalYear > fiscalYear || project.endFiscalYear < fiscalYear) {
     throw new FormError(
-      `FY${fiscalYear} is outside the project's active years (${project.startFiscalYear}–${project.endFiscalYear}).`,
+      `The project is active from ${project.startFiscalYear} to ${project.endFiscalYear}; FY${fiscalYear} is not one of its active years.`,
     );
   }
 }
@@ -218,7 +218,7 @@ async function createAllocation(
     throw new FormError('The program belongs to a different strategic plan.');
   }
   if (target.program.siId !== context.originatingSiId) {
-    throw new FormError('The allocation must use a program for the same strategic initiative (BR-6).');
+    throw new FormError('The allocation must use a program for the same strategic initiative.');
   }
   requireProjectActiveYear(context.project, target.annualPlan.fiscalYear);
 

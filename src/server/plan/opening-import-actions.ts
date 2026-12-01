@@ -322,7 +322,7 @@ export async function openingImportAction(
   const scene = await getOpeningLoadScene(plan);
   if (!scene.annualPlan) {
     return errorState(
-      `Create the FY${plan.startFiscalYear + 1} annual plan before importing opening balances.`,
+      `Create the FY${plan.startFiscalYear + 1} annual plan, then import opening balances.`,
     );
   }
   if (scene.annualPlan.status === 'closed') {

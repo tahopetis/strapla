@@ -1,46 +1,52 @@
 /**
  * Display formatting shared by the UI and reports.
- * Storage is UTC; display is Asia/Jakarta (charter §6.2).
+ *
+ * Storage is UTC; the display time zone is the instance setting (issue #131),
+ * defaulting to the value the app shipped with. Callers on the server load the
+ * settings once per request and pass `settings.timeZone`; the defaults keep the
+ * pure formatters usable in tests and in headless tooling.
  */
 
-export const TIME_ZONE = 'Asia/Jakarta';
+import { DEFAULT_INSTANCE_SETTINGS } from '@/domain/instance-settings';
 
-const dateFormatter = new Intl.DateTimeFormat('en-GB', {
-  timeZone: TIME_ZONE,
-  day: '2-digit',
-  month: '2-digit',
-  year: 'numeric',
-});
+const dateFormatters = new Map<string, Intl.DateTimeFormat>();
 
-const dateTimeFormatter = new Intl.DateTimeFormat('en-GB', {
-  timeZone: TIME_ZONE,
-  day: '2-digit',
-  month: '2-digit',
-  year: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-  hour12: false,
-});
-
-export function formatDate(value: Date | string): string {
-  return dateFormatter.format(typeof value === 'string' ? new Date(value) : value);
+function dateFormatterFor(timeZone: string, withTime: boolean): Intl.DateTimeFormat {
+  const key = `${timeZone}::${withTime ? 'datetime' : 'date'}`;
+  const cached = dateFormatters.get(key);
+  if (cached) return cached;
+  const formatter = new Intl.DateTimeFormat('en-GB', {
+    timeZone,
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    ...(withTime ? { hour: '2-digit', minute: '2-digit', hour12: false } : {}),
+  });
+  dateFormatters.set(key, formatter);
+  return formatter;
 }
 
-export function formatDateTime(value: Date | string): string {
-  return dateTimeFormatter.format(typeof value === 'string' ? new Date(value) : value);
+export function formatDate(
+  value: Date | string,
+  timeZone: string = DEFAULT_INSTANCE_SETTINGS.timeZone,
+): string {
+  return dateFormatterFor(timeZone, false).format(typeof value === 'string' ? new Date(value) : value);
 }
 
-const datePartsFormatter = new Intl.DateTimeFormat('en-GB', {
-  timeZone: TIME_ZONE,
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-});
+export function formatDateTime(
+  value: Date | string,
+  timeZone: string = DEFAULT_INSTANCE_SETTINGS.timeZone,
+): string {
+  return dateFormatterFor(timeZone, true).format(typeof value === 'string' ? new Date(value) : value);
+}
 
-/** ISO date input value (YYYY-MM-DD) for a Date, in the app time zone. */
-export function toDateInputValue(value: Date | string): string {
+/** ISO date input value (YYYY-MM-DD) for a Date, in the configured time zone. */
+export function toDateInputValue(
+  value: Date | string,
+  timeZone: string = DEFAULT_INSTANCE_SETTINGS.timeZone,
+): string {
   const date = typeof value === 'string' ? new Date(value) : value;
-  const parts = datePartsFormatter.formatToParts(date);
+  const parts = dateFormatterFor(timeZone, false).formatToParts(date);
   const part = (type: Intl.DateTimeFormatPartTypes): string =>
     parts.find((item) => item.type === type)?.value ?? '';
   return `${part('year')}-${part('month')}-${part('day')}`;

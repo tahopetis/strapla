@@ -836,5 +836,41 @@ export const reportPreferences = pgTable(
   ],
 );
 
+/**
+ * The instance's presentation settings (issue #131): the time zone dates are
+ * displayed in, and the currency amounts are stored and displayed in.
+ *
+ * The table is a singleton: a fresh installation has no row and the app falls
+ * back to the defaults, so nothing must be seeded. Stored integers are minor
+ * units of the configured currency; `minor_units = 0` (the default, and the
+ * only sensible value for whole-Rupiah data) keeps every existing amount
+ * exactly valid. Time zone, locale, currency and minor units are all part of
+ * one row because they only ever change together, through the settings page.
+ */
+export const instanceSettings = pgTable(
+  'instance_settings',
+  {
+    id: text('id').primaryKey().default('default'),
+    /** IANA time zone used for every displayed date and time. */
+    timeZone: text('time_zone').notNull().default('Asia/Jakarta'),
+    /** Number locale used for money grouping and symbols (for example `id-ID`). */
+    locale: text('locale').notNull().default('id-ID'),
+    /** ISO 4217 code, for example `IDR` or `USD`. */
+    currencyCode: text('currency_code').notNull().default('IDR'),
+    /** Decimal places of the currency: 0 for whole Rupiah, 2 for USD cents. */
+    minorUnits: integer('minor_units').notNull().default(0),
+    updatedBy: uuid('updated_by').references(() => users.id),
+    ...timestamps,
+  },
+  (table) => [
+    check('instance_settings_singleton_check', sql`${table.id} = 'default'`),
+    check(
+      'instance_settings_minor_units_check',
+      sql`${table.minorUnits} >= 0 AND ${table.minorUnits} <= 3`,
+    ),
+  ],
+);
+
 export type CustomField = typeof customFields.$inferSelect;
 export type ReportPreference = typeof reportPreferences.$inferSelect;
+export type InstanceSettingsRow = typeof instanceSettings.$inferSelect;

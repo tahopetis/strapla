@@ -2,7 +2,8 @@
 
 import { Form, HiddenField, ReasonField, SubmitButton, TextField, useFieldState } from '@/components/form';
 import { inputClass } from '@/components/ui';
-import { formatRupiah } from '@/domain/money';
+import { formatMoney } from '@/domain/instance-settings';
+import { useInstanceSettings } from '@/components/settings-provider';
 import type { RevisionProgramPosition } from '@/domain/revisions';
 import { revisionAllocationFieldName, revisionProgramFieldName } from '@/lib/revision-form';
 import { createRevisionAction } from '@/server/plan/revision-actions';
@@ -59,6 +60,8 @@ export function RevisionForm({
   programs: readonly RevisionProgramPosition[];
   allocations: readonly RevisionAllocationOption[];
 }) {
+  const settings = useInstanceSettings();
+
   return (
     <Form action={createRevisionAction} className="space-y-6">
       <HiddenField name="annualPlanId" value={annualPlanId} />
@@ -104,7 +107,7 @@ export function RevisionForm({
                   <tr key={program.programId}>
                     <td className={`${cell} whitespace-nowrap font-medium`}>{label}</td>
                     <td className={`${cell} whitespace-nowrap tabular-nums text-slate-600`}>
-                      {formatRupiah(program.capexBudget)}
+                      {formatMoney(program.capexBudget, settings)}
                     </td>
                     <td className={cell}>
                       <RevisionDeltaField
@@ -113,7 +116,7 @@ export function RevisionForm({
                       />
                     </td>
                     <td className={`${cell} whitespace-nowrap tabular-nums text-slate-600`}>
-                      {formatRupiah(program.opexBudget)}
+                      {formatMoney(program.opexBudget, settings)}
                     </td>
                     <td className={cell}>
                       <RevisionDeltaField
@@ -155,7 +158,7 @@ export function RevisionForm({
                   <tr key={allocation.id}>
                     <td className={`${cell} font-medium`}>{allocation.label}</td>
                     <td className={`${cell} whitespace-nowrap tabular-nums text-slate-600`}>
-                      {formatRupiah(allocation.effectiveCapex)}
+                      {formatMoney(allocation.effectiveCapex, settings)}
                     </td>
                     <td className={cell}>
                       <RevisionDeltaField
@@ -164,7 +167,7 @@ export function RevisionForm({
                       />
                     </td>
                     <td className={`${cell} whitespace-nowrap tabular-nums text-slate-600`}>
-                      {formatRupiah(allocation.effectiveOpex)}
+                      {formatMoney(allocation.effectiveOpex, settings)}
                     </td>
                     <td className={cell}>
                       <RevisionDeltaField

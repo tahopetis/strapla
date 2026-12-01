@@ -10,6 +10,7 @@ import { isRecordId } from '@/lib/record-id';
 import { getCloseState } from '@/server/plan/close-queries';
 import { listCarryRegister, type CarryRegisterRow } from '@/server/plan/carry-queries';
 import { listPlanCorrections, type PlanCorrection } from '@/server/plan/correction-queries';
+import { getInstanceSettings } from '@/server/settings/instance';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Close fiscal year' };
@@ -25,6 +26,7 @@ export default async function CloseYearPage({
 }) {
   const { id } = await params;
   if (!isRecordId(id)) notFound();
+  const settings = await getInstanceSettings();
   const { error, message } = await searchParams;
   const state = await getCloseState(id);
   if (!state) notFound();
@@ -116,7 +118,7 @@ export default async function CloseYearPage({
               <div>
                 <dt className="text-slate-500">Closed at</dt>
                 <dd className="mt-1 font-medium">
-                  {state.plan.closedAt ? formatDate(state.plan.closedAt) : '—'}
+                  {state.plan.closedAt ? formatDate(state.plan.closedAt, settings.timeZone) : '—'}
                 </dd>
               </div>
               <div>
@@ -238,7 +240,7 @@ export default async function CloseYearPage({
                       <p className="mt-1 text-xs text-slate-500">
                         {correction.reason ?? 'No reason recorded'} ·{' '}
                         {correction.actorName ?? correction.actorEmail ?? 'system'} ·{' '}
-                        {formatDate(correction.correctedAt)}
+                        {formatDate(correction.correctedAt, settings.timeZone)}
                       </p>
                     </li>
                   ))}
@@ -341,7 +343,7 @@ export default async function CloseYearPage({
         <div className="space-y-6">
           <Card
             title="Close review"
-            description="Review what remains, decide the carry-over per component, and record the approval reference. Open commitments are not carried: they remain commitments (charter §6.7). Anything not carried needs a reason — the close records it in the snapshot."
+            description="Review what remains, decide the carry-over per component, and record the approval reference. Open commitments are not carried: they remain commitments. Anything not carried needs a reason — the close records it in the snapshot."
           >
             <div className="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
               <div>

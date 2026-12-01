@@ -52,7 +52,7 @@ const requiredRupiah = (label: string) =>
       } catch {
         ctx.addIssue({
           code: 'custom',
-          message: `${label} must be a whole Rupiah amount (digits only).`,
+          message: `${label} must be a whole amount (digits only).`,
         });
         return z.NEVER;
       }
@@ -70,13 +70,13 @@ const optionalRupiah = (label: string) =>
       } catch {
         ctx.addIssue({
           code: 'custom',
-          message: `${label} must be a whole Rupiah amount (digits only).`,
+          message: `${label} must be a whole amount (digits only).`,
         });
         return z.NEVER;
       }
     });
 
-/** A whole Rupiah amount that must be greater than zero (a ledger receipt). */
+/** A whole amount that must be greater than zero (a ledger receipt). */
 const positiveRupiah = (label: string) =>
   z
     .string()
@@ -88,7 +88,7 @@ const positiveRupiah = (label: string) =>
       } catch {
         ctx.addIssue({
           code: 'custom',
-          message: `${label} must be a whole Rupiah amount (digits only).`,
+          message: `${label} must be a whole amount (digits only).`,
         });
         return z.NEVER;
       }
@@ -96,7 +96,7 @@ const positiveRupiah = (label: string) =>
     .refine((value) => value > 0, `${label} must be greater than zero.`);
 
 /**
- * Parse a signed whole-Rupiah amount as typed into a budget revision line: an
+ * Parse a signed whole amount as typed into a budget revision line: an
  * optional leading minus marks a cut, and the magnitude follows the same
  * grouping rules as every other money input ("1.234.567").
  */
@@ -128,7 +128,7 @@ const requiredSignedRupiah = (label: string) =>
       } catch {
         ctx.addIssue({
           code: 'custom',
-          message: `${label} must be a whole Rupiah amount; prefix a cut with a minus sign (for example -1.234.567).`,
+          message: `${label} must be a whole amount; prefix a cut with a minus sign (for example -1.234.567).`,
         });
         return z.NEVER;
       }
@@ -445,7 +445,7 @@ export type SpendUpdateInput = z.infer<typeof spendUpdateSchema>;
 
 /**
  * A carry-over field on the close form. It must be filled in — a zero carry-over
- * is typed as `0`, not left blank — and it follows the same whole-Rupiah parsing
+ * is typed as `0`, not left blank — and it follows the same whole-amount parsing
  * as every other money input (dots group thousands).
  */
 export const carryOverAmountSchema = (label: string) => requiredRupiah(`${label} carry-over`);
@@ -654,14 +654,63 @@ export type SpendCategoryStatusInput = z.infer<typeof spendCategoryStatusSchema>
  * validate/load intent; the data set guard is the field list's own, so a data
  * set added to the lib layer is offered here without a second declaration.
  */
-export const planImportFormSchema = z.object({
-  annualPlanId: idSchema,
-  dataSet: z.custom<PlanImportDataSetId>(
-    (value) => typeof value === 'string' && isPlanImportDataSetId(value),
-    'Choose a plan data set.',
-  ),
-  reference: requiredText('Load reason', 160),
-  intent: z.enum(['validate', 'load']),
-});
+export const planImportFormSchema = z
+  .object({
+    annualPlanId: z.string().trim().optional(),
+    strategicPlanId: z.string().trim().optional(),
+    dataSet: z.custom<PlanImportDataSetId>(
+      (value) => typeof value === 'string' && isPlanImportDataSetId(value),
+      'Choose a plan data set.',
+    ),
+    reference: requiredText('Load reason', 160),
+    intent: z.enum(['validate', 'load']),
+    /** The wizard's third step: the ticked physical lines and the parent ids, as JSON. */
+    selectedLines: z.string().optional(),
+    wiring: z.string().optional(),
+  })
+  .superRefine((value, ctx) => {
+    // The data set is the scope discriminator (#129): the strategic initiative
+    // list needs the plan id, every other data set needs the annual plan id.
+    if (value.dataSet === 'strategic-initiatives') {
+      requireRecordId(value.strategicPlanId, 'strategicPlanId', ctx);
+    } else {
+      requireRecordId(value.annualPlanId, 'annualPlanId', ctx);
+    }
+  });
+
+/** The one id a scoped import needs, validated exactly like a record id input. */
+function requireRecordId(
+  raw: string | undefined,
+  path: 'annualPlanId' | 'strategicPlanId',
+  ctx: z.RefinementCtx,
+): void {
+  const parsed = idSchema.safeParse(raw);
+  if (parsed.success) return;
+  ctx.addIssue({
+    code: 'custom',
+    path: [path],
+    message: parsed.error.issues[0]?.message ?? 'The record id is invalid.',
+  });
+}
 
 export type PlanImportFormInput = z.infer<typeof planImportFormSchema>;
+
+// ------------------------------------------------------ instance settings (#131)
+
+/**
+ * The instance presentation settings form (#131). The strings are normalised
+ * and validated against the runtime's own `Intl` catalogue by
+ * `normaliseInstanceSettings`; this schema only guarantees that every field
+ * arrived and that minor units is one of the four supported values.
+ */
+export const instanceSettingsSchema = z.object({
+  timeZone: requiredText('Time zone', 64),
+  locale: requiredText('Locale', 35),
+  currencyCode: requiredText('Currency code', 3),
+  minorUnits: z
+    .string()
+    .trim()
+    .regex(/^[0-3]$/, 'Minor units must be 0, 1, 2 or 3.'),
+});
+
+export type InstanceSettingsFormInput = z.infer<typeof instanceSettingsSchema>;

@@ -134,6 +134,7 @@ describe('listPlanImportRegistryFields — entity mapping', () => {
 
   it('maps each data set to the entity the import creates', async () => {
     const cases = [
+      ['strategic-initiatives', 'strategic_initiative'],
       ['annual-programs', 'annual_program'],
       ['projects', 'project'],
       ['project-year-allocations', 'project_year_allocation'],
@@ -186,8 +187,8 @@ describe('registry columns through template and parser (#110)', () => {
       'Name',
       'Start fiscal year',
       'End fiscal year',
-      'Full-life allocated budget (Rp)',
-      'Originating program code',
+      'Full-life allocated budget',
+      'Intended program code',
       ...columns.map((column) => column.label),
     ].join(',');
     const parsed = await parsePlanImport({
@@ -212,7 +213,7 @@ describe('registry columns through template and parser (#110)', () => {
     const parsed = await parsePlanImport({
       dataSet: 'annual-programs',
       bytes:
-        'Code,Name,Strategic initiative code,Capex budget (Rp),Opex budget (Rp)\r\nPRG-2028-001,Platform,SI-01,1000,0',
+        'Code,Name,Intended strategic initiative code,Capex budget,Opex budget\r\nPRG-2028-001,Platform,SI-01,1000,0',
       ownerColumns: columns,
     });
     expect(parsed.ok).toBe(true);

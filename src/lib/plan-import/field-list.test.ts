@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
   PLAN_IMPORT_DATA_SETS,
+  PLAN_IMPORT_DATA_SET_ORDER,
+  PLAN_IMPORT_PARENT_LABELS,
   PLAN_OWNER_COLUMNS,
   PlanFieldListError,
+  isPlanAnnualImportDataSetId,
   isPlanImportDataSetId,
   planImportFieldList,
   planImportLoadReason,
   planImportReasonConvention,
+  planImportScopeFor,
   type PlanImportDataSetId,
 } from './field-list';
 import type { ImportField } from '../import/types';
@@ -21,27 +25,77 @@ const ownerColumn: ImportField = {
 };
 
 describe('plan data sets', () => {
-  it('declares exactly the three data sets in dependency order', () => {
+  it('declares one data set per entity and its scope', () => {
     expect(Object.keys(PLAN_IMPORT_DATA_SETS)).toEqual([
+      'strategic-initiatives',
       'annual-programs',
       'projects',
       'project-year-allocations',
     ]);
+    expect(PLAN_IMPORT_DATA_SETS['strategic-initiatives'].title).toBe('Strategic initiatives');
     expect(PLAN_IMPORT_DATA_SETS['annual-programs'].title).toBe('Annual programs');
     expect(PLAN_IMPORT_DATA_SETS.projects.title).toBe('Projects');
     expect(PLAN_IMPORT_DATA_SETS['project-year-allocations'].title).toBe(
       'Project year allocations',
     );
+
+    expect(PLAN_IMPORT_DATA_SETS['strategic-initiatives'].scope).toBe('strategic-plan');
+    expect(PLAN_IMPORT_DATA_SETS['annual-programs'].scope).toBe('annual-plan');
+    expect(PLAN_IMPORT_DATA_SETS.projects.scope).toBe('annual-plan');
+    expect(PLAN_IMPORT_DATA_SETS['project-year-allocations'].scope).toBe('annual-plan');
+    expect(planImportScopeFor('strategic-initiatives')).toBe('strategic-plan');
+    expect(planImportScopeFor('projects')).toBe('annual-plan');
+  });
+
+  it('declares how each row reaches its parent in the wizard', () => {
+    // The templates carry the list only: the parent of every created row is
+    // chosen in the wizard's third step, never read from a parent-code column.
+    expect(PLAN_IMPORT_DATA_SETS['strategic-initiatives'].parent).toBe('none');
+    expect(PLAN_IMPORT_DATA_SETS['annual-programs'].parent).toBe('strategic-initiative');
+    expect(PLAN_IMPORT_DATA_SETS.projects.parent).toBe('annual-program');
+    expect(PLAN_IMPORT_DATA_SETS['project-year-allocations'].parent).toBe(
+      'derived-annual-program',
+    );
+  });
+
+  it('keeps the annual plan sets in dependency order', () => {
+    expect(PLAN_IMPORT_DATA_SET_ORDER).toEqual([
+      'annual-programs',
+      'projects',
+      'project-year-allocations',
+    ]);
+    expect(isPlanImportDataSetId('strategic-initiatives')).toBe(true);
     expect(isPlanImportDataSetId('projects')).toBe(true);
-    expect(isPlanImportDataSetId('strategic-initiatives')).toBe(false);
     expect(isPlanImportDataSetId('allocations')).toBe(false);
+    expect(isPlanAnnualImportDataSetId('strategic-initiatives')).toBe(false);
+    expect(isPlanAnnualImportDataSetId('annual-programs')).toBe(true);
+  });
+
+  it('labels each parent choice for the wiring table', () => {
+    expect(PLAN_IMPORT_PARENT_LABELS['strategic-initiative']).toBe('Strategic initiative');
+    expect(PLAN_IMPORT_PARENT_LABELS['annual-program']).toBe('Originating annual program');
+    expect(PLAN_IMPORT_PARENT_LABELS['derived-annual-program']).toBe('Annual program');
+    expect(PLAN_IMPORT_PARENT_LABELS.none).toBe('');
+    for (const dataSet of dataSetIds()) {
+      const kind = PLAN_IMPORT_DATA_SETS[dataSet].parent;
+      if (kind !== 'none') expect(PLAN_IMPORT_PARENT_LABELS[kind].trim()).not.toBe('');
+    }
   });
 
   it('declares the app-owned columns of each data set, in order', () => {
+    expect(names('strategic-initiatives')).toEqual([
+      'code',
+      'name',
+      'owner',
+      'objective',
+      'envelopeCapex',
+      'envelopeOpex',
+      'notes',
+    ]);
     expect(names('annual-programs')).toEqual([
       'code',
       'name',
-      'siCode',
+      'intendedSiCode',
       'continuationProgramCode',
       'capexBudget',
       'opexBudget',
@@ -58,7 +112,7 @@ describe('plan data sets', () => {
       'allocatedBudgetFullLife',
       'submittedPrice',
       'finalDealPrice',
-      'programCode',
+      'intendedProgramCode',
       'ijinDocumentNumber',
       'ijinDocumentDate',
       'ijinApprovedAmount',
@@ -68,7 +122,6 @@ describe('plan data sets', () => {
     ]);
     expect(names('project-year-allocations')).toEqual([
       'projectCode',
-      'programCode',
       'allocationCapex',
       'allocationOpex',
       'notes',
@@ -76,22 +129,56 @@ describe('plan data sets', () => {
   });
 
   it('requires the identifying, year and budget columns and leaves metadata optional', () => {
-    const programs = fields('annual-programs');
-    expect(required(programs)).toEqual(['code', 'name', 'siCode', 'capexBudget', 'opexBudget']);
+    expect(required(fields('strategic-initiatives'))).toEqual([
+      'code',
+      'name',
+      'envelopeCapex',
+      'envelopeOpex',
+    ]);
+    expect(required(fields('annual-programs'))).toEqual([
+      'code',
+      'name',
+      'capexBudget',
+      'opexBudget',
+    ]);
     expect(required(fields('projects'))).toEqual([
       'code',
       'name',
       'startFiscalYear',
       'endFiscalYear',
       'allocatedBudgetFullLife',
-      'programCode',
     ]);
     expect(required(fields('project-year-allocations'))).toEqual([
       'projectCode',
-      'programCode',
       'allocationCapex',
       'allocationOpex',
     ]);
+  });
+
+  it('drops the parent-code columns and carries only a free-text hint', () => {
+    // #129: a program's SI and a project's originating program are wired in the
+    // wizard's third step, so the file never states them as required data. The
+    // hint column only pre-selects the dropdown and is never validated.
+    expect(names('annual-programs')).not.toContain('siCode');
+    expect(names('projects')).not.toContain('programCode');
+    expect(names('project-year-allocations')).not.toContain('programCode');
+
+    const programHint = fields('annual-programs').find(
+      (field) => field.name === 'intendedSiCode',
+    );
+    expect(programHint).toMatchObject({
+      label: 'Intended strategic initiative code',
+      type: 'text',
+      required: false,
+    });
+    const projectHint = fields('projects').find(
+      (field) => field.name === 'intendedProgramCode',
+    );
+    expect(projectHint).toMatchObject({
+      label: 'Intended program code',
+      type: 'text',
+      required: false,
+    });
   });
 
   it('keeps opening-balance figures and carry-in out of the columns', () => {
@@ -104,6 +191,8 @@ describe('plan data sets', () => {
       expect(declared).not.toContain('openingSpent');
       expect(declared).not.toContain('carryInCapex');
       expect(declared).not.toContain('carryInOpex');
+      expect(declared).not.toContain('priorCapex');
+      expect(declared).not.toContain('priorOpex');
     }
   });
 
@@ -115,12 +204,17 @@ describe('plan data sets', () => {
     // Money columns keep the Rupiah rule (no explicit override).
     const capex = fields('annual-programs').find((field) => field.name === 'capexBudget');
     expect(capex?.numberRule).toBeUndefined();
+    const envelope = fields('strategic-initiatives').find(
+      (field) => field.name === 'envelopeCapex',
+    );
+    expect(envelope?.numberRule).toBeUndefined();
   });
 
   it('declares a date column so every declared type is exercised', () => {
     expect(types('projects')).toContain('date');
     expect(types('annual-programs')).toContain('text');
     expect(types('project-year-allocations')).toContain('number');
+    expect(types('strategic-initiatives')).toContain('number');
   });
 
   it('gives every field a unique name and label, type, description and example', () => {
@@ -149,6 +243,7 @@ describe('owner-added columns', () => {
   it('commits one owner column on projects as the acceptance demonstration', () => {
     const declared = planImportFieldList('projects');
     expect(declared.find((field) => field.name === 'procurementMethod')?.owner).toBe(true);
+    expect(PLAN_OWNER_COLUMNS['strategic-initiatives']).toEqual([]);
     expect(PLAN_OWNER_COLUMNS['annual-programs']).toEqual([]);
     expect(PLAN_OWNER_COLUMNS['project-year-allocations']).toEqual([]);
   });

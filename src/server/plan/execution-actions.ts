@@ -36,7 +36,9 @@ import {
   type SpendCreateInput,
   type SpendUpdateInput,
 } from '@/domain/inputs';
-import { formatRupiah, parseRupiah } from '@/domain/money';
+import { parseRupiah } from '@/domain/money';
+import { formatMoney } from '@/domain/instance-settings';
+import { getInstanceSettings } from '@/server/settings/instance';
 import {
   SettlementError,
   postCloseTreatmentFor,
@@ -159,7 +161,7 @@ function requireSpendLifecycle(context: ParentContext): void {
 
 function requireComponentAllowed(context: ParentContext, component: 'capex' | 'opex'): void {
   if (context.kind === 'recurring' && component !== 'opex') {
-    throw new FormError('Recurring ops items are opex only (BR-12).');
+    throw new FormError('Recurring ops items are opex only.');
   }
 }
 
@@ -291,7 +293,7 @@ async function updateCommitment(
   const settled = await settledAmount(commitment.id);
   if (input.amount < settled) {
     throw new FormError(
-      `The commitment cannot be reduced below the already settled amount (${formatRupiah(settled)}).`,
+      `The commitment cannot be reduced below the already settled amount (${formatMoney(settled, await getInstanceSettings())}).`,
     );
   }
 
@@ -537,7 +539,7 @@ async function createSpend(
   } catch (error) {
     // The domain keeps its framework-free error; the action layer turns it into
     // the inline refusal the settlement rows are built for (#99).
-    const refusal = settlementFieldError(error, validationSplits, input.amount);
+    const refusal = settlementFieldError(error, validationSplits, input.amount, await getInstanceSettings());
     throw refusal ?? error;
   }
 
@@ -740,11 +742,12 @@ async function voidSpend(
 
 // ---------------------------------------------------------------- actions
 
-function recordLabel(
+async function recordLabel(
   noun: 'Commitment' | 'Spend entry',
   record: Pick<CommitmentEntry | SpendEntry, 'reference' | 'amount'>,
-): string {
-  return record.reference ? `${noun} ${record.reference}` : `${noun} of ${formatRupiah(record.amount)}`;
+): Promise<string> {
+  const settings = await getInstanceSettings();
+  return record.reference ? `${noun} ${record.reference}` : `${noun} of ${formatMoney(record.amount, settings)}`;
 }
 
 export async function createCommitmentAction(
@@ -771,7 +774,7 @@ export async function createCommitmentAction(
   } catch (error) {
     return failureState(previous, error, parsed.values);
   }
-  finishWith(redirectTo, `${recordLabel('Commitment', created)} recorded.`);
+  finishWith(redirectTo, `${await recordLabel('Commitment', created)} recorded.`);
 }
 
 export async function updateCommitmentAction(
@@ -795,7 +798,7 @@ export async function updateCommitmentAction(
   } catch (error) {
     return failureState(previous, error, parsed.values);
   }
-  finishWith(redirectTo, `${recordLabel('Commitment', updated)} updated.`);
+  finishWith(redirectTo, `${await recordLabel('Commitment', updated)} updated.`);
 }
 
 export async function voidCommitmentAction(
@@ -815,7 +818,7 @@ export async function voidCommitmentAction(
   } catch (error) {
     return failureState(previous, error, parsed.values);
   }
-  finishWith(redirectTo, `${recordLabel('Commitment', voided)} voided.`);
+  finishWith(redirectTo, `${await recordLabel('Commitment', voided)} voided.`);
 }
 
 export async function createSpendAction(
@@ -852,7 +855,7 @@ export async function createSpendAction(
   } catch (error) {
     return failureState(previous, error, parsed.values);
   }
-  finishWith(redirectTo, `${recordLabel('Spend entry', created)} recorded.`);
+  finishWith(redirectTo, `${await recordLabel('Spend entry', created)} recorded.`);
 }
 
 export async function updateSpendAction(
@@ -876,7 +879,7 @@ export async function updateSpendAction(
   } catch (error) {
     return failureState(previous, error, parsed.values);
   }
-  finishWith(redirectTo, `${recordLabel('Spend entry', updated)} updated.`);
+  finishWith(redirectTo, `${await recordLabel('Spend entry', updated)} updated.`);
 }
 
 export async function voidSpendAction(
@@ -896,5 +899,5 @@ export async function voidSpendAction(
   } catch (error) {
     return failureState(previous, error, parsed.values);
   }
-  finishWith(redirectTo, `${recordLabel('Spend entry', voided)} voided.`);
+  finishWith(redirectTo, `${await recordLabel('Spend entry', voided)} voided.`);
 }

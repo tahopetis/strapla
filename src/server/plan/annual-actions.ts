@@ -29,7 +29,8 @@ import {
   CORRECTION_WRITE,
 } from '@/domain/corrections';
 import { correctionAuditAction } from './correction-guards';
-import { formatRupiah } from '@/domain/money';
+import { formatMoney } from '@/domain/instance-settings';
+import { getInstanceSettings } from '@/server/settings/instance';
 import { withCustomFields } from '@/domain/custom-fields';
 import { isComponentShift } from '@/domain/revisions';
 import { planContainsFiscalYear } from '@/domain/plan';
@@ -176,7 +177,7 @@ async function createAnnualPlan(
   }
   if (!planContainsFiscalYear(strategicPlan, input.fiscalYear)) {
     throw new FormError(
-      `Fiscal year ${input.fiscalYear} is outside the plan horizon (${strategicPlan.startFiscalYear}–${strategicPlan.endFiscalYear}).`,
+      `Fiscal year ${input.fiscalYear} is not within the plan horizon (${strategicPlan.startFiscalYear}–${strategicPlan.endFiscalYear}).`,
     );
   }
 
@@ -694,7 +695,7 @@ export async function receiveManualCarryAction(
   }
   finishWith(
     `${ANNUAL_PAGE}/${saved.annualPlan.id}`,
-    `Carry-in ${formatRupiah(parsed.data.amount)} recorded for ${saved.label}.`,
+    `Carry-in ${formatMoney(parsed.data.amount, await getInstanceSettings())} recorded for ${saved.label}.`,
   );
 }
 

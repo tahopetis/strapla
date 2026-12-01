@@ -14,7 +14,7 @@ export class CloseError extends Error {}
 
 function safeRupiah(value: number, label: string): Rupiah {
   if (!Number.isSafeInteger(value)) {
-    throw new CloseError(`${label} must be whole Rupiah numbers.`);
+    throw new CloseError(`${label} must be whole numbers in the smallest currency unit.`);
   }
   return value;
 }
@@ -36,7 +36,7 @@ export function validateCarryOverAmount(input: {
   }
   const available = carryOverCandidate(input.available);
   if (amount > available) {
-    throw new CloseError(`${input.label} cannot exceed the available ${available} Rupiah.`);
+    throw new CloseError(`${input.label} cannot exceed the available ${available}.`);
   }
 }
 

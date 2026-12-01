@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { CustomFieldInputs } from '@/components/custom-fields';
 import { Form, MoneyField, SelectField, SubmitButton, TextField } from '@/components/form';
 import { Modal, ModalCloseButton } from '@/components/modal';
+import { PlanImportWizard } from '@/components/plan/plan-import-wizard';
 import { PlanNav } from '@/components/plan-nav';
 import {
   Badge,
@@ -19,6 +20,7 @@ import {
 import type { ProjectListRow } from '@/server/plan/project-queries';
 import { listAnnualPlans } from '@/server/plan/annual-queries';
 import { listCustomFieldDefinitions } from '@/server/custom-fields/data';
+import { getDraftAnnualPlanScene } from '@/server/plan/plan-import-queries';
 import { listProgramOptions, listProjects } from '@/server/plan/project-queries';
 import { createProjectAction } from '@/server/plan/project-actions';
 import { getCurrentStrategicPlan } from '@/server/plan/queries';
@@ -51,6 +53,11 @@ export default async function ProjectsPage({
     );
   }
 
+  // The popup import wizard (#129) needs a target annual plan; the register has
+  // no year of its own, so it targets the draft year the cycle is building.
+  const importScene =
+    plan.status === 'archived' ? null : await getDraftAnnualPlanScene(plan.id);
+
   const [rows, programOptions, annualPlans, projectFields] = await Promise.all([
     listProjects(plan.id),
     listProgramOptions(plan.id),
@@ -66,7 +73,21 @@ export default async function ProjectsPage({
     <div>
       <PageHeader
         title="Projects"
-        description={`Multi-year projects under the annual programs of ${plan.name}. A project is created once and appears in every active fiscal year (BR-5/BR-6).`}
+        description={`Multi-year projects under the annual programs of ${plan.name}. A project is created once and appears in every active fiscal year.`}
+        actions={
+          importScene ? (
+            <PlanImportWizard
+              scope="annual-plan"
+              annualPlanId={importScene.annualPlan.id}
+              fiscalYear={importScene.fiscalYear}
+              dataSets={['projects', 'project-year-allocations']}
+              dataSetStatus={importScene.dataSetStatus}
+              parentOptions={importScene.parentOptions}
+              guardError={importScene.guardError}
+              triggerLabel="Import projects"
+            />
+          ) : undefined
+        }
       />
       <PlanNav />
       <Flash error={error} message={message} />

@@ -84,7 +84,7 @@ export default async function OpeningImportPage() {
           {!annualPlan ? (
             <p className="text-sm text-slate-700">
               Create the FY{plan.startFiscalYear + 1} annual plan before importing. The wizard loads into
-              the first in-app fiscal year.{' '}
+              that annual plan&apos;s fiscal year.{' '}
               <Link href="/plan/annual" className={linkClass}>
                 Go to the annual plans
               </Link>

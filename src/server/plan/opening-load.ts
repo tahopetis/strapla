@@ -433,7 +433,7 @@ export function planProjectsLoad(
         pushError(
           errors,
           row,
-          'Ijin prinsip approved amount (Rp)',
+          'Ijin prinsip approved amount',
           'Ijin prinsip approved amount is required when any ijin prinsip field is filled.',
         );
         projects.pop();

@@ -15,6 +15,40 @@ build or tag was ever published.
 
 ## [Unreleased]
 
+### Added
+
+**Plan data is imported through a three-step popup wizard** (#129)
+
+- The plan-data import is a menu entry on the strategic plan, annual plan and projects pages, not a
+  separate page. One popup per data set: download the template and upload it, validate it (every bad
+  row by line, nothing written), then wire each row to its parent in a table and commit. Unticked
+  rows are skipped, the commit re-validates every parent and writes in one transaction, and every
+  created record gets its own audit entry.
+- Strategic initiatives are importable for a draft strategic plan. Annual programs, projects and
+  project-year allocations import for a draft annual plan; the templates carry only the list and an
+  optional intended-parent hint, never a parent code.
+
+**Instance settings for time zone and currency** (#131)
+
+- Administration → Instance settings configures the time zone, number locale, ISO currency and the
+  currency's minor unit. Money and dates everywhere (pages, reports, exports, forms) follow it; the
+  change is audited. The defaults are the shipped values, and stored integers stay valid because the
+  default currency has no minor units ([ADR-0009](docs/adr/0009-instance-settings.md)).
+
+### Changed
+
+**User-facing copy describes the product, not this deployment** (#130)
+
+- Removed internal document citations, narrated fiscal history, and deployment-specific org/locale
+  wording from the interface, the generated import templates, report exports, error messages, fixtures
+  and the e2e sample data. Domain vocabulary (opening balance, carry-over receipt, ledger, close
+  snapshot, ijin prinsip) stays and is defined where a new user meets it.
+- The Help page is self-contained: it explains the workflows itself and no longer points at
+  repository filenames.
+- `pnpm copy:guard` now scans the `.ts` sources as well as the components and pages, flags section
+  citations, deployment-history phrasing and narrated interpolated years, and runs with an empty
+  allowlist.
+
 ### Changed
 
 **Plan registers are tables with add and edit dialogs** (#128)

@@ -264,7 +264,7 @@ test('builds and reconciles the FY2027 plan end to end @t1', async ({ page }) =>
   await ijinForm.locator('input[name="approver"]').fill('Board of Directors');
   await page.getByRole('button', { name: 'Record ijin prinsip' }).click();
   await expect(page.getByText(/Ijin prinsip for PRJ-2027-001 saved\./)).toBeVisible();
-  await expect(page.getByText('over approved budget (BR-9)')).toBeVisible();
+  await expect(page.getByText('over approved budget')).toBeVisible();
 
   // ------------------------------------------------ project year allocation (M2)
   const allocationForm = page
@@ -534,10 +534,10 @@ test('builds and reconciles the FY2027 plan end to end @t1', async ({ page }) =>
       'Name',
       'Owner',
       'Objective',
-      'Capex envelope (Rp)',
-      'Opex envelope (Rp)',
-      'Prior program budget consumed — capex (Rp)',
-      'Prior program budget consumed — opex (Rp)',
+      'Capex envelope',
+      'Opex envelope',
+      'Prior program budget consumed — capex',
+      'Prior program budget consumed — opex',
       'Notes',
     ],
     [

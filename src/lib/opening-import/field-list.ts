@@ -114,37 +114,37 @@ const STRATEGIC_INITIATIVE_FIELDS: readonly OpeningField[] = [
   },
   {
     name: 'envelopeCapex',
-    label: 'Capex envelope (Rp)',
+    label: 'Capex envelope',
     type: NUMBER,
     required: true,
     description:
-      'Five-year capex budget ceiling of the initiative, whole Rupiah. Capex and opex never share headroom.',
+      'Five-year capex budget ceiling of the initiative, in the smallest currency unit. Capex and opex never share headroom.',
     example: '9500000000',
   },
   {
     name: 'envelopeOpex',
-    label: 'Opex envelope (Rp)',
+    label: 'Opex envelope',
     type: NUMBER,
     required: true,
-    description: 'Five-year opex budget ceiling of the initiative, whole Rupiah.',
+    description: 'Five-year opex budget ceiling of the initiative, in the smallest currency unit.',
     example: '3000000000',
   },
   {
     name: 'priorCapex',
-    label: 'Prior program budget consumed — capex (Rp)',
+    label: 'Prior program budget consumed — capex',
     type: NUMBER,
     required: false,
     description:
-      'Opening balance: capex program budget already consumed before the first in-app fiscal year.',
+      'Opening balance: capex program budget already consumed in earlier fiscal years.',
     example: '2200000000',
   },
   {
     name: 'priorOpex',
-    label: 'Prior program budget consumed — opex (Rp)',
+    label: 'Prior program budget consumed — opex',
     type: NUMBER,
     required: false,
     description:
-      'Opening balance: opex program budget already consumed before the first in-app fiscal year.',
+      'Opening balance: opex program budget already consumed in earlier fiscal years.',
     example: '1050000000',
   },
   {
@@ -153,7 +153,7 @@ const STRATEGIC_INITIATIVE_FIELDS: readonly OpeningField[] = [
     type: TEXT,
     required: false,
     description: 'Free notes for the initiative.',
-    example: 'Signed off with the FY2026 close.',
+    example: 'Signed off with the prior-year close.',
   },
 ];
 
@@ -193,23 +193,23 @@ const ANNUAL_PROGRAM_FIELDS: readonly OpeningField[] = [
   },
   {
     name: 'capexBudget',
-    label: 'Capex budget (Rp)',
+    label: 'Capex budget',
     type: NUMBER,
     required: true,
-    description: 'Capex budget of the program, whole Rupiah.',
+    description: 'Capex budget of the program, in the smallest currency unit.',
     example: '8000000000',
   },
   {
     name: 'opexBudget',
-    label: 'Opex budget (Rp)',
+    label: 'Opex budget',
     type: NUMBER,
     required: true,
-    description: 'Opex budget of the program, whole Rupiah.',
+    description: 'Opex budget of the program, in the smallest currency unit.',
     example: '2500000000',
   },
   {
     name: 'carryInCapex',
-    label: 'Capex carry-in (Rp)',
+    label: 'Capex carry-in',
     type: NUMBER,
     required: false,
     description: 'Opening balance: capex carried forward from the manually closed prior year.',
@@ -217,7 +217,7 @@ const ANNUAL_PROGRAM_FIELDS: readonly OpeningField[] = [
   },
   {
     name: 'carryInOpex',
-    label: 'Opex carry-in (Rp)',
+    label: 'Opex carry-in',
     type: NUMBER,
     required: false,
     description: 'Opening balance: opex carried forward from the manually closed prior year.',
@@ -301,15 +301,15 @@ const PROJECT_FIELDS: readonly OpeningField[] = [
   },
   {
     name: 'allocatedBudgetFullLife',
-    label: 'Full-life allocated budget (Rp)',
+    label: 'Full-life allocated budget',
     type: NUMBER,
     required: true,
-    description: 'Budget allocated to the project over its whole life, whole Rupiah.',
+    description: 'Budget allocated to the project over its whole life, in the smallest currency unit.',
     example: '9500000000',
   },
   {
     name: 'submittedPrice',
-    label: 'Submitted price (Rp)',
+    label: 'Submitted price',
     type: NUMBER,
     required: false,
     description: 'Highest vendor price submitted for the project.',
@@ -317,7 +317,7 @@ const PROJECT_FIELDS: readonly OpeningField[] = [
   },
   {
     name: 'finalDealPrice',
-    label: 'Final deal price (Rp)',
+    label: 'Final deal price',
     type: NUMBER,
     required: false,
     description: 'Negotiated contract value of the project (whole life).',
@@ -325,7 +325,7 @@ const PROJECT_FIELDS: readonly OpeningField[] = [
   },
   {
     name: 'openingAllocated',
-    label: 'Opening allocated budget (Rp)',
+    label: 'Opening allocated budget',
     type: NUMBER,
     required: false,
     description: 'Opening balance: budget allocated to the project before the first in-app year.',
@@ -333,7 +333,7 @@ const PROJECT_FIELDS: readonly OpeningField[] = [
   },
   {
     name: 'openingCommitted',
-    label: 'Opening open commitments (Rp)',
+    label: 'Opening open commitments',
     type: NUMBER,
     required: false,
     description: 'Opening balance: commitments still open before the first in-app year.',
@@ -341,7 +341,7 @@ const PROJECT_FIELDS: readonly OpeningField[] = [
   },
   {
     name: 'openingSpent',
-    label: 'Opening actual spend (Rp)',
+    label: 'Opening actual spend',
     type: NUMBER,
     required: false,
     description: 'Opening balance: actual spend before the first in-app year.',
@@ -365,7 +365,7 @@ const PROJECT_FIELDS: readonly OpeningField[] = [
   },
   {
     name: 'ijinPrinsipApprovedAmount',
-    label: 'Ijin prinsip approved amount (Rp)',
+    label: 'Ijin prinsip approved amount',
     type: NUMBER,
     required: false,
     description: 'Amount approved by the directors.',

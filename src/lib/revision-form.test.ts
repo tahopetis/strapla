@@ -72,7 +72,7 @@ describe('parseRevisionForm', () => {
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.fieldErrors?.[revisionProgramFieldName(PROGRAM_ID, 'capex')]).toMatch(
-      /whole Rupiah/i,
+      /whole amount/i,
     );
     expect(result.values?.[revisionProgramFieldName(PROGRAM_ID, 'capex')]).toBe('lots');
   });

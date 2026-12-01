@@ -16,6 +16,7 @@ import {
   getStrategicPlan,
   isFirstStrategicPlan,
 } from '@/server/plan/queries';
+import { getInstanceSettings } from '@/server/settings/instance';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Opening balances' };
@@ -37,6 +38,7 @@ export default async function OpeningBalancesPage({
   searchParams: Promise<{ error?: string; message?: string; plan?: string }>;
 }) {
   const { error, message, plan: planParam } = await searchParams;
+  const settings = await getInstanceSettings();
 
   // ?plan=<id> opens one plan's signed-off figures read-only: the archived plan
   // pages link here so the first plan's balances stay reachable after archival.
@@ -55,7 +57,7 @@ export default async function OpeningBalancesPage({
       <div>
         <PageHeader
           title="Opening balances"
-          description="The signed-off bridge from the spreadsheets into Strapla."
+          description="The signed-off opening figures loaded once."
         />
         <PlanNav />
         <Flash error={error} message={message} />
@@ -139,7 +141,7 @@ export default async function OpeningBalancesPage({
     <div>
       <PageHeader
         title="Opening balances"
-        description={`The signed-off bridge from the FY${priorYear} spreadsheets into the app. FY${firstInAppYear} is the first in-app fiscal year; FY${priorYear} is closed manually outside Strapla (charter §6.9).`}
+        description="The signed-off opening figures loaded once, before the first fiscal year tracked in the app. Earlier years stay outside Strapla."
         actions={
           readOnly && plan.status === 'archived' ? (
             <Link
@@ -177,7 +179,7 @@ export default async function OpeningBalancesPage({
         {scene ? (
           <Card
             title="Opening import"
-            description={`Load the FY${priorYear} close figures from the generated CSV/XLSX templates. The wizard validates first and writes in one transaction.`}
+            description={`Load the FY${priorYear} close figures from the generated CSV/XLSX templates. The wizard validates, then writes everything in one transaction.`}
           >
             {!scene.annualPlan ? (
               <p className="text-sm text-slate-700">
@@ -270,14 +272,14 @@ export default async function OpeningBalancesPage({
             </ul>
             <p className="mt-3 text-sm text-slate-600">
               Project year allocation carry-in is entered when the annual allocations are created.
-              Reconciliation below shows the totals you can compare with the spreadsheets before go-live.
+              Reconciliation below shows the totals you can compare with the spreadsheets before sign-off.
             </p>
           </Card>
         ) : null}
 
         <Card
           title="Initiatives — envelope reconciliation"
-          description="Envelope versus prior program budget consumed plus in-app program budgets, per component (BR-2). Capex and opex never share headroom."
+          description="Envelope versus prior program budget consumed plus in-app program budgets, per component. Capex and opex never share headroom."
         >
           {overview.initiatives.length === 0 ? (
             <EmptyState>No strategic initiatives yet.</EmptyState>
@@ -456,7 +458,7 @@ export default async function OpeningBalancesPage({
         >
           {signedOffAt ? (
             <div className="mb-4 rounded border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
-              Signed off {formatDate(signedOffAt)}
+              Signed off {formatDate(signedOffAt, settings.timeZone)}
               {reconciliation?.signOffReason ? ` — ${reconciliation.signOffReason}` : ''}. The control
               totals are read-only.
             </div>

@@ -1,4 +1,6 @@
 import type { Metadata } from 'next';
+import { formatDate } from '@/lib/format';
+import { getInstanceSettings } from '@/server/settings/instance';
 import Link from 'next/link';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Form, HiddenField, ReasonField, SubmitButton, TextField } from '@/components/form';
@@ -31,6 +33,7 @@ export default async function MembersPage({
 }) {
   const { error, message } = await searchParams;
   const currentUser = await requireUser();
+  const settings = await getInstanceSettings();
   const members = await listMembers();
 
   return (
@@ -98,12 +101,7 @@ export default async function MembersPage({
                       </td>
                       <td className="py-3 pr-4">{member.activeSessions}</td>
                       <td className="py-3 pr-4 whitespace-nowrap text-slate-600">
-                        {new Intl.DateTimeFormat('en-GB', {
-                          timeZone: 'Asia/Jakarta',
-                          day: '2-digit',
-                          month: '2-digit',
-                          year: 'numeric',
-                        }).format(member.user.createdAt)}
+                        {formatDate(member.user.createdAt, settings.timeZone)}
                       </td>
                       <td className="py-3">
                         <details>

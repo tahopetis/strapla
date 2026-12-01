@@ -19,6 +19,7 @@ import { CORRECTED_AFTER_CLOSE_LABEL } from '@/domain/corrections';
 import type { CustomFieldDefinition, CustomFieldValues } from '@/domain/custom-fields';
 import { spendCategoryOptionsForEdit } from '@/domain/spend-categories';
 import { formatDate } from '@/lib/format';
+import { useInstanceSettings } from '@/components/settings-provider';
 import type { CommitmentRow, SettlementOption, SpendRow } from '@/server/plan/execution-queries';
 import {
   createCommitmentAction,
@@ -182,8 +183,8 @@ export function FundingSummaryCard({
       description={description}
       actions={
         <div className="flex flex-wrap gap-1">
-          {totals.br11Capex ? <Badge tone="danger">capex spend above commitment (BR-11)</Badge> : null}
-          {totals.br11Opex ? <Badge tone="danger">opex spend above commitment (BR-11)</Badge> : null}
+          {totals.br11Capex ? <Badge tone="danger">capex spend above commitment</Badge> : null}
+          {totals.br11Opex ? <Badge tone="danger">opex spend above commitment</Badge> : null}
         </div>
       }
     >
@@ -253,11 +254,11 @@ export function FundingSummaryCard({
         ) : null}
       </dl>
       <p className="mt-4 text-xs text-slate-500">
-        Remaining = allocation + carry-in − open commitments − current-year spend, per component
-        (ADR-0003 §3). Cross-year settlement portions and prior-year opening payments do not reduce the
+        Remaining = allocation + carry-in − open commitments − current-year spend, per component.
+        Cross-year settlement portions and prior-year opening payments do not reduce the
         current year; a closed-year portion is either charged to the current year (counts as
-        current-year spend) or reserved in its closed year, chosen per transaction. BR-11 warns when
-        current-year spend exceeds the year&apos;s commitments.
+        current-year spend) or reserved in its closed year, chosen per transaction. Spend above the
+        year&apos;s commitments is flagged.
       </p>
     </Card>
   );
@@ -291,6 +292,7 @@ export function CommitmentsSection({
   customFields: readonly CustomFieldDefinition[];
   customValues: Map<string, CustomFieldValues>;
 }) {
+  const settings = useInstanceSettings();
   const parentField =
     parentKind === 'allocation' ? 'allocationId' : 'recurringOpsItemId';
   return (
@@ -301,7 +303,7 @@ export function CommitmentsSection({
       </div>
       <p className="text-sm text-slate-600">
         Purchase orders and contract milestones. A commitment is open until spend settles it; open
-        commitments reduce the available budget but are not carry-over (charter §6.7).
+        commitments reduce the available budget but are not carry-over.
       </p>
 
       {editable ? (
@@ -358,7 +360,7 @@ export function CommitmentsSection({
                   <Fragment key={row.commitment.id}>
                     <tr>
                       <td className="py-3 pr-4 uppercase">{row.commitment.component}</td>
-                      <td className="py-3 pr-4 whitespace-nowrap">{formatDate(row.commitment.commitmentDate)}</td>
+                      <td className="py-3 pr-4 whitespace-nowrap">{formatDate(row.commitment.commitmentDate, settings.timeZone)}</td>
                       <td className="py-3 pr-4">
                         <p>{row.commitment.reference ?? '—'}</p>
                         {row.commitment.description ? (
@@ -433,7 +435,7 @@ export function CommitmentsSection({
                           <CustomFieldsPanel
                             fields={customFields}
                             values={customValues.get(row.commitment.id)}
-                          />
+                          timeZone={settings.timeZone} />
                         </td>
                       </tr>
                     ) : null}
@@ -534,6 +536,7 @@ export function SpendSection({
   customFields: readonly CustomFieldDefinition[];
   customValues: Map<string, CustomFieldValues>;
 }) {
+  const settings = useInstanceSettings();
   const parentField = parentKind === 'allocation' ? 'allocationId' : 'recurringOpsItemId';
   return (
     <div className="space-y-4">
@@ -623,7 +626,7 @@ export function SpendSection({
                 {rows.map((row) => (
                   <Fragment key={row.spend.id}>
                     <tr>
-                      <td className="py-3 pr-4 whitespace-nowrap">{formatDate(row.spend.spentOn)}</td>
+                      <td className="py-3 pr-4 whitespace-nowrap">{formatDate(row.spend.spentOn, settings.timeZone)}</td>
                       <td className="py-3 pr-4 uppercase">{row.spend.component}</td>
                       <td className="py-3 pr-4">
                         <p>{row.spend.vendor ?? '—'}</p>
@@ -812,7 +815,7 @@ export function SpendSection({
                           <CustomFieldsPanel
                             fields={customFields}
                             values={customValues.get(row.spend.id)}
-                          />
+                          timeZone={settings.timeZone} />
                         </td>
                       </tr>
                     ) : null}

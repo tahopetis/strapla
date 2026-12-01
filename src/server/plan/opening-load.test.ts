@@ -232,7 +232,7 @@ describe('planProjectsLoad', () => {
     );
     expect(missingAmount.errors[0]).toMatchObject({
       line: 2,
-      column: 'Ijin prinsip approved amount (Rp)',
+      column: 'Ijin prinsip approved amount',
     });
   });
 });

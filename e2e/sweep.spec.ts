@@ -114,9 +114,7 @@ test('sweeps the planning routes with real portfolio data @t3', async ({ page })
 
   await page.goto('/plan/opening-balances/import');
   await expect(page.getByRole('heading', { name: 'Opening-balance import', exact: true })).toBeVisible();
-  await expect(
-    page.getByText(/Load the FY2026 close figures into IT Strategic Plan 2026–2030/),
-  ).toBeVisible();
+  await expect(page.getByText(/close figures into IT Strategic Plan/)).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Import wizard' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Load order' })).toBeVisible();
 });
@@ -177,6 +175,11 @@ test('sweeps reports, administration and help routes @t3', async ({ page }) => {
     page.getByRole('heading', { name: 'Spend categories', exact: true }),
   ).toBeVisible();
   await expect(page.getByRole('list', { name: 'Spend categories' })).toBeVisible();
+
+  await page.goto('/admin/settings');
+  await expect(page.getByRole('heading', { name: 'Instance settings', exact: true })).toBeVisible();
+  await expect(page.locator('input[name="timeZone"]')).toHaveValue('Asia/Jakarta');
+  await expect(page.locator('select[name="minorUnits"]')).toHaveValue('0');
 
   await page.goto('/help');
   await expect(page.getByRole('heading', { name: 'Help & user guide', exact: true })).toBeVisible();

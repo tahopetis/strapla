@@ -16,6 +16,7 @@ import {
 } from '@/server/plan/execution-queries';
 import { loadCorrectionMarkers } from '@/server/plan/correction-queries';
 import { CORRECTED_AFTER_CLOSE_LABEL } from '@/domain/corrections';
+import { getInstanceSettings } from '@/server/settings/instance';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Allocation execution' };
@@ -29,6 +30,7 @@ export default async function AllocationFundingPage({
 }) {
   const { id, allocationId } = await params;
   if (!isRecordId(id) || !isRecordId(allocationId)) notFound();
+  const settings = await getInstanceSettings();
   const { error, message } = await searchParams;
   const funding = await getAllocationFunding(allocationId, { withCustomFields: true });
   if (!funding || funding.project.id !== id) notFound();
@@ -52,7 +54,7 @@ export default async function AllocationFundingPage({
       ? await loadCorrectionMarkers(funding.strategicPlan.id)
       : null;
   const correctedRecords = correctionMarkers?.corrected ?? new Set<string>();
-  const today = toDateInputValue(new Date());
+  const today = toDateInputValue(new Date(), settings.timeZone);
 
   return (
     <div>
@@ -87,7 +89,7 @@ export default async function AllocationFundingPage({
       <div className="space-y-6">
         <FundingSummaryCard
           title="Allocation and execution"
-          description="Commitments and spend for this fiscal-year slice; remaining follows ADR-0003."
+          description="Commitments and spend for this fiscal-year slice; remaining subtracts open commitments and current-year spend."
           totals={funding.totals}
           allocationCapex={funding.effectiveAllocation.capex}
           allocationOpex={funding.effectiveAllocation.opex}

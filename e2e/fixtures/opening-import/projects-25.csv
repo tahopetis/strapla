@@ -1,4 +1,4 @@
-Code,Name,Originating program code,Start fiscal year,End fiscal year,Full-life allocated budget (Rp),Opening allocated budget (Rp),Opening open commitments (Rp),Opening actual spend (Rp),Procurement method,Delivery note
+Code,Name,Originating program code,Start fiscal year,End fiscal year,Full-life allocated budget,Opening allocated budget,Opening open commitments,Opening actual spend,Procurement method,Delivery note
 ,Imported project 01,PRG-2027-901,2027,2028,101000000,1001000,500100,250050,Open tender,Staged delivery (imported)
 ,Imported project 02,PRG-2027-901,2027,2028,102000000,1002000,500200,250100,,
 ,Imported project 03,PRG-2027-901,2027,2028,103000000,1003000,500300,250150,,
