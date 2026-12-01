@@ -1,4 +1,4 @@
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import { getDb } from '@/db/client';
 import {
   annualPlans,
@@ -13,17 +13,20 @@ import {
 } from '@/db/schema';
 import {
   planImportGuardError,
+  planImportStrategicGuardError,
   planImportSurfaceGuardError,
   type PlanImportSurfaceState,
 } from '@/domain/plan-import';
 import {
-  PLAN_IMPORT_DATA_SETS,
-  type PlanImportDataSetId,
+  PLAN_IMPORT_DATA_SET_ORDER,
+  type PlanAnnualImportDataSetId,
 } from '@/lib/plan-import/field-list';
+import type { PlanImportParentOption } from '@/lib/plan-import/wiring';
 import type {
-  PlanImportContext,
+  PlanAnnualImportContext,
   PlanProgramRef,
   PlanProjectRef,
+  PlanStrategicImportContext,
 } from './plan-import-plan';
 
 /**
@@ -41,6 +44,13 @@ export interface PlanImportDataSetStatus {
   message: string | null;
 }
 
+export interface PlanImportParentOptions {
+  /** Live strategic initiatives of the plan (the annual-programs wiring). */
+  strategicInitiatives: PlanImportParentOption[];
+  /** Live annual programs of the target year (the projects wiring). */
+  annualPrograms: PlanImportParentOption[];
+}
+
 export interface PlanImportScene {
   annualPlan: AnnualPlan;
   strategicPlan: StrategicPlan;
@@ -52,8 +62,23 @@ export interface PlanImportScene {
   /** The surface-wide refusal (draft, previous close, carry entries), or null. */
   guardError: string | null;
   /** Each data set's own refusal: the surface one first, then its occupancy rule. */
-  dataSetStatus: Record<PlanImportDataSetId, PlanImportDataSetStatus>;
-  context: PlanImportContext;
+  dataSetStatus: Record<PlanAnnualImportDataSetId, PlanImportDataSetStatus>;
+  /** The parent choices the wizard's third step offers. */
+  parentOptions: PlanImportParentOptions;
+  context: PlanAnnualImportContext;
+}
+
+/**
+ * The scene the strategic-initiatives data set needs: the plan itself, its
+ * lifecycle refusal and the codes the plan already owns (voided included, since
+ * the unique index on `(plan_id, code)` is not partial).
+ */
+export interface PlanStrategicImportScene {
+  strategicPlan: StrategicPlan;
+  /** The plan's start year: the reason convention and the template example use it. */
+  fiscalYear: number;
+  guardError: string | null;
+  context: PlanStrategicImportContext;
 }
 
 /**
@@ -143,21 +168,28 @@ export async function getPlanImportScene(annualPlanId: string): Promise<PlanImpo
       .select({ count: sql<string>`count(*)::text` })
       .from(carryOverEntries)
       .where(eq(carryOverEntries.targetAnnualPlanId, annualPlan.id)),
-    // The plan's strategic initiatives, for the siCode lookup.
+    // The plan's live strategic initiatives, for the code lookup and the
+    // annual-programs wiring dropdown.
     db
-      .select({ id: strategicInitiatives.id, code: strategicInitiatives.code })
+      .select({
+        id: strategicInitiatives.id,
+        code: strategicInitiatives.code,
+        name: strategicInitiatives.name,
+      })
       .from(strategicInitiatives)
       .where(
         and(
           eq(strategicInitiatives.planId, strategicPlan.id),
           isNull(strategicInitiatives.voidedAt),
         ),
-      ),
+      )
+      .orderBy(asc(strategicInitiatives.code)),
     // Every live program of the plan across all its years, for the code tables.
     db
       .select({
         id: annualPrograms.id,
         code: annualPrograms.code,
+        name: annualPrograms.name,
         fiscalYear: annualPlans.fiscalYear,
         siId: annualPrograms.siId,
         annualPlanId: annualPrograms.annualPlanId,
@@ -198,9 +230,25 @@ export async function getPlanImportScene(annualPlanId: string): Promise<PlanImpo
   const previousAnnualPlan = previousRows[0] ?? null;
 
   const initiativeIdByCode = new Map<string, string>();
+  const strategicInitiativesOptions: PlanImportParentOption[] = [];
   for (const initiative of initiativeRows) {
     initiativeIdByCode.set(initiative.code, initiative.id);
+    strategicInitiativesOptions.push({
+      value: initiative.id,
+      code: initiative.code,
+      label: `${initiative.code} · ${initiative.name}`,
+    });
   }
+  // The projects wiring only accepts a program of the target year: a project's
+  // originating program fixes the year its allocation later derives from.
+  const annualProgramsOptions = programRows
+    .filter((program) => program.annualPlanId === annualPlan.id)
+    .sort((a, b) => a.code.localeCompare(b.code))
+    .map((program) => ({
+      value: program.id,
+      code: program.code,
+      label: `${program.code} · ${program.name}`,
+    }));
 
   const programsByCode = new Map<string, PlanProgramRef>();
   const targetProgramCodes = new Set<string>();
@@ -237,8 +285,8 @@ export async function getPlanImportScene(annualPlanId: string): Promise<PlanImpo
 
   // One status per data set, in field-list order: the surface refusal blocks
   // every set, and each set then only answers for its own occupancy.
-  const dataSetStatus = {} as Record<PlanImportDataSetId, PlanImportDataSetStatus>;
-  for (const dataSet of Object.keys(PLAN_IMPORT_DATA_SETS) as PlanImportDataSetId[]) {
+  const dataSetStatus = {} as Record<PlanAnnualImportDataSetId, PlanImportDataSetStatus>;
+  for (const dataSet of PLAN_IMPORT_DATA_SET_ORDER) {
     const message = planImportGuardError({ ...surface, dataSet });
     dataSetStatus[dataSet] = { available: message === null, message };
   }
@@ -251,7 +299,12 @@ export async function getPlanImportScene(annualPlanId: string): Promise<PlanImpo
     surface,
     guardError: planImportSurfaceGuardError(surface),
     dataSetStatus,
+    parentOptions: {
+      strategicInitiatives: strategicInitiativesOptions,
+      annualPrograms: annualProgramsOptions,
+    },
     context: {
+      scope: 'annual-plan',
       annualPlanId: annualPlan.id,
       fiscalYear,
       planStartFiscalYear: strategicPlan.startFiscalYear,
@@ -265,4 +318,64 @@ export async function getPlanImportScene(annualPlanId: string): Promise<PlanImpo
       occupiedAllocationProjectCodes,
     },
   };
+}
+
+/**
+ * Loads the strategic-plan scene for the strategic-initiatives data set (#129),
+ * or null when the plan does not exist. The guard is the lifecycle: only a draft
+ * plan may receive the list.
+ */
+export async function getStrategicImportScene(
+  strategicPlanId: string,
+): Promise<PlanStrategicImportScene | null> {
+  const db = getDb();
+
+  const planRows = await db
+    .select()
+    .from(strategicPlans)
+    .where(eq(strategicPlans.id, strategicPlanId))
+    .limit(1);
+  const strategicPlan = planRows[0];
+  if (!strategicPlan) return null;
+
+  const initiativeRows = await db
+    .select({ code: strategicInitiatives.code })
+    .from(strategicInitiatives)
+    .where(eq(strategicInitiatives.planId, strategicPlan.id));
+
+  return {
+    strategicPlan,
+    fiscalYear: strategicPlan.startFiscalYear,
+    guardError: planImportStrategicGuardError(strategicPlan.status),
+    context: {
+      scope: 'strategic-plan',
+      strategicPlanId: strategicPlan.id,
+      occupiedInitiativeCodes: new Set(initiativeRows.map((row) => row.code)),
+    },
+  };
+}
+
+/**
+ * The projects page has no single annual plan in its URL, so its import entry
+ * targets the earliest draft year of the current strategic plan: the year the
+ * plan-data cycle is building. Returns null when there is no draft year.
+ */
+export async function getDraftAnnualPlanScene(
+  strategicPlanId: string,
+): Promise<PlanImportScene | null> {
+  const db = getDb();
+  const draftRows = await db
+    .select({ id: annualPlans.id })
+    .from(annualPlans)
+    .where(
+      and(
+        eq(annualPlans.planId, strategicPlanId),
+        eq(annualPlans.status, 'draft'),
+      ),
+    )
+    .orderBy(asc(annualPlans.fiscalYear))
+    .limit(1);
+  const draft = draftRows[0];
+  if (!draft) return null;
+  return getPlanImportScene(draft.id);
 }

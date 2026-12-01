@@ -11,15 +11,23 @@ import {
 } from '../import/template.ts';
 
 /**
- * Plan-data import templates (#110). The writer itself is shared with the
+ * Plan-data import templates (#110, #129). The writer itself is shared with the
  * opening-balance load (`src/lib/import/template.ts`); this module supplies the
  * plan data set, the reason convention for the target fiscal year and the one
  * instruction that describes the import cycle.
  */
 
-/** The dependency order and the year-close ordering, stated in every template. */
+/**
+ * The dependency order and the year-close ordering, stated in every annual-plan
+ * template. The strategic initiative list has its own instruction: it is
+ * imported before the annual cycle and its parent is wired in the wizard.
+ */
 const DATA_SET_ORDER_INSTRUCTION =
-  'Data sets are imported in dependency order: annual programs, then projects, then project year allocations. Import before closing the previous fiscal year.';
+  'Data sets are imported in dependency order: annual programs, then projects, then project year allocations. Import before closing the previous fiscal year. The parent of every row (strategic initiative, originating program, or the allocation’s derived program) is wired in the wizard’s third step.';
+
+/** The strategic plan's instruction: the list only, wired before the annual cycle. */
+const STRATEGIC_DATA_SET_INSTRUCTION =
+  'The strategic plan must be a draft. This data set is the initiative list only: every annual program created later is wired to its initiative in the wizard’s third step.';
 
 export interface PlanTemplateOptions {
   dataSet: PlanImportDataSetId;
@@ -45,7 +53,11 @@ function templateOptions(options: PlanTemplateOptions) {
     dataSetDescription: dataSet.description,
     productLabel: 'Strapla plan-data import',
     reasonConvention: planImportReasonConvention(options.fiscalYear),
-    extraInstructions: [DATA_SET_ORDER_INSTRUCTION],
+    extraInstructions: [
+      dataSet.scope === 'strategic-plan'
+        ? STRATEGIC_DATA_SET_INSTRUCTION
+        : DATA_SET_ORDER_INSTRUCTION,
+    ],
   };
 }
 

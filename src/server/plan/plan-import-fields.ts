@@ -29,6 +29,7 @@ import { listCustomFieldDefinitions } from '@/server/custom-fields/data';
 
 /** The plan-record entity each plan data set creates. */
 const ENTITY_BY_DATA_SET: Record<PlanImportDataSetId, CustomFieldEntityType> = {
+  'strategic-initiatives': 'strategic_initiative',
   'annual-programs': 'annual_program',
   projects: 'project',
   'project-year-allocations': 'project_year_allocation',

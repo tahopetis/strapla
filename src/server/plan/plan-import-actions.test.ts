@@ -1,16 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
- * The plan-data import server action (#110). It validates the whole file and
- * writes only on the load intent; a refused row writes nothing, and the ordering
- * guard is per data set so the programs → projects → allocations cycle can run.
- * The database and the parser are mocked at the module boundary.
+ * The plan-data import server action (#110, #129). One action, two scopes: the
+ * data set is the discriminator. It validates the whole file and writes only on
+ * the load intent, re-validating every parent from the wizard's wiring map. A
+ * refused row writes nothing, and the ordering guard is per data set so the
+ * programs → projects → allocations cycle can run. The database and the parser
+ * are mocked at the module boundary; the pure planner runs for real.
  */
 
 const mocks = vi.hoisted(() => ({
   requireUser: vi.fn(),
   redirect: vi.fn(),
   getPlanImportScene: vi.fn(),
+  getStrategicImportScene: vi.fn(),
   listPlanImportRegistryFields: vi.fn(),
   parsePlanImport: vi.fn(),
   writePlanImport: vi.fn(),
@@ -20,6 +23,7 @@ vi.mock('next/navigation', () => ({ redirect: mocks.redirect }));
 vi.mock('@/server/auth/session', () => ({ requireUser: mocks.requireUser }));
 vi.mock('./plan-import-queries', () => ({
   getPlanImportScene: mocks.getPlanImportScene,
+  getStrategicImportScene: mocks.getStrategicImportScene,
 }));
 vi.mock('./plan-import-fields', () => ({
   listPlanImportRegistryFields: mocks.listPlanImportRegistryFields,
@@ -33,17 +37,26 @@ import {
   planImportSurfaceGuardError,
   type PlanImportSurfaceState,
 } from '@/domain/plan-import';
-import type { PlanImportDataSetId } from '@/lib/plan-import/field-list';
+import {
+  PLAN_IMPORT_DATA_SET_ORDER,
+  type PlanAnnualImportDataSetId,
+} from '@/lib/plan-import/field-list';
 import type { ParsedRow } from '@/lib/plan-import/parse';
 import { planImportAction } from './plan-import-actions';
-import type { PlanImportContext } from './plan-import-plan';
-import type { PlanImportScene } from './plan-import-queries';
+import type { PlanAnnualImportContext, PlanStrategicImportContext } from './plan-import-plan';
+import type {
+  PlanImportDataSetStatus,
+  PlanImportScene,
+  PlanStrategicImportScene,
+} from './plan-import-queries';
 
 const PLAN_ID = '11111111-1111-4111-8111-111111111111';
 const ANNUAL_PLAN_ID = '22222222-2222-4222-8222-222222222222';
 const SI_ID = '33333333-3333-4333-8333-333333333333';
+const PROGRAM_ID = '44444444-4444-4444-8444-444444444444';
 
-const CONTEXT: PlanImportContext = {
+const ANNUAL_CONTEXT: PlanAnnualImportContext = {
+  scope: 'annual-plan',
   annualPlanId: ANNUAL_PLAN_ID,
   fiscalYear: 2028,
   planStartFiscalYear: 2026,
@@ -53,7 +66,7 @@ const CONTEXT: PlanImportContext = {
     [
       'PRG-1',
       {
-        id: 'program-1',
+        id: PROGRAM_ID,
         code: 'PRG-1',
         fiscalYear: 2028,
         siId: SI_ID,
@@ -68,6 +81,12 @@ const CONTEXT: PlanImportContext = {
   occupiedAllocationProjectCodes: new Set<string>(),
 };
 
+const STRATEGIC_CONTEXT: PlanStrategicImportContext = {
+  scope: 'strategic-plan',
+  strategicPlanId: PLAN_ID,
+  occupiedInitiativeCodes: new Set<string>(),
+};
+
 const EMPTY_SURFACE: PlanImportSurfaceState = {
   fiscalYear: 2028,
   previousFiscalYear: 2027,
@@ -78,18 +97,21 @@ const EMPTY_SURFACE: PlanImportSurfaceState = {
   carryEntryCount: 0,
 };
 
-function buildScene(options: {
-  surface?: Partial<PlanImportSurfaceState>;
-  strategicPlanStatus?: StrategicPlan['status'];
-  context?: PlanImportContext;
-} = {}): PlanImportScene {
+const PARENT_OPTIONS = {
+  strategicInitiatives: [{ value: SI_ID, code: 'SI-01', label: 'SI-01 · Digital Workplace' }],
+  annualPrograms: [{ value: PROGRAM_ID, code: 'PRG-1', label: 'PRG-1 · Platform' }],
+};
+
+function buildScene(
+  options: {
+    surface?: Partial<PlanImportSurfaceState>;
+    strategicPlanStatus?: StrategicPlan['status'];
+    context?: PlanAnnualImportContext;
+  } = {},
+): PlanImportScene {
   const surface: PlanImportSurfaceState = { ...EMPTY_SURFACE, ...options.surface };
-  const dataSetStatus = {} as PlanImportScene['dataSetStatus'];
-  for (const dataSet of [
-    'annual-programs',
-    'projects',
-    'project-year-allocations',
-  ] as PlanImportDataSetId[]) {
+  const dataSetStatus = {} as Record<PlanAnnualImportDataSetId, PlanImportDataSetStatus>;
+  for (const dataSet of PLAN_IMPORT_DATA_SET_ORDER) {
     const message = planImportGuardError({ ...surface, dataSet });
     dataSetStatus[dataSet] = { available: message === null, message };
   }
@@ -112,37 +134,70 @@ function buildScene(options: {
     surface,
     guardError: planImportSurfaceGuardError(surface),
     dataSetStatus,
-    context: options.context ?? CONTEXT,
+    parentOptions: PARENT_OPTIONS,
+    context: options.context ?? ANNUAL_CONTEXT,
+  };
+}
+
+function buildStrategicScene(
+  options: {
+    status?: StrategicPlan['status'];
+    context?: PlanStrategicImportContext;
+  } = {},
+): PlanStrategicImportScene {
+  return {
+    strategicPlan: {
+      id: PLAN_ID,
+      status: options.status ?? 'draft',
+      startFiscalYear: 2026,
+      endFiscalYear: 2030,
+    } as StrategicPlan,
+    fiscalYear: 2026,
+    guardError: options.status === 'active' || options.status === 'archived' ? 'blocked' : null,
+    context: options.context ?? STRATEGIC_CONTEXT,
   };
 }
 
 function importForm(
   options: {
     annualPlanId?: string;
+    strategicPlanId?: string;
     dataSet?: string;
     reference?: string;
     intent?: string;
     file?: File | null;
+    selectedLines?: string;
+    wiring?: string;
   } = {},
 ): FormData {
   const form = new FormData();
-  form.set('annualPlanId', options.annualPlanId ?? ANNUAL_PLAN_ID);
+  if (options.annualPlanId !== undefined || options.strategicPlanId === undefined) {
+    form.set('annualPlanId', options.annualPlanId ?? ANNUAL_PLAN_ID);
+  }
+  if (options.strategicPlanId !== undefined) {
+    form.set('strategicPlanId', options.strategicPlanId);
+  }
   form.set('dataSet', options.dataSet ?? 'annual-programs');
   form.set('reference', options.reference ?? 'LOAD-1');
   form.set('intent', options.intent ?? 'validate');
   const file =
-    options.file === undefined ? new File(['code,name\n'], 'programs.csv') : options.file;
+    options.file === undefined ? new File(['code,name\n'], 'import.csv') : options.file;
   if (file) form.set('file', file);
+  if (options.selectedLines !== undefined) form.set('selectedLines', options.selectedLines);
+  if (options.wiring !== undefined) form.set('wiring', options.wiring);
   return form;
 }
 
-function programRow(overrides: Record<string, string | number | null> = {}): ParsedRow {
+function programRow(
+  overrides: Record<string, string | number | null> = {},
+  line = 2,
+): ParsedRow {
   return {
-    line: 2,
+    line,
     values: {
       code: 'PRG-2',
       name: 'Second program',
-      siCode: 'SI-01',
+      intendedSiCode: 'SI-01',
       continuationProgramCode: null,
       capexBudget: 100,
       opexBudget: 50,
@@ -166,7 +221,7 @@ function projectRow(overrides: Record<string, string | number | null> = {}): Par
       allocatedBudgetFullLife: 1000,
       submittedPrice: null,
       finalDealPrice: null,
-      programCode: 'PRG-1',
+      intendedProgramCode: 'PRG-1',
       ijinDocumentNumber: null,
       ijinDocumentDate: null,
       ijinApprovedAmount: null,
@@ -183,7 +238,6 @@ function allocationRow(overrides: Record<string, string | number | null> = {}): 
     line: 2,
     values: {
       projectCode: 'PRJ-OLD',
-      programCode: 'PRG-1',
       allocationCapex: 300,
       allocationOpex: 120,
       notes: null,
@@ -191,6 +245,24 @@ function allocationRow(overrides: Record<string, string | number | null> = {}): 
     },
   };
 }
+
+function initiativeRow(overrides: Record<string, string | number | null> = {}): ParsedRow {
+  return {
+    line: 2,
+    values: {
+      code: 'SI-10',
+      name: 'Digital service platform',
+      owner: null,
+      objective: null,
+      envelopeCapex: 9_500_000_000,
+      envelopeOpex: 3_000_000_000,
+      notes: null,
+      ...overrides,
+    },
+  };
+}
+
+const ALL_PROGRAM_PARENTS = JSON.stringify({ 2: SI_ID });
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -200,6 +272,7 @@ beforeEach(() => {
     throw new Error('NEXT_REDIRECT');
   });
   mocks.getPlanImportScene.mockResolvedValue(buildScene());
+  mocks.getStrategicImportScene.mockResolvedValue(buildStrategicScene());
   mocks.listPlanImportRegistryFields.mockResolvedValue({ columns: [], fields: [] });
   mocks.parsePlanImport.mockResolvedValue({ ok: true, rows: [programRow()] });
   mocks.writePlanImport.mockResolvedValue(1);
@@ -209,7 +282,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('planImportAction: scene and ordering guards', () => {
+describe('planImportAction: annual-plan scene and ordering guards', () => {
   it('refuses an unknown annual plan', async () => {
     mocks.getPlanImportScene.mockResolvedValue(null);
 
@@ -319,13 +392,13 @@ describe('planImportAction: scene and ordering guards', () => {
       importForm({ dataSet: 'projects' }),
     );
 
-    expect(state).toMatchObject({ status: 'valid', dataSet: 'projects', rowCount: 1 });
+    expect(state).toMatchObject({ status: 'valid', dataSet: 'projects' });
     expect(mocks.parsePlanImport).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the allocations load open after the programs load', async () => {
-    const context: PlanImportContext = {
-      ...CONTEXT,
+    const context: PlanAnnualImportContext = {
+      ...ANNUAL_CONTEXT,
       projectsByCode: new Map([
         [
           'PRJ-OLD',
@@ -334,7 +407,7 @@ describe('planImportAction: scene and ordering guards', () => {
             code: 'PRJ-OLD',
             startFiscalYear: 2027,
             endFiscalYear: 2029,
-            originatingProgramId: 'program-1',
+            originatingProgramId: PROGRAM_ID,
             siId: SI_ID,
           },
         ],
@@ -354,8 +427,92 @@ describe('planImportAction: scene and ordering guards', () => {
     expect(state).toMatchObject({
       status: 'valid',
       dataSet: 'project-year-allocations',
-      rowCount: 1,
     });
+  });
+});
+
+describe('planImportAction: strategic-plan scope', () => {
+  it('validates the initiative list against the strategic scene', async () => {
+    mocks.parsePlanImport.mockResolvedValue({ ok: true, rows: [initiativeRow()] });
+
+    const state = await planImportAction(
+      { status: 'idle' },
+      importForm({ dataSet: 'strategic-initiatives', strategicPlanId: PLAN_ID }),
+    );
+
+    expect(state).toEqual({
+      status: 'valid',
+      dataSet: 'strategic-initiatives',
+      reference: 'LOAD-1',
+      rows: [
+        {
+          line: 2,
+          code: 'SI-10',
+          name: 'Digital service platform',
+          intendedParent: null,
+          derivedParent: null,
+        },
+      ],
+    });
+    expect(mocks.getPlanImportScene).not.toHaveBeenCalled();
+  });
+
+  it('refuses a strategic plan that is not a draft', async () => {
+    mocks.getStrategicImportScene.mockResolvedValue(buildStrategicScene({ status: 'active' }));
+
+    const state = await planImportAction(
+      { status: 'idle' },
+      importForm({ dataSet: 'strategic-initiatives', strategicPlanId: PLAN_ID }),
+    );
+
+    expect(state).toEqual({
+      status: 'error',
+      message: 'Strategic initiatives can only be imported into a draft strategic plan.',
+    });
+    expect(mocks.parsePlanImport).not.toHaveBeenCalled();
+  });
+
+  it('refuses an unknown strategic plan', async () => {
+    mocks.getStrategicImportScene.mockResolvedValue(null);
+
+    const state = await planImportAction(
+      { status: 'idle' },
+      importForm({ dataSet: 'strategic-initiatives', strategicPlanId: PLAN_ID }),
+    );
+
+    expect(state).toEqual({ status: 'error', message: 'Strategic plan not found.' });
+  });
+
+  it('writes the initiative list and redirects to the strategic plan', async () => {
+    mocks.parsePlanImport.mockResolvedValue({ ok: true, rows: [initiativeRow()] });
+
+    await expect(
+      planImportAction(
+        { status: 'idle' },
+        importForm({
+          dataSet: 'strategic-initiatives',
+          strategicPlanId: PLAN_ID,
+          intent: 'load',
+          selectedLines: '[2]',
+          wiring: '{}',
+        }),
+      ),
+    ).rejects.toThrow('NEXT_REDIRECT');
+
+    expect(mocks.writePlanImport).toHaveBeenCalledTimes(1);
+    const [, , userId, reason] = mocks.writePlanImport.mock.calls[0] as [
+      { dataSet: string },
+      unknown[],
+      string,
+      string,
+    ];
+    expect(userId).toBe('user-1');
+    expect(reason).toBe('Plan data — FY2026 import / LOAD-1');
+    const target = String(mocks.redirect.mock.calls[0]?.[0]);
+    expect(target).toContain('/plan/strategic?message=');
+    expect(decodeURIComponent(target)).toContain(
+      'Imported 1 strategic initiative for FY2026.',
+    );
   });
 });
 
@@ -414,10 +571,19 @@ describe('planImportAction: form schema', () => {
     expect(mocks.getPlanImportScene).not.toHaveBeenCalled();
   });
 
-  it('requires a known annual plan id', async () => {
+  it('requires a known annual plan id for an annual data set', async () => {
     const state = await planImportAction(
       { status: 'idle' },
       importForm({ annualPlanId: 'not-a-uuid' }),
+    );
+
+    expect(state).toEqual({ status: 'error', message: 'The record id is invalid.' });
+  });
+
+  it('requires a known strategic plan id for the initiative list', async () => {
+    const state = await planImportAction(
+      { status: 'idle' },
+      importForm({ dataSet: 'strategic-initiatives', strategicPlanId: 'not-a-uuid' }),
     );
 
     expect(state).toEqual({ status: 'error', message: 'The record id is invalid.' });
@@ -451,7 +617,7 @@ describe('planImportAction: validate first', () => {
   it('returns every planner error and writes nothing', async () => {
     mocks.parsePlanImport.mockResolvedValue({
       ok: true,
-      rows: [programRow({ siCode: 'SI-99' })],
+      rows: [programRow({ capexBudget: -1 })],
     });
 
     const state = await planImportAction({ status: 'idle' }, importForm());
@@ -463,15 +629,15 @@ describe('planImportAction: validate first', () => {
       errors: [
         {
           line: 2,
-          column: 'Strategic initiative code',
-          message: 'Strategic initiative SI-99 does not exist in this plan.',
+          column: 'Capex budget (Rp)',
+          message: 'Capex budget (Rp) must be a whole, non-negative number.',
         },
       ],
     });
     expect(mocks.writePlanImport).not.toHaveBeenCalled();
   });
 
-  it('returns a dry-run verdict and writes nothing', async () => {
+  it('returns a dry-run verdict with the rows to wire, and writes nothing', async () => {
     mocks.parsePlanImport.mockResolvedValue({
       ok: true,
       rows: [programRow(), programRow({ code: 'PRG-3', name: 'Third program' })],
@@ -483,16 +649,43 @@ describe('planImportAction: validate first', () => {
       status: 'valid',
       dataSet: 'annual-programs',
       reference: 'LOAD-1',
-      rowCount: 2,
-      preview: ['2: PRG-2 — Second program', '2: PRG-3 — Third program'],
+      rows: [
+        {
+          line: 2,
+          code: 'PRG-2',
+          name: 'Second program',
+          intendedParent: 'SI-01',
+          derivedParent: null,
+        },
+        {
+          line: 2,
+          code: 'PRG-3',
+          name: 'Third program',
+          intendedParent: 'SI-01',
+          derivedParent: null,
+        },
+      ],
     });
     expect(mocks.writePlanImport).not.toHaveBeenCalled();
     expect(mocks.redirect).not.toHaveBeenCalled();
   });
 
-  it('previews an allocation by its project code', async () => {
-    const context: PlanImportContext = {
-      ...CONTEXT,
+  it('does not need a parent during a validation', async () => {
+    // #129: the template carries the list only. An unwired file validates and
+    // the parent is chosen in the wizard's third step.
+    mocks.parsePlanImport.mockResolvedValue({ ok: true, rows: [projectRow()] });
+
+    const state = await planImportAction(
+      { status: 'idle' },
+      importForm({ dataSet: 'projects' }),
+    );
+
+    expect(state).toMatchObject({ status: 'valid', dataSet: 'projects' });
+  });
+
+  it('shows the derived program of an allocation during a validation', async () => {
+    const context: PlanAnnualImportContext = {
+      ...ANNUAL_CONTEXT,
       projectsByCode: new Map([
         [
           'PRJ-OLD',
@@ -501,29 +694,23 @@ describe('planImportAction: validate first', () => {
             code: 'PRJ-OLD',
             startFiscalYear: 2027,
             endFiscalYear: 2029,
-            originatingProgramId: 'program-1',
+            originatingProgramId: PROGRAM_ID,
             siId: SI_ID,
           },
         ],
       ]),
     };
     mocks.getPlanImportScene.mockResolvedValue(buildScene({ context }));
-    mocks.parsePlanImport.mockResolvedValue({
-      ok: true,
-      rows: [allocationRow({ projectCode: 'PRJ-OLD' })],
-    });
+    mocks.parsePlanImport.mockResolvedValue({ ok: true, rows: [allocationRow()] });
 
     const state = await planImportAction(
       { status: 'idle' },
       importForm({ dataSet: 'project-year-allocations' }),
     );
 
-    expect(state).toEqual({
+    expect(state).toMatchObject({
       status: 'valid',
-      dataSet: 'project-year-allocations',
-      reference: 'LOAD-1',
-      rowCount: 1,
-      preview: ['2: PRJ-OLD'],
+      rows: [{ line: 2, code: 'PRJ-OLD', derivedParent: 'PRG-1' }],
     });
   });
 
@@ -560,13 +747,101 @@ describe('planImportAction: validate first', () => {
   });
 });
 
-describe('planImportAction: load', () => {
-  it('writes the planned records in one transaction and redirects with the count', async () => {
+describe('planImportAction: load with the wiring map', () => {
+  it('refuses a commit without the ticked lines', async () => {
+    const state = await planImportAction(
+      { status: 'idle' },
+      importForm({ intent: 'load', selectedLines: '[]', wiring: '{}' }),
+    );
+
+    expect(state).toEqual({ status: 'error', message: 'Tick at least one row to import.' });
+    expect(mocks.writePlanImport).not.toHaveBeenCalled();
+  });
+
+  it('refuses a commit whose row has no parent', async () => {
+    mocks.parsePlanImport.mockResolvedValue({ ok: true, rows: [programRow()] });
+
+    const state = await planImportAction(
+      { status: 'idle' },
+      importForm({
+        intent: 'load',
+        selectedLines: '[2]',
+        wiring: '{}',
+      }),
+    );
+
+    expect(state).toEqual({
+      status: 'invalid',
+      dataSet: 'annual-programs',
+      reference: 'LOAD-1',
+      errors: [
+        {
+          line: 2,
+          column: 'Strategic initiative',
+          message: 'Strategic initiative is required. Choose it in the wiring step.',
+        },
+      ],
+    });
+    expect(mocks.writePlanImport).not.toHaveBeenCalled();
+  });
+
+  it('refuses a parent id that is not in the plan', async () => {
+    mocks.parsePlanImport.mockResolvedValue({ ok: true, rows: [programRow()] });
+
+    const state = await planImportAction(
+      { status: 'idle' },
+      importForm({
+        intent: 'load',
+        selectedLines: '[2]',
+        wiring: JSON.stringify({ 2: 'si-missing' }),
+      }),
+    );
+
+    expect(state).toMatchObject({
+      status: 'invalid',
+      errors: [
+        {
+          line: 2,
+          column: 'Strategic initiative',
+          message: 'The selected strategic initiative does not exist in this plan.',
+        },
+      ],
+    });
+  });
+
+  it('reports a malformed selection or wiring payload', async () => {
+    const selection = await planImportAction(
+      { status: 'idle' },
+      importForm({ intent: 'load', selectedLines: 'nope', wiring: '{}' }),
+    );
+    expect(selection).toEqual({
+      status: 'error',
+      message: 'The import selection could not be read. Validate the file again.',
+    });
+
+    const wiring = await planImportAction(
+      { status: 'idle' },
+      importForm({ intent: 'load', selectedLines: '[2]', wiring: 'nope' }),
+    );
+    expect(wiring).toEqual({
+      status: 'error',
+      message: 'The import wiring could not be read. Validate the file again.',
+    });
+  });
+
+  it('writes the wired records in one transaction and redirects with the count', async () => {
     mocks.parsePlanImport.mockResolvedValue({ ok: true, rows: [programRow()] });
     mocks.writePlanImport.mockResolvedValue(1);
 
     await expect(
-      planImportAction({ status: 'idle' }, importForm({ intent: 'load' })),
+      planImportAction(
+        { status: 'idle' },
+        importForm({
+          intent: 'load',
+          selectedLines: '[2]',
+          wiring: ALL_PROGRAM_PARENTS,
+        }),
+      ),
     ).rejects.toThrow('NEXT_REDIRECT');
 
     expect(mocks.writePlanImport).toHaveBeenCalledTimes(1);
@@ -582,10 +857,32 @@ describe('planImportAction: load', () => {
     expect(reason).toBe('Plan data — FY2028 import / LOAD-1');
     expect(mocks.redirect).toHaveBeenCalledTimes(1);
     const target = String(mocks.redirect.mock.calls[0]?.[0]);
-    expect(target).toContain(`/plan/annual/${ANNUAL_PLAN_ID}/import?message=`);
+    expect(target).toContain(`/plan/annual/${ANNUAL_PLAN_ID}?message=`);
     expect(decodeURIComponent(target)).toContain(
       'Imported 1 annual program for FY2028.',
     );
+  });
+
+  it('writes only the ticked lines, so a partial file can be imported', async () => {
+    mocks.parsePlanImport.mockResolvedValue({
+      ok: true,
+      rows: [programRow(), programRow({ code: 'PRG-3' }, 5)],
+    });
+    mocks.writePlanImport.mockResolvedValue(1);
+
+    await expect(
+      planImportAction(
+        { status: 'idle' },
+        importForm({
+          intent: 'load',
+          selectedLines: '[2]',
+          wiring: JSON.stringify({ 2: SI_ID, 5: SI_ID }),
+        }),
+      ),
+    ).rejects.toThrow('NEXT_REDIRECT');
+
+    const [plan] = mocks.writePlanImport.mock.calls[0] as [{ programs: Array<{ values: { code: string } }> }];
+    expect(plan.programs.map((entry) => entry.values.code)).toEqual(['PRG-2']);
   });
 
   it('pluralises the created count', async () => {
@@ -596,7 +893,14 @@ describe('planImportAction: load', () => {
     mocks.writePlanImport.mockResolvedValue(2);
 
     await expect(
-      planImportAction({ status: 'idle' }, importForm({ intent: 'load' })),
+      planImportAction(
+        { status: 'idle' },
+        importForm({
+          intent: 'load',
+          selectedLines: '[2]',
+          wiring: ALL_PROGRAM_PARENTS,
+        }),
+      ),
     ).rejects.toThrow('NEXT_REDIRECT');
 
     expect(decodeURIComponent(String(mocks.redirect.mock.calls[0]?.[0]))).toContain(
@@ -608,7 +912,15 @@ describe('planImportAction: load', () => {
     mocks.parsePlanImport.mockResolvedValue({ ok: true, rows: [projectRow()] });
 
     await expect(
-      planImportAction({ status: 'idle' }, importForm({ dataSet: 'projects', intent: 'load' })),
+      planImportAction(
+        { status: 'idle' },
+        importForm({
+          dataSet: 'projects',
+          intent: 'load',
+          selectedLines: '[2]',
+          wiring: JSON.stringify({ 2: PROGRAM_ID }),
+        }),
+      ),
     ).rejects.toThrow('NEXT_REDIRECT');
 
     expect(decodeURIComponent(String(mocks.redirect.mock.calls[0]?.[0]))).toContain(
@@ -622,7 +934,11 @@ describe('planImportAction: load', () => {
 
     const state = await planImportAction(
       { status: 'idle' },
-      importForm({ intent: 'load' }),
+      importForm({
+        intent: 'load',
+        selectedLines: '[2]',
+        wiring: ALL_PROGRAM_PARENTS,
+      }),
     );
 
     expect(state).toEqual({

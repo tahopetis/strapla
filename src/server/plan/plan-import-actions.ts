@@ -1,34 +1,48 @@
 'use server';
 
 import { planImportFormSchema } from '@/domain/inputs';
-import { planImportGuardError } from '@/domain/plan-import';
+import { planImportGuardError, planImportStrategicGuardError } from '@/domain/plan-import';
 import { parseFormResult } from '@/lib/form-state';
 import {
+  isPlanAnnualImportDataSetId,
   planImportLoadReason,
+  planImportScopeFor,
   type PlanImportDataSetId,
 } from '@/lib/plan-import/field-list';
-import { parsePlanImport, type ParsedRow } from '@/lib/plan-import/parse';
+import { parsePlanImport } from '@/lib/plan-import/parse';
+import { PlanImportWiringError, decodePlanImportSelection } from '@/lib/plan-import/wiring';
 import { actionUser, describeError, finishWith } from '@/server/actions/common';
 import { listPlanImportRegistryFields } from './plan-import-fields';
 import { writePlanImport } from './plan-import-load';
-import { planPlanImport } from './plan-import-plan';
-import { getPlanImportScene } from './plan-import-queries';
+import {
+  planPlanImport,
+  type PlanImportContext,
+  type PlanImportPlanOptions,
+} from './plan-import-plan';
+import { getPlanImportScene, getStrategicImportScene } from './plan-import-queries';
 import type { PlanImportState } from './plan-import-types';
 
 /**
- * The recurring plan-data import action (#110).
+ * The recurring plan-data import action (#110, #129).
+ *
+ * One action, two scopes: the data set itself discriminates them. The strategic
+ * initiative list is scoped to a draft strategic plan; annual programs, projects
+ * and project year allocations are scoped to a draft annual plan. The wizard's
+ * third step posts the same file again together with the ticked lines and the
+ * parent id of each one, and this action re-parses, re-plans and re-validates
+ * every parent before writing. Nothing is written when a row has no parent.
  *
  * Validate first, write second: the whole file is parsed and planned before
  * anything is written, so a single bad row returns every error and writes
- * nothing. Only a later submission with `intent=load` writes the planned data
- * set in one transaction, one audit entry per record, and redirects with the
- * created count. The ordering guard refuses a year that is not still empty and
- * a previous year that is already closed, before the file is even opened.
+ * nothing. Only a later submission with `intent=load` writes the selected rows
+ * in one transaction, one audit entry per record, and redirects with the created
+ * count.
  */
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
 const DATA_SET_NOUNS: Record<PlanImportDataSetId, { one: string; many: string }> = {
+  'strategic-initiatives': { one: 'strategic initiative', many: 'strategic initiatives' },
   'annual-programs': { one: 'annual program', many: 'annual programs' },
   projects: { one: 'project', many: 'projects' },
   'project-year-allocations': {
@@ -41,24 +55,47 @@ function errorState(message: string): PlanImportState {
   return { status: 'error', message };
 }
 
-/** A short description of what the dry run would create, at most ten rows. */
-function previewRows(
-  dataSet: PlanImportDataSetId,
-  rows: readonly ParsedRow[],
-): string[] {
-  return rows.slice(0, 10).map((row) => {
-    if (dataSet === 'project-year-allocations') {
-      return `${row.line}: ${String(row.values.projectCode ?? '—')}`;
-    }
-    return `${row.line}: ${String(row.values.code ?? '—')} — ${String(
-      row.values.name ?? '—',
-    )}`;
-  });
+/** The redirect target after a load: the page of the plan the records belong to. */
+function importPath(
+  scope: ReturnType<typeof planImportScopeFor>,
+  annualPlanId: string | undefined,
+): string {
+  return scope === 'strategic-plan' ? '/plan/strategic' : `/plan/annual/${annualPlanId}`;
 }
 
-/** The redirect target written by the annual-plan page route. */
-function importPath(annualPlanId: string): string {
-  return `/plan/annual/${annualPlanId}/import`;
+/** Loads the scope's scene, enforcing its lifecycle guard and returning its context. */
+async function guardScene(
+  dataSet: PlanImportDataSetId,
+  annualPlanId: string | undefined,
+  strategicPlanId: string | undefined,
+): Promise<
+  | { ok: true; fiscalYear: number; context: PlanImportContext }
+  | { ok: false; state: PlanImportState }
+> {
+  if (isPlanAnnualImportDataSetId(dataSet)) {
+    if (!annualPlanId) return { ok: false, state: errorState('The record id is invalid.') };
+
+    const scene = await getPlanImportScene(annualPlanId);
+    if (!scene) return { ok: false, state: errorState('Annual plan not found.') };
+    if (scene.strategicPlan.status === 'archived') {
+      return { ok: false, state: errorState('The strategic plan is archived and read-only.') };
+    }
+
+    // The surface checks (draft target, previous year open, no carry entries)
+    // run first inside the guard; only then does the submitted data set answer
+    // for its own occupancy. The other data sets stay open, which is what makes
+    // the programs → projects → allocations cycle possible.
+    const guardError = planImportGuardError({ ...scene.surface, dataSet });
+    if (guardError) return { ok: false, state: errorState(guardError) };
+    return { ok: true, fiscalYear: scene.fiscalYear, context: scene.context };
+  }
+
+  if (!strategicPlanId) return { ok: false, state: errorState('The record id is invalid.') };
+  const scene = await getStrategicImportScene(strategicPlanId);
+  if (!scene) return { ok: false, state: errorState('Strategic plan not found.') };
+  const guardError = planImportStrategicGuardError(scene.strategicPlan.status);
+  if (guardError) return { ok: false, state: errorState(guardError) };
+  return { ok: true, fiscalYear: scene.fiscalYear, context: scene.context };
 }
 
 export async function planImportAction(
@@ -73,20 +110,12 @@ export async function planImportAction(
       form.formError ?? Object.values(form.fieldErrors)[0] ?? 'Check the import form.',
     );
   }
-  const { annualPlanId, dataSet, reference, intent } = form.data;
+  const { dataSet, reference, intent } = form.data;
+  const scope = planImportScopeFor(dataSet);
 
-  const scene = await getPlanImportScene(annualPlanId);
-  if (!scene) return errorState('Annual plan not found.');
-  if (scene.strategicPlan.status === 'archived') {
-    return errorState('The strategic plan is archived and read-only.');
-  }
-
-  // The surface checks (draft target, previous year open, no carry entries) run
-  // first inside the guard; only then does the submitted data set answer for its
-  // own occupancy. The other data sets stay open, which is what makes the
-  // programs → projects → allocations cycle possible.
-  const guardError = planImportGuardError({ ...scene.surface, dataSet });
-  if (guardError) return errorState(guardError);
+  const scene = await guardScene(dataSet, form.data.annualPlanId, form.data.strategicPlanId);
+  if (!scene.ok) return scene.state;
+  const { fiscalYear, context } = scene;
 
   const file = formData.get('file');
   if (!(file instanceof File) || file.size === 0) {
@@ -94,7 +123,7 @@ export async function planImportAction(
   }
   if (file.size > MAX_FILE_BYTES) return errorState('The file is larger than 10 MB.');
 
-  const registry = await listPlanImportRegistryFields(dataSet, scene.fiscalYear);
+  const registry = await listPlanImportRegistryFields(dataSet, fiscalYear);
 
   let parsed;
   try {
@@ -110,37 +139,48 @@ export async function planImportAction(
     return { status: 'invalid', dataSet, reference, errors: parsed.errors };
   }
 
+  // The commit carries the selection and the wiring; a dry run does not need
+  // them yet, which is exactly what makes the parent columns optional there.
+  let options: PlanImportPlanOptions = {};
+  if (intent === 'load') {
+    let selection;
+    try {
+      selection = decodePlanImportSelection(form.data.selectedLines, form.data.wiring);
+    } catch (error) {
+      if (error instanceof PlanImportWiringError) return errorState(error.message);
+      return errorState(describeError(error));
+    }
+    if (selection.lines.size === 0) {
+      return errorState('Tick at least one row to import.');
+    }
+    options = { load: { wiring: selection.parents, selectedLines: selection.lines } };
+  }
+
   let planned;
   try {
-    planned = planPlanImport(dataSet, parsed.rows, scene.context, registry.fields);
+    planned = planPlanImport(dataSet, parsed.rows, context, registry.fields, options);
   } catch (error) {
     return errorState(describeError(error));
   }
-  if (planned.errors.length > 0 || !planned.plan) {
+  if (planned.errors.length > 0 || (intent === 'load' && !planned.plan)) {
     return { status: 'invalid', dataSet, reference, errors: planned.errors };
   }
 
   if (intent !== 'load') {
-    return {
-      status: 'valid',
-      dataSet,
-      reference,
-      rowCount: parsed.rows.length,
-      preview: previewRows(dataSet, parsed.rows),
-    };
+    return { status: 'valid', dataSet, reference, rows: planned.rows };
   }
 
-  const reason = planImportLoadReason(scene.fiscalYear, reference);
+  const reason = planImportLoadReason(fiscalYear, reference);
   let created: number;
   try {
-    created = await writePlanImport(planned.plan, registry.fields, user.id, reason);
+    created = await writePlanImport(planned.plan!, registry.fields, user.id, reason);
   } catch (error) {
     return errorState(describeError(error));
   }
 
   const noun = created === 1 ? DATA_SET_NOUNS[dataSet].one : DATA_SET_NOUNS[dataSet].many;
   finishWith(
-    importPath(annualPlanId),
-    `Imported ${created} ${noun} for FY${scene.fiscalYear}.`,
+    importPath(scope, form.data.annualPlanId),
+    `Imported ${created} ${noun} for FY${fiscalYear}.`,
   );
 }

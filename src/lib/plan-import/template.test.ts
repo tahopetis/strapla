@@ -13,7 +13,10 @@ import {
 } from './template';
 
 const DATA_SET_ORDER_INSTRUCTION =
-  'Data sets are imported in dependency order: annual programs, then projects, then project year allocations. Import before closing the previous fiscal year.';
+  'Data sets are imported in dependency order: annual programs, then projects, then project year allocations. Import before closing the previous fiscal year. The parent of every row (strategic initiative, originating program, or the allocation’s derived program) is wired in the wizard’s third step.';
+
+const STRATEGIC_DATA_SET_INSTRUCTION =
+  'The strategic plan must be a draft. This data set is the initiative list only: every annual program created later is wired to its initiative in the wizard’s third step.';
 
 const ownerColumn: ImportField = {
   name: 'procurementMethod',
@@ -47,6 +50,23 @@ describe('buildPlanCsvTemplate', () => {
 
   it('states the data-set order and the year-close cycle', () => {
     expect(csv).toContain(DATA_SET_ORDER_INSTRUCTION);
+  });
+
+  it('gives the strategic initiative list its own instruction, not the annual cycle', () => {
+    const template = buildPlanCsvTemplate({
+      dataSet: 'strategic-initiatives',
+      fiscalYear: 2026,
+    });
+    expect(template).toContain(STRATEGIC_DATA_SET_INSTRUCTION);
+    expect(template).not.toContain(DATA_SET_ORDER_INSTRUCTION);
+    expect(template).toContain('Strapla plan-data import — Strategic initiatives');
+    expect(template).toContain('each annual program is wired to its initiative');
+  });
+
+  it('states that the parent is wired in the wizard, not a template column', () => {
+    expect(csv).toContain('wired in the wizard’s third step');
+    const projects = buildPlanCsvTemplate({ dataSet: 'projects', fiscalYear: 2028 });
+    expect(projects).toContain('wired to its originating annual program');
   });
 
   it('declares every column in the field-list order', () => {
@@ -157,6 +177,9 @@ describe('planTemplateFileName', () => {
     );
     expect(planTemplateFileName('project-year-allocations', 'csv')).toBe(
       'strapla-plan-project-year-allocations-template.csv',
+    );
+    expect(planTemplateFileName('strategic-initiatives', 'csv')).toBe(
+      'strapla-plan-strategic-initiatives-template.csv',
     );
   });
 });
