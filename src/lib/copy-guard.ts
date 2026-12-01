@@ -128,6 +128,7 @@ const NARRATIVE_HISTORY = [
   /\b(?:manually outside|outside the app)\b/gi,
   /\bfirst in-app fiscal year\b/gi,
   /\b(?:legacy|migrated) (?:data|figures|records|spreadsheets?)\b/gi,
+  /\b(?:signed[- ]off bridge|from the spreadsheets?)\b/gi,
 ];
 /**
  * Narrative history hidden behind an interpolated year. A dynamic label such as
@@ -244,6 +245,8 @@ function copyValues(file: string): CopyValue[] {
       const combined =
         node.head.text + node.templateSpans.map((span) => `\${}` + span.literal.text).join('');
       values.push({ value: combined, lineAt: () => line, interpolation: true });
+      // Copy can also hide inside an interpolation expression (`Plan ${"FY2027"}`).
+      for (const span of node.templateSpans) visit(span.expression);
       return;
     }
     if (ts.isJsxText(node)) {
@@ -303,6 +306,8 @@ export function runCopyGuard({ root, allowlistPath }: CopyGuardOptions): CopyGua
   for (const directory of ['app', 'components', 'lib', 'server']) {
     collectSources(join(root, 'src', directory), files);
   }
+  // CLI copy is user-facing too (template/validate messages and sample commands).
+  collectSources(join(root, 'scripts'), files);
   // The guard module itself contains the rule regexes, not user copy.
   const guardSource = join(root, 'src', 'lib', 'copy-guard.ts');
   const scanned = files.filter((file) => file !== guardSource).sort();
