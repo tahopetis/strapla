@@ -12,6 +12,7 @@ import {
   TextField,
 } from '@/components/form';
 import { Modal, ModalCloseButton } from '@/components/modal';
+import { PlanImportWizard } from '@/components/plan/plan-import-wizard';
 import { PlanActivationFooter, type PlanActivation } from '@/components/plan/plan-activation-footer';
 import { PlanHeaderActions } from '@/components/plan/plan-header-actions';
 import { PlanNav } from '@/components/plan-nav';
@@ -84,7 +85,27 @@ export default async function StrategicPlanPage({
       <PageHeader
         title="Strategic plan & initiatives"
         description="The five-year horizon and the initiatives that carry the budget envelopes."
-        actions={plan ? <PlanHeaderActions status={plan.status} /> : undefined}
+        actions={
+          plan ? (
+            <PlanHeaderActions status={plan.status}>
+              <PlanImportWizard
+                scope="strategic-plan"
+                strategicPlanId={plan.id}
+                fiscalYear={plan.startFiscalYear}
+                dataSets={['strategic-initiatives']}
+                parentOptions={{ strategicInitiatives: [], annualPrograms: [] }}
+                guardError={
+                  plan.status === 'draft'
+                    ? null
+                    : plan.status === 'archived'
+                      ? 'The strategic plan is archived and read-only.'
+                      : 'Strategic initiatives can only be imported into a draft strategic plan.'
+                }
+                triggerLabel="Import initiatives"
+              />
+            </PlanHeaderActions>
+          ) : undefined
+        }
       />
       <PlanNav />
       <Flash error={error} message={message} />

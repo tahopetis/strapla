@@ -1,4 +1,4 @@
-import { isPlanImportDataSetId } from '@/lib/plan-import/field-list';
+import { isPlanAnnualImportDataSetId } from '@/lib/plan-import/field-list';
 import {
   buildPlanCsvTemplate,
   buildPlanXlsxTemplate,
@@ -12,11 +12,12 @@ import { getPlanImportScene } from '@/server/plan/plan-import-queries';
 export const dynamic = 'force-dynamic';
 
 /**
- * Template download for the plan-data import (issue #110): the app-owned columns
- * come from the declared field list, the custom-field columns from the live
- * registry, so an administrator-added field appears without a code change. The
- * template is generated for the annual plan's fiscal year (example dates and the
- * reason convention follow it).
+ * Template download for the annual-plan data sets of the popup wizard (#110,
+ * #129): the app-owned columns come from the declared field list, the
+ * custom-field columns from the live registry, so an administrator-added field
+ * appears without a code change. The template is generated for the annual plan's
+ * fiscal year (example dates and the reason convention follow it). The strategic
+ * initiative list has its own route under `/plan/strategic/import/template`.
  */
 export async function GET(
   request: Request,
@@ -29,7 +30,7 @@ export async function GET(
 
   const url = new URL(request.url);
   const dataSet = url.searchParams.get('dataSet') ?? '';
-  if (!isPlanImportDataSetId(dataSet)) {
+  if (!isPlanAnnualImportDataSetId(dataSet)) {
     return new Response('Unknown plan data set.', { status: 404 });
   }
   const format = url.searchParams.get('format') === 'xlsx' ? 'xlsx' : 'csv';
