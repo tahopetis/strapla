@@ -1,5 +1,6 @@
 import { getCurrentUser } from '@/server/auth/session';
 import { toCsv, toXlsx } from '@/lib/report-export';
+import { getInstanceSettings } from '@/server/settings/instance';
 import { getCurrentStrategicPlan } from '@/server/plan/queries';
 import { loadReportCustomFieldGroups } from '@/server/plan/report-custom-fields';
 import {
@@ -40,7 +41,7 @@ export async function GET(
   const base = `${report}-${plan.startFiscalYear}-${plan.endFiscalYear}`;
 
   if (format === 'xlsx') {
-    const bytes = await toXlsx(document);
+    const bytes = await toXlsx(document, await getInstanceSettings());
     return new Response(bytes.buffer as ArrayBuffer, {
       headers: {
         'content-type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

@@ -235,7 +235,7 @@ test('imports a draft fiscal year\'s plan data through the three-step wizard @t2
   const programsTemplate = await csvResponse.text();
   // The generated template is the fixture contract: the declared money headers
   // and the load-reason convention every created record's audit entry carries.
-  expect(programsTemplate).toContain('Capex budget (Rp)');
+  expect(programsTemplate).toContain('Capex budget');
   expect(programsTemplate).toContain(`Plan data — FY${REVISION_YEAR} import / <reference>`);
 
   const xlsxResponse = await page.request.get(new URL(xlsxHref, page.url()).toString());
@@ -262,7 +262,7 @@ test('imports a draft fiscal year\'s plan data through the three-step wizard @t2
   const invalidPrograms = dialog.getByRole('alert');
   await expect(invalidPrograms).toContainText(/problem\(s\); nothing was written/);
   await expect(invalidPrograms).toContainText('line 2 · ');
-  await expect(invalidPrograms).toContainText('capexBudget');
+  await expect(invalidPrograms).toContainText('Capex budget');
 
   // ---------------------------------------- the programs data set loads once
   await upload(dialog, 'annual-programs', 'e2e/fixtures/plan-import/programs.csv');

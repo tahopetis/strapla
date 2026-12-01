@@ -5,7 +5,7 @@ import { parseOpeningImport } from './parse';
 import { buildCsvTemplate } from './template';
 
 const SI_HEADER =
-  'Code,Name,Owner,Objective,Capex envelope (Rp),Opex envelope (Rp),Prior program budget consumed — capex (Rp),Prior program budget consumed — opex (Rp),Notes';
+  'Code,Name,Owner,Objective,Capex envelope,Opex envelope,Prior program budget consumed — capex,Prior program budget consumed — opex,Notes';
 
 function parseCsv(csv: string, dataSet: Parameters<typeof parseOpeningImport>[0]['dataSet'] = 'strategic-initiatives') {
   return parseOpeningImport({ dataSet, bytes: csv });
@@ -71,11 +71,11 @@ describe('parseOpeningImport — a good CSV file', () => {
 
     const errors = errorsOf(result);
     expect(errors).toHaveLength(1);
-    expect(errors[0]).toMatchObject({ line: 4, column: 'Capex envelope (Rp)' });
+    expect(errors[0]).toMatchObject({ line: 4, column: 'Capex envelope' });
   });
 
   it('fills columns that are absent from the file with null', async () => {
-    const result = await parseCsv('Code,Name,Capex envelope (Rp),Opex envelope (Rp)\r\nSI-01,Digital,1000,250');
+    const result = await parseCsv('Code,Name,Capex envelope,Opex envelope\r\nSI-01,Digital,1000,250');
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.rows[0]?.values).toEqual({
@@ -105,7 +105,7 @@ describe('parseOpeningImport — a good CSV file', () => {
     );
 
     const errors = errorsOf(result);
-    expect(errors[0]).toMatchObject({ line: 7, column: 'Capex envelope (Rp)' });
+    expect(errors[0]).toMatchObject({ line: 7, column: 'Capex envelope' });
   });
 
   it('parses a header-only template as zero rows', async () => {
@@ -145,8 +145,8 @@ describe('parseOpeningImport — unknown and missing columns', () => {
     const errors = errorsOf(await parseCsv('Code,Name\r\nSI-01,Digital'));
     expect(errors).toContainEqual({
       line: 1,
-      column: 'Capex envelope (Rp)',
-      message: 'Missing required column "Capex envelope (Rp)".',
+      column: 'Capex envelope',
+      message: 'Missing required column "Capex envelope".',
     });
   });
 
@@ -181,18 +181,18 @@ describe('parseOpeningImport — declared types', () => {
 
   it('rejects number values that are not whole, non-negative Rupiah', async () => {
     for (const [input, message] of [
-      ['abc', 'Capex envelope (Rp) must be a whole, non-negative number (got "abc").'],
-      ['-5', 'Capex envelope (Rp) must be a whole, non-negative number (got "-5").'],
-      ['1.5', 'Capex envelope (Rp) must be a whole, non-negative number (got "1.5").'],
+      ['abc', 'Capex envelope must be a whole, non-negative number (got "abc").'],
+      ['-5', 'Capex envelope must be a whole, non-negative number (got "-5").'],
+      ['1.5', 'Capex envelope must be a whole, non-negative number (got "1.5").'],
     ] as const) {
       const errors = errorsOf(await parseCsv(`${SI_HEADER}\r\nSI-01,Digital,,,${input},0,0,0,`));
-      expect(errors).toContainEqual({ line: 2, column: 'Capex envelope (Rp)', message });
+      expect(errors).toContainEqual({ line: 2, column: 'Capex envelope', message });
     }
   });
 
   it('parses dates in ISO and Indonesian order, returning ISO', async () => {
     const header =
-      'Name,Originating program code,Start fiscal year,End fiscal year,Full-life allocated budget (Rp),Ijin prinsip document date';
+      'Name,Originating program code,Start fiscal year,End fiscal year,Full-life allocated budget,Ijin prinsip document date';
     for (const [input, expected] of [
       ['2026-03-31', '2026-03-31'],
       ['31/03/2026', '2026-03-31'],
@@ -209,7 +209,7 @@ describe('parseOpeningImport — declared types', () => {
 
   it('rejects impossible or malformed dates with their line', async () => {
     const header =
-      'Name,Originating program code,Start fiscal year,End fiscal year,Full-life allocated budget (Rp),Ijin prinsip document date';
+      'Name,Originating program code,Start fiscal year,End fiscal year,Full-life allocated budget,Ijin prinsip document date';
     for (const input of ['2026-02-30', '31/02/2026', '2026-3-1', 'tomorrow', '2026-13-01']) {
       const errors = errorsOf(
         await parseOpeningImport({
@@ -255,7 +255,7 @@ describe('parseOpeningImport — XLSX', () => {
       'Originating program code',
       'Start fiscal year',
       'End fiscal year',
-      'Full-life allocated budget (Rp)',
+      'Full-life allocated budget',
       'Ijin prinsip document date',
     ]);
     data.addRow(['Core network', 'PRG-01', 2027, 2028, 9_500_000_000, new Date(Date.UTC(2026, 2, 31))]);
@@ -281,7 +281,7 @@ describe('parseOpeningImport — XLSX', () => {
   it('reports a bad cell by spreadsheet row number', async () => {
     const workbook = new ExcelJS.Workbook();
     const data = workbook.addWorksheet('Data');
-    data.addRow(['Name', 'Originating program code', 'Start fiscal year', 'End fiscal year', 'Full-life allocated budget (Rp)']);
+    data.addRow(['Name', 'Originating program code', 'Start fiscal year', 'End fiscal year', 'Full-life allocated budget']);
     data.addRow(['Core network', 'PRG-01', 2027, 2028, 1000]);
     data.addRow(['Edge servers', 'PRG-02', 2027, 2027, -5]);
     const result = await parseOpeningImport({
@@ -293,8 +293,8 @@ describe('parseOpeningImport — XLSX', () => {
     expect(errors).toEqual([
       {
         line: 3,
-        column: 'Full-life allocated budget (Rp)',
-        message: 'Full-life allocated budget (Rp) must be a whole, non-negative number.',
+        column: 'Full-life allocated budget',
+        message: 'Full-life allocated budget must be a whole, non-negative number.',
       },
     ]);
   });
@@ -378,7 +378,7 @@ describe('parseOpeningImport — owner-added columns, template round trip', () =
 
   it('leaves a missing required registry-column value to the planner instead of rejecting the file', async () => {
     const header =
-      'Name,Originating program code,Start fiscal year,End fiscal year,Full-life allocated budget (Rp)';
+      'Name,Originating program code,Start fiscal year,End fiscal year,Full-life allocated budget';
     const result = await parseOpeningImport({
       dataSet: 'projects',
       bytes: `${header}\r\nCore network,PRG-01,2027,2028,1000`,

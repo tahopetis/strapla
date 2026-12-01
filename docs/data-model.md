@@ -2,7 +2,7 @@
 
 Source of truth for the Strapla schema. Implemented in `src/db/schema.ts` with Drizzle migrations under `drizzle/`. Domain rules that *use* this data are in `src/domain` and are specified in [ADR-0003](adr/0003-funding-and-settlement.md); vocabulary is in [GLOSSARY.md](../GLOSSARY.md).
 
-Conventions: UUID primary keys (`gen_random_uuid()`), `timestamptz` timestamps written in UTC and displayed in Asia/Jakarta, money as `bigint` whole Rupiah ≥ 0, `date` for business dates, `created_by`/`updated_by` user references on every mutable financial record, soft cancellation through `voided_at` + `voided_reason` (never `DELETE`). Every mutation also writes an `audit_entries` row in the same transaction ([ADR-0004](adr/0004-audit-and-roles.md)).
+Conventions: UUID primary keys (`gen_random_uuid()`), `timestamptz` timestamps written in UTC and displayed in the instance time zone (default `Asia/Jakarta`), money as `bigint` in the instance currency's minor unit ≥ 0 (default whole Rupiah; [ADR-0009](adr/0009-instance-settings.md)), `date` for business dates, `created_by`/`updated_by` user references on every mutable financial record, soft cancellation through `voided_at` + `voided_reason` (never `DELETE`). Every mutation also writes an `audit_entries` row in the same transaction ([ADR-0004](adr/0004-audit-and-roles.md)).
 
 ## ERD
 
@@ -60,6 +60,12 @@ holds the owner's control totals and the one-time sign-off.
 Derived, never stored: effective program budget (initial + Σ posted revision deltas), effective allocation (initial + Σ posted de-allocation deltas), **carry-in for programs and allocations (Σ ledger receipts per entity and component)**, commitment lifecycle (`open` when settled = 0, `partially_settled` when 0 < settled < amount, `settled` when settled = amount; `voided` excludes it), remaining, unallocated budget, all flags. The `carry_in_capex` / `carry_in_opex` columns on programs and allocations are a **guarded cache**, not an independent input: the ledger service is their only writer and keeps them equal to the receipt sum. A recurring ops item's `carry_in_opex` is not part of that ledger: it is a typed in-place input (ADR-0006 §7), so it is corrected with the item in a closed year (ADR-0007 §2). **Corrected after close** is derived as well: it is the presence of a `correction` entry in `audit_entries` for that entity (ADR-0007 §6). A correction adds no column and no table — it is an in-place update of an existing plan record, audited under `correction` instead of `update`, and it never writes `close_snapshots`, `carry_over_entries` or the ledger-backed `carry_in_*` caches on programs and allocations. The archived date and reason of an archived strategic plan are derived the same way: from the `status_change` audit entry whose `after->>'status' = 'archived'` (ADR-0008 §8), with no column on the plan row.
 
 ## Tables
+
+### Instance configuration
+
+| Table | Key columns | Notes |
+| --- | --- | --- |
+| `instance_settings` | `id` (singleton `default`), `time_zone`, `locale`, `currency_code`, `minor_units`, `updated_by`, timestamps | Optional singleton ([ADR-0009](adr/0009-instance-settings.md)): no row means the defaults `Asia/Jakarta`, `id-ID`, `IDR`, 0 minor units, so a fresh installation behaves exactly as before. Every change is audited. Money columns are interpreted in the configured minor unit. |
 
 ### Identity and audit
 

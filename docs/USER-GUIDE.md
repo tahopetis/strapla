@@ -1254,6 +1254,30 @@ reordered / deactivated / reactivated*, with entity *Spend category*.
   revision (§3.9); otherwise document the problem and raise it with the engineering lead or as a
   GitHub issue.
 
+### 8.6 Instance settings
+
+**Administration → Instance settings** configures how this installation presents dates and money. It
+is instance-wide, not per user, and every change is audited.
+
+- **Time zone** — an IANA zone such as `Asia/Jakarta` or `America/New_York`. Every displayed date and
+  time uses it; stored timestamps stay UTC.
+- **Number locale** — controls grouping and the currency symbol, for example `id-ID` or `en-US`.
+- **Currency code** — the three-letter ISO 4217 code, for example `IDR` or `USD`.
+- **Minor units** — the currency's decimal places: 0 for whole Rupiah, 2 for dollar cents. Stored
+  amounts are integers in that unit; the money fields and the imports show the configured symbol and
+  name the unit in their hint.
+
+The validation refuses an unknown zone, locale or currency before saving, so a typo cannot break the
+pages. The defaults are the values the product shipped with (Jakarta, Indonesian Rupiah, no minor
+unit), and existing amounts stay valid under them.
+
+**Changing the currency or minor unit reinterprets every stored integer** — it does not convert the
+figures. Choose the currency before entering data; an instance that already holds data keeps its
+currency.
+
+Before the change, download or print any report you need for the record: reports and exports follow the
+new setting immediately after saving.
+
 ## 9. The annual cycle: checklist
 
 **Before the fiscal year**

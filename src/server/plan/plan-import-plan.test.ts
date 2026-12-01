@@ -367,8 +367,8 @@ describe('planPlanImport: strategic initiatives', () => {
     expect(envelope.errors).toEqual([
       {
         line: 2,
-        column: 'Capex envelope (Rp)',
-        message: 'Capex envelope (Rp) must be a whole, non-negative number.',
+        column: 'Capex envelope',
+        message: 'Capex envelope must be a whole, non-negative number.',
       },
     ]);
   });
@@ -661,8 +661,8 @@ describe('planPlanImport: annual programs', () => {
     expect(result.errors).toEqual([
       {
         line: 2,
-        column: 'Capex budget (Rp)',
-        message: 'Capex budget (Rp) must be a whole, non-negative number.',
+        column: 'Capex budget',
+        message: 'Capex budget must be a whole, non-negative number.',
       },
     ]);
   });
@@ -692,7 +692,7 @@ describe('planPlanImport: annual programs', () => {
 
     expect(result.plan).toBeUndefined();
     expect(result.errors.map((error) => [error.line, error.column])).toEqual([
-      [2, 'Capex budget (Rp)'],
+      [2, 'Capex budget'],
       [7, 'Name'],
     ]);
   });
@@ -882,9 +882,9 @@ describe('planPlanImport: projects', () => {
     expect(result.errors).toEqual([
       {
         line: 2,
-        column: 'Ijin prinsip approved amount (Rp)',
+        column: 'Ijin prinsip approved amount',
         message:
-          'Ijin prinsip approved amount (Rp) is required when any ijin prinsip field is filled.',
+          'Ijin prinsip approved amount is required when any ijin prinsip field is filled.',
       },
     ]);
   });
@@ -1019,8 +1019,8 @@ describe('planPlanImport: projects', () => {
     expect(result.errors).toEqual([
       {
         line: 2,
-        column: 'Full-life allocated budget (Rp)',
-        message: 'Full-life allocated budget (Rp) must be a whole, non-negative number.',
+        column: 'Full-life allocated budget',
+        message: 'Full-life allocated budget must be a whole, non-negative number.',
       },
     ]);
   });
@@ -1060,7 +1060,7 @@ describe('planPlanImport: projects', () => {
     expect(result.plan).toBeUndefined();
     expect(result.errors.map((error) => [error.line, error.column])).toEqual([
       [2, 'Code'],
-      [6, 'Ijin prinsip approved amount (Rp)'],
+      [6, 'Ijin prinsip approved amount'],
     ]);
   });
 });
@@ -1266,8 +1266,8 @@ describe('planPlanImport: project year allocations', () => {
     expect(result.errors).toEqual([
       {
         line: 2,
-        column: 'Opex allocation (Rp)',
-        message: 'Opex allocation (Rp) must be a whole, non-negative number.',
+        column: 'Opex allocation',
+        message: 'Opex allocation must be a whole, non-negative number.',
       },
     ]);
   });
@@ -1305,7 +1305,7 @@ describe('planPlanImport: project year allocations', () => {
     expect(result.plan).toBeUndefined();
     expect(result.errors.map((error) => [error.line, error.column])).toEqual([
       [2, 'Project code'],
-      [4, 'Opex allocation (Rp)'],
+      [4, 'Opex allocation'],
     ]);
   });
 });

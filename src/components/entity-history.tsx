@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { DEFAULT_INSTANCE_SETTINGS } from '@/domain/instance-settings';
 import { Card } from '@/components/ui';
 import { auditActionLabel } from '@/domain/audit-labels';
 
@@ -17,15 +18,17 @@ export interface HistoryEntry {
   actorName: string | null;
 }
 
-const dateFormatter = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Asia/Jakarta',
-  day: '2-digit',
-  month: '2-digit',
-  year: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-  hour12: false,
-});
+function dateFormatter(timeZone: string): Intl.DateTimeFormat {
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone,
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+}
 
 function formatJson(value: Record<string, unknown> | null): ReactNode {
   if (!value) return '—';
@@ -36,7 +39,14 @@ function formatJson(value: Record<string, unknown> | null): ReactNode {
   );
 }
 
-export function EntityHistory({ entries }: { entries: HistoryEntry[] }) {
+export function EntityHistory({
+  entries,
+  timeZone = DEFAULT_INSTANCE_SETTINGS.timeZone,
+}: {
+  entries: HistoryEntry[];
+  timeZone?: string;
+}) {
+  const formatter = dateFormatter(timeZone);
   return (
     <Card
       title="Change history"
@@ -60,7 +70,7 @@ export function EntityHistory({ entries }: { entries: HistoryEntry[] }) {
               {entries.map((history) => (
                 <tr key={history.entry.id}>
                   <td className="py-3 pr-4 whitespace-nowrap text-slate-600">
-                    {dateFormatter.format(history.entry.createdAt)}
+                    {formatter.format(history.entry.createdAt)}
                   </td>
                   <td className="py-3 pr-4 whitespace-nowrap">
                     {history.actorName ?? 'system'}

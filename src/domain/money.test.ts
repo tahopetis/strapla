@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { InstanceSettingsError, formatMoney, formatMoneySigned } from './instance-settings';
+import { formatMoney, formatMoneySigned } from './instance-settings';
 import {
   MoneyError,
   assertRupiah,
@@ -50,7 +50,7 @@ describe('formatMoneySigned', () => {
   });
 
   it('rejects unsafe integers', () => {
-    expect(() => formatMoneySigned(1.5)).toThrow(InstanceSettingsError);
+    expect(() => formatMoneySigned(1.5)).toThrow(MoneyError);
   });
 });
 

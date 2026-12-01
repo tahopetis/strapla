@@ -28,11 +28,11 @@ const DATA_SETS = [
   {
     id: 'strategic-initiatives',
     header:
-      'Code,Name,Owner,Objective,Capex envelope (Rp),Opex envelope (Rp),Prior program budget consumed — capex (Rp)',
+      'Code,Name,Owner,Objective,Capex envelope,Opex envelope,Prior program budget consumed — capex',
   },
   {
     id: 'annual-programs',
-    header: 'Code,Name,Strategic initiative code,Previous program code,Capex budget (Rp)',
+    header: 'Code,Name,Strategic initiative code,Previous program code,Capex budget',
   },
   {
     id: 'projects',

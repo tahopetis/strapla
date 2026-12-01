@@ -187,7 +187,7 @@ describe('registry columns through template and parser (#110)', () => {
       'Name',
       'Start fiscal year',
       'End fiscal year',
-      'Full-life allocated budget (Rp)',
+      'Full-life allocated budget',
       'Intended program code',
       ...columns.map((column) => column.label),
     ].join(',');
@@ -213,7 +213,7 @@ describe('registry columns through template and parser (#110)', () => {
     const parsed = await parsePlanImport({
       dataSet: 'annual-programs',
       bytes:
-        'Code,Name,Intended strategic initiative code,Capex budget (Rp),Opex budget (Rp)\r\nPRG-2028-001,Platform,SI-01,1000,0',
+        'Code,Name,Intended strategic initiative code,Capex budget,Opex budget\r\nPRG-2028-001,Platform,SI-01,1000,0',
       ownerColumns: columns,
     });
     expect(parsed.ok).toBe(true);

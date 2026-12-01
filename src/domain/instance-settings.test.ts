@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MoneyError } from './money';
 import {
   DEFAULT_INSTANCE_SETTINGS,
   InstanceSettingsError,
@@ -62,8 +63,8 @@ describe('configured currency', () => {
   });
 
   it('refuses negative or fractional stored amounts', () => {
-    expect(() => formatMoney(-1)).toThrow(InstanceSettingsError);
-    expect(() => formatMoney(1.5)).toThrow(InstanceSettingsError);
+    expect(() => formatMoney(-1)).toThrow(MoneyError);
+    expect(() => formatMoney(1.5)).toThrow(MoneyError);
   });
 });
 

@@ -596,7 +596,7 @@ describe('planImportAction: validate first', () => {
       ok: false,
       errors: [
         { line: 3, column: 'Code', message: 'Code is required.' },
-        { line: 5, column: 'Capex budget (Rp)', message: 'Capex budget (Rp) is required.' },
+        { line: 5, column: 'Capex budget', message: 'Capex budget is required.' },
       ],
     });
 
@@ -608,7 +608,7 @@ describe('planImportAction: validate first', () => {
       reference: 'LOAD-1',
       errors: [
         { line: 3, column: 'Code', message: 'Code is required.' },
-        { line: 5, column: 'Capex budget (Rp)', message: 'Capex budget (Rp) is required.' },
+        { line: 5, column: 'Capex budget', message: 'Capex budget is required.' },
       ],
     });
     expect(mocks.writePlanImport).not.toHaveBeenCalled();
@@ -629,8 +629,8 @@ describe('planImportAction: validate first', () => {
       errors: [
         {
           line: 2,
-          column: 'Capex budget (Rp)',
-          message: 'Capex budget (Rp) must be a whole, non-negative number.',
+          column: 'Capex budget',
+          message: 'Capex budget must be a whole, non-negative number.',
         },
       ],
     });

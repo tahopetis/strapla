@@ -713,4 +713,4 @@ export const instanceSettingsSchema = z.object({
     .regex(/^[0-3]$/, 'Minor units must be 0, 1, 2 or 3.'),
 });
 
-export type InstanceSettingsInput = z.infer<typeof instanceSettingsSchema>;
+export type InstanceSettingsFormInput = z.infer<typeof instanceSettingsSchema>;

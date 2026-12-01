@@ -151,7 +151,7 @@ describe('registry columns through template, parser and planner (W9)', () => {
       'Originating program code',
       'Start fiscal year',
       'End fiscal year',
-      'Full-life allocated budget (Rp)',
+      'Full-life allocated budget',
       ...columns.map((column) => column.label),
     ].join(',');
     const parsed = await parseOpeningImport({

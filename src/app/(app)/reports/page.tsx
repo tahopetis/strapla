@@ -57,7 +57,7 @@ export default function ReportsPage() {
       <Card title="Exports and print views" description="Every report carries the same table definitions on screen and in the exports.">
         <ul className="list-disc space-y-2 pl-5 text-sm text-slate-700">
           <li>CSV downloads for finance consolidation and spreadsheet working.</li>
-          <li>XLSX workbooks with one sheet per report table and raw Rupiah integers.</li>
+          <li>XLSX workbooks with one sheet per report table and raw integers in the instance currency&apos;s smallest unit.</li>
           <li>Print / PDF views that hide the application chrome and keep the tables intact.</li>
         </ul>
         <p className="mt-3 text-xs text-slate-500">

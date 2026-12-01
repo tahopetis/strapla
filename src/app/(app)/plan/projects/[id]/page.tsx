@@ -197,7 +197,7 @@ export default async function ProjectPage({
           customValues={allocationValues}
         />
 
-        <EntityHistory entries={history} />
+        <EntityHistory entries={history} timeZone={settings.timeZone} />
 
         {editable ? (
           <Card title="Cancel project" description="Cancellation keeps the record and its history; nothing is deleted.">

@@ -40,7 +40,7 @@ export function OpeningReconciliationForms({
           <thead>
             <tr>
               <Th>Control total</Th>
-              <Th>Spreadsheet total (Rp)</Th>
+              <Th>Spreadsheet total</Th>
               <Th>Strapla</Th>
             </tr>
           </thead>

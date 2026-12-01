@@ -6,11 +6,11 @@ import { parsePlanImport } from './parse';
 import { buildPlanCsvTemplate } from './template';
 
 const PROGRAM_HEADER =
-  'Code,Name,Intended strategic initiative code,Continuation program code,Capex budget (Rp),Opex budget (Rp),Notes';
+  'Code,Name,Intended strategic initiative code,Continuation program code,Capex budget,Opex budget,Notes';
 const PROJECT_HEADER =
-  'Code,Name,External reference,Owner,Description,Start fiscal year,End fiscal year,Full-life allocated budget (Rp),Submitted price (Rp),Final deal price (Rp),Intended program code,Ijin prinsip document number,Ijin prinsip document date,Ijin prinsip approved amount (Rp),Ijin prinsip approver,Ijin prinsip document link,Ijin prinsip notes';
+  'Code,Name,External reference,Owner,Description,Start fiscal year,End fiscal year,Full-life allocated budget,Submitted price,Final deal price,Intended program code,Ijin prinsip document number,Ijin prinsip document date,Ijin prinsip approved amount,Ijin prinsip approver,Ijin prinsip document link,Ijin prinsip notes';
 const ALLOCATION_HEADER =
-  'Project code,Capex allocation (Rp),Opex allocation (Rp),Notes';
+  'Project code,Capex allocation,Opex allocation,Notes';
 
 function parseCsv(csv: string, dataSet: PlanImportDataSetId = 'annual-programs') {
   return parsePlanImport({ dataSet, bytes: csv });
@@ -63,7 +63,7 @@ describe('parsePlanImport — a good CSV file', () => {
   it('matches columns by header, not by position', async () => {
     const result = await parseCsv(
       [
-        'Notes,Code,Opex budget (Rp),Name,Capex budget (Rp),Intended strategic initiative code',
+        'Notes,Code,Opex budget,Name,Capex budget,Intended strategic initiative code',
         'Draft,PRG-2028-001,400000000,Platform,1500000000,SI-01',
       ].join('\r\n'),
     );
@@ -138,12 +138,12 @@ describe('parsePlanImport — a good CSV file', () => {
 
     const errors = errorsOf(result);
     expect(errors).toHaveLength(1);
-    expect(errors[0]).toMatchObject({ line: 4, column: 'Capex budget (Rp)' });
+    expect(errors[0]).toMatchObject({ line: 4, column: 'Capex budget' });
   });
 
   it('fills columns that are absent from the file with null', async () => {
     const result = await parseCsv(
-      'Code,Name,Intended strategic initiative code,Capex budget (Rp),Opex budget (Rp)\r\nPRG-2028-001,Platform,SI-01,1000,250',
+      'Code,Name,Intended strategic initiative code,Capex budget,Opex budget\r\nPRG-2028-001,Platform,SI-01,1000,250',
     );
     expect(result.ok).toBe(true);
     if (!result.ok) return;
@@ -172,7 +172,7 @@ describe('parsePlanImport — a good CSV file', () => {
     );
 
     const errors = errorsOf(result);
-    expect(errors[0]).toMatchObject({ line: 7, column: 'Capex budget (Rp)' });
+    expect(errors[0]).toMatchObject({ line: 7, column: 'Capex budget' });
   });
 
   it('parses a header-only template as zero rows', async () => {
@@ -214,8 +214,8 @@ describe('parsePlanImport — unknown and missing columns', () => {
     const errors = errorsOf(await parseCsv('Code,Name\r\nPRG-2028-001,Platform'));
     expect(errors).toContainEqual({
       line: 1,
-      column: 'Capex budget (Rp)',
-      message: 'Missing required column "Capex budget (Rp)".',
+      column: 'Capex budget',
+      message: 'Missing required column "Capex budget".',
     });
     // The intended-parent hint is optional (#129): its absence is not a
     // file-level error, the wizard simply starts with no pre-selected parent.
@@ -261,20 +261,20 @@ describe('parsePlanImport — declared types', () => {
 
   it('rejects money values that are not whole, non-negative Rupiah', async () => {
     for (const [input, message] of [
-      ['abc', 'Capex budget (Rp) must be a whole, non-negative number (got "abc").'],
-      ['-5', 'Capex budget (Rp) must be a whole, non-negative number (got "-5").'],
-      ['1.5', 'Capex budget (Rp) must be a whole, non-negative number (got "1.5").'],
+      ['abc', 'Capex budget must be a whole, non-negative number (got "abc").'],
+      ['-5', 'Capex budget must be a whole, non-negative number (got "-5").'],
+      ['1.5', 'Capex budget must be a whole, non-negative number (got "1.5").'],
     ] as const) {
       const errors = errorsOf(
         await parseCsv(`${PROGRAM_HEADER}\r\nPRG-2028-001,Platform,SI-01,,${input},0,`),
       );
-      expect(errors).toContainEqual({ line: 2, column: 'Capex budget (Rp)', message });
+      expect(errors).toContainEqual({ line: 2, column: 'Capex budget', message });
     }
   });
 
   it('parses fiscal-year columns with the integer rule, not the money rule', async () => {
     const header =
-      'Code,Name,Start fiscal year,End fiscal year,Full-life allocated budget (Rp),Intended program code';
+      'Code,Name,Start fiscal year,End fiscal year,Full-life allocated budget,Intended program code';
     const result = await parsePlanImport({
       dataSet: 'projects',
       bytes: `${header}\r\nPRJ-2028-001,Core network,2028,2030,1000,PRG-2028-001`,
@@ -301,7 +301,7 @@ describe('parsePlanImport — declared types', () => {
 
   it('parses dates in ISO and Indonesian order, returning ISO', async () => {
     const header =
-      'Code,Name,Start fiscal year,End fiscal year,Full-life allocated budget (Rp),Intended program code,Ijin prinsip document date';
+      'Code,Name,Start fiscal year,End fiscal year,Full-life allocated budget,Intended program code,Ijin prinsip document date';
     for (const [input, expected] of [
       ['2028-01-15', '2028-01-15'],
       ['15/01/2028', '2028-01-15'],
@@ -318,7 +318,7 @@ describe('parsePlanImport — declared types', () => {
 
   it('rejects impossible or malformed dates with their line', async () => {
     const header =
-      'Code,Name,Start fiscal year,End fiscal year,Full-life allocated budget (Rp),Intended program code,Ijin prinsip document date';
+      'Code,Name,Start fiscal year,End fiscal year,Full-life allocated budget,Intended program code,Ijin prinsip document date';
     for (const input of ['2028-02-30', '31/02/2028', '2028-1-5', 'tomorrow', '2028-13-01']) {
       const errors = errorsOf(
         await parsePlanImport({
@@ -374,7 +374,7 @@ describe('parsePlanImport — XLSX', () => {
       'Name',
       'Start fiscal year',
       'End fiscal year',
-      'Full-life allocated budget (Rp)',
+      'Full-life allocated budget',
       'Intended program code',
       'Ijin prinsip document date',
     ]);
@@ -421,8 +421,8 @@ describe('parsePlanImport — XLSX', () => {
       'Code',
       'Name',
       'Intended strategic initiative code',
-      'Capex budget (Rp)',
-      'Opex budget (Rp)',
+      'Capex budget',
+      'Opex budget',
     ]);
     data.addRow(['PRG-2028-001', 'Platform', 'SI-01', 1000, 0]);
     data.addRow(['PRG-2028-002', 'Catalogue', 'SI-01', -5, 0]);
@@ -435,8 +435,8 @@ describe('parsePlanImport — XLSX', () => {
     expect(errors).toEqual([
       {
         line: 3,
-        column: 'Capex budget (Rp)',
-        message: 'Capex budget (Rp) must be a whole, non-negative number.',
+        column: 'Capex budget',
+        message: 'Capex budget must be a whole, non-negative number.',
       },
     ]);
   });
@@ -537,7 +537,7 @@ describe('parsePlanImport — owner-added columns, template round trip', () => {
 
   it('leaves a missing required registry-column value to the planner instead of rejecting the file', async () => {
     const header =
-      'Code,Name,Start fiscal year,End fiscal year,Full-life allocated budget (Rp),Intended program code';
+      'Code,Name,Start fiscal year,End fiscal year,Full-life allocated budget,Intended program code';
     const result = await parsePlanImport({
       dataSet: 'projects',
       bytes: `${header}\r\nPRJ-2028-001,Core network,2028,2030,1000,PRG-2028-001`,

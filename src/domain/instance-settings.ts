@@ -13,6 +13,8 @@
  * keeps every integer written before this change exactly valid: whole Rupiah.
  */
 
+import { MoneyError, assertRupiah } from './money';
+
 export interface InstanceSettings {
   /** IANA time zone, for example `Asia/Jakarta`. */
   timeZone: string;
@@ -146,8 +148,12 @@ export function formatMoney(
   value: number,
   settings: InstanceSettings = DEFAULT_INSTANCE_SETTINGS,
 ): string {
-  assertSafeAmount(value);
-  return plainSpaces(new Intl.NumberFormat(settings.locale, moneyFormatOptions(settings)).format(scale(value, settings)));
+  assertRupiah(value);
+  return plainSpaces(
+    new Intl.NumberFormat(settings.locale, moneyFormatOptions(settings)).format(
+      value / 10 ** settings.minorUnits,
+    ),
+  );
 }
 
 /** Format an amount that may be negative (a computed over-allocation, a revision delta). */
@@ -156,9 +162,13 @@ export function formatMoneySigned(
   settings: InstanceSettings = DEFAULT_INSTANCE_SETTINGS,
 ): string {
   if (!Number.isSafeInteger(value)) {
-    throw new InstanceSettingsError(`amount must be a safe integer (got ${value})`);
+    throw new MoneyError(`amount must be a safe integer (got ${value})`);
   }
-  return plainSpaces(new Intl.NumberFormat(settings.locale, moneyFormatOptions(settings)).format(value / 10 ** settings.minorUnits));
+  return plainSpaces(
+    new Intl.NumberFormat(settings.locale, moneyFormatOptions(settings)).format(
+      value / 10 ** settings.minorUnits,
+    ),
+  );
 }
 
 function moneyFormatOptions(settings: InstanceSettings): Intl.NumberFormatOptions {
@@ -168,18 +178,6 @@ function moneyFormatOptions(settings: InstanceSettings): Intl.NumberFormatOption
     minimumFractionDigits: settings.minorUnits,
     maximumFractionDigits: settings.minorUnits,
   };
-}
-
-function scale(value: number, settings: InstanceSettings): number {
-  return value / 10 ** settings.minorUnits;
-}
-
-function assertSafeAmount(value: number): void {
-  if (!Number.isSafeInteger(value) || value < 0) {
-    throw new InstanceSettingsError(
-      `amount must be a non-negative safe integer in minor units (got ${value})`,
-    );
-  }
 }
 
 /**

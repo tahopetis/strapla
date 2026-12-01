@@ -566,7 +566,7 @@ export function CloseYearForm({
           </p>
           {hasInvalid ? (
             <p role="alert" className="mt-2 text-xs text-red-700">
-              Every carry-over field needs a whole Rupiah amount; enter 0 for none. A blank or non-numeric
+              Every carry-over field needs an amount in the currency&apos;s smallest unit; enter 0 for none. A blank or non-numeric
               field blocks the close.
             </p>
           ) : null}
