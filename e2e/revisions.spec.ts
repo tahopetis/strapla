@@ -290,13 +290,9 @@ test('imports a draft fiscal year\'s plan data through the three templates @t2',
   // carries the continuation link its template column named, validated against
   // the earlier-year program of the same initiative.
   await page.goto(annualPlanUrl);
+  await expect(rowByText(page, `${IMPORTED_PROGRAM.code} · ${IMPORTED_PROGRAM.name}`)).toBeVisible();
   await expect(
-    page.getByRole('heading', { name: `${IMPORTED_PROGRAM.code} · ${IMPORTED_PROGRAM.name}` }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole('heading', {
-      name: `${IMPORTED_SECOND_PROGRAM.code} · ${IMPORTED_SECOND_PROGRAM.name}`,
-    }),
+    rowByText(page, `${IMPORTED_SECOND_PROGRAM.code} · ${IMPORTED_SECOND_PROGRAM.name}`),
   ).toBeVisible();
   await expect(page.getByText(IMPORT_CONTINUATION_LABEL)).toBeVisible();
 

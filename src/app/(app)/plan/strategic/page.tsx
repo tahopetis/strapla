@@ -12,7 +12,7 @@ import {
   TextField,
 } from '@/components/form';
 import { Modal, ModalCloseButton } from '@/components/modal';
-import { PlanActivationFooter } from '@/components/plan/plan-activation-footer';
+import { PlanActivationFooter, type PlanActivation } from '@/components/plan/plan-activation-footer';
 import { PlanHeaderActions } from '@/components/plan/plan-header-actions';
 import { PlanNav } from '@/components/plan-nav';
 import {
@@ -30,7 +30,6 @@ import {
 import type { StrategicPlan } from '@/db/schema';
 import { latestPlanEndYear } from '@/domain/plan';
 import type { CustomFieldDefinition, CustomFieldValues } from '@/domain/custom-fields';
-import type { FormAction } from '@/lib/form-state';
 import type { InitiativeEnvelopeRow } from '@/server/plan/queries';
 import {
   getCurrentStrategicPlan,
@@ -54,12 +53,6 @@ export const metadata: Metadata = { title: 'Strategic plan' };
 /** One header per column in the initiatives register below. */
 const INITIATIVE_COLUMNS = 11;
 
-interface Activation {
-  action: FormAction;
-  id: string;
-  label: string;
-  hint?: string;
-}
 
 export default async function StrategicPlanPage({
   searchParams,
@@ -266,7 +259,7 @@ function InitiativesSection({
   editable: boolean;
   customFields: readonly CustomFieldDefinition[];
   customValues: Map<string, CustomFieldValues>;
-  activation?: Activation;
+  activation?: PlanActivation;
 }) {
   const missingSplit = rows.some(
     (row) =>
@@ -358,14 +351,23 @@ function InitiativesSection({
           </Table>
           {missingSplit ? (
             <p className="mt-4 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-              An initiative with no capex/opex envelope split yet is not carried over
-              automatically: set both component envelopes (and both prior consumed figures)
-              in its edit form.
+              {editable
+                ? 'An initiative with no capex/opex envelope split yet is not carried over automatically: set both component envelopes (and both prior consumed figures) in its edit form.'
+                : 'An initiative has no capex/opex envelope split yet; the archived plan keeps the recorded figures as they were.'}
             </p>
           ) : null}
         </>
       )}
     </Card>
+  );
+}
+
+/** A money body cell; a headroom overrun is marked in red. */
+function MoneyCell({ value, over = false }: { value: number; over?: boolean }) {
+  return (
+    <Td className={`whitespace-nowrap ${over ? 'text-red-700' : ''}`}>
+      <Money value={value} />
+    </Td>
   );
 }
 
@@ -397,30 +399,14 @@ function InitiativeRow({
             <p className="mt-1 text-slate-600">{initiative.objective}</p>
           ) : null}
         </Td>
-        <Td className="whitespace-nowrap">
-          <Money value={initiative.envelopeCapex} />
-        </Td>
-        <Td className="whitespace-nowrap">
-          <Money value={initiative.priorProgramBudgetUsedCapex} />
-        </Td>
-        <Td className="whitespace-nowrap">
-          <Money value={programCapex} />
-        </Td>
-        <Td className={`whitespace-nowrap ${capex.over ? 'text-red-700' : ''}`}>
-          <Money value={capex.remaining} />
-        </Td>
-        <Td className="whitespace-nowrap">
-          <Money value={initiative.envelopeOpex} />
-        </Td>
-        <Td className="whitespace-nowrap">
-          <Money value={initiative.priorProgramBudgetUsedOpex} />
-        </Td>
-        <Td className="whitespace-nowrap">
-          <Money value={programOpex} />
-        </Td>
-        <Td className={`whitespace-nowrap ${opex.over ? 'text-red-700' : ''}`}>
-          <Money value={opex.remaining} />
-        </Td>
+        <MoneyCell value={initiative.envelopeCapex} />
+        <MoneyCell value={initiative.priorProgramBudgetUsedCapex} />
+        <MoneyCell value={programCapex} />
+        <MoneyCell value={capex.remaining} over={capex.over} />
+        <MoneyCell value={initiative.envelopeOpex} />
+        <MoneyCell value={initiative.priorProgramBudgetUsedOpex} />
+        <MoneyCell value={programOpex} />
+        <MoneyCell value={opex.remaining} over={opex.over} />
         <Td>
           <Badge tone={check.over ? 'danger' : 'success'}>
             {check.over ? 'Over envelope' : 'Within envelope'}

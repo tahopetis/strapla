@@ -1,7 +1,7 @@
 'use client';
 
 import { Form, HiddenField, SubmitButton, TextField, useFieldState } from '@/components/form';
-import { Money } from '@/components/ui';
+import { Money, Table, Td, Th } from '@/components/ui';
 import {
   saveOpeningReconciliationAction,
   signOffOpeningBalancesAction,
@@ -36,22 +36,20 @@ export function OpeningReconciliationForms({
     <div className="mt-5 space-y-5">
       <Form action={saveOpeningReconciliationAction} className="space-y-4">
         <HiddenField name="planId" value={planId} />
-        <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-slate-200 text-sm">
-            <thead>
-              <tr className="text-left text-xs uppercase tracking-wide text-slate-500">
-                <th className="py-2 pr-4">Control total</th>
-                <th className="py-2 pr-4">Spreadsheet total (Rp)</th>
-                <th className="py-2">Strapla</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {fields.map((field) => (
-                <ControlTotalRow key={field.name} field={field} initialValue={initialValues?.[field.name]} />
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Table>
+          <thead>
+            <tr>
+              <Th>Control total</Th>
+              <Th>Spreadsheet total (Rp)</Th>
+              <Th>Strapla</Th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {fields.map((field) => (
+              <ControlTotalRow key={field.name} field={field} initialValue={initialValues?.[field.name]} />
+            ))}
+          </tbody>
+        </Table>
         <TextField
           label="Reason for change"
           name="reason"
@@ -99,8 +97,8 @@ function ControlTotalRow({
 
   return (
     <tr>
-      <td className="py-2 pr-4">{field.label}</td>
-      <td className="py-2 pr-4">
+      <Td>{field.label}</Td>
+      <Td>
         <input
           name={field.name}
           inputMode="numeric"
@@ -116,10 +114,10 @@ function ControlTotalRow({
             {error}
           </span>
         ) : null}
-      </td>
-      <td className="py-2 whitespace-nowrap">
+      </Td>
+      <Td className="whitespace-nowrap">
         <Money value={field.app} />
-      </td>
+      </Td>
     </tr>
   );
 }

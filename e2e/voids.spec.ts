@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { openDialog, rowByText } from './support/dialogs';
+import { openDialog, rowByText, rowCell } from './support/dialogs';
 import { rp } from './support/money';
 import { createProgramFixture } from './support/programs';
 import { createProject } from './support/projects';
@@ -111,12 +111,6 @@ const cardValue = (page: Page, cardTitle: string, dtLabel: string) =>
     .locator('dl > div')
     .filter({ has: page.locator('dt', { hasText: dtLabel }) })
     .locator('dd');
-
-/**
- * One cell of the annual plan's programs register row. The columns are
- * Program | Capex available | Capex allocated | Capex unallocated | …
- */
-const rowCell = (row: Locator, column: number): Locator => row.getByRole('cell').nth(column);
 
 /** The dd that follows one dt, inside one already-scoped section. */
 const valueIn = (section: Locator, dtLabel: string) =>

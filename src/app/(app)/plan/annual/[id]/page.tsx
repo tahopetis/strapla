@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { CustomFieldInputs, CustomFieldsPanel } from '@/components/custom-fields';
 import { ConfirmDialog } from '@/components/confirm-dialog';
-import { PlanActivationFooter } from '@/components/plan/plan-activation-footer';
+import { PlanActivationFooter, type PlanActivation } from '@/components/plan/plan-activation-footer';
 import { PlanHeaderActions } from '@/components/plan/plan-header-actions';
 import {
   Form,
@@ -35,7 +35,6 @@ import {
 import type { CustomFieldDefinition, CustomFieldValues } from '@/domain/custom-fields';
 import { CORRECTED_AFTER_CLOSE_LABEL } from '@/domain/corrections';
 import { formatDate } from '@/lib/format';
-import type { FormAction } from '@/lib/form-state';
 import { isRecordId } from '@/lib/record-id';
 import type { AnnualPlanDetail, ProgramRow } from '@/server/plan/annual-queries';
 import { getAnnualPlanDetail } from '@/server/plan/annual-queries';
@@ -59,12 +58,6 @@ const PROGRAM_COLUMNS = 10;
 const CORRECTION_BANNER =
   'This fiscal year is closed. Saving is recorded as a correction after close, and the close snapshot does not change.';
 
-interface Activation {
-  action: FormAction;
-  id: string;
-  label: string;
-  hint?: string;
-}
 
 export default async function AnnualPlanPage({
   params,
@@ -309,7 +302,7 @@ function ProgramsSection({
   correctedRecords: ReadonlySet<string>;
   customFields: readonly CustomFieldDefinition[];
   customValues: Map<string, CustomFieldValues>;
-  activation?: Activation;
+  activation?: PlanActivation;
 }) {
   return (
     <Card
@@ -482,7 +475,7 @@ function ProgramRegisterRow({
             {row.siCode} · {row.siName}
           </p>
           {row.continuationLabel ? (
-            <p className="text-slate-600">Continues {row.continuationLabel}</p>
+            <p className="text-slate-600">Continues program {row.continuationLabel}.</p>
           ) : null}
           {program.notes ? <p className="mt-1 text-slate-600">{program.notes}</p> : null}
           {corrected ? (
@@ -572,7 +565,7 @@ function ProgramRegisterRow({
               <Modal
                 triggerLabel="Correct record"
                 title="Correct program"
-                description={CORRECTION_BANNER}
+                notice={CORRECTION_BANNER}
                 className="max-w-2xl"
               >
                 <ProgramEditForm

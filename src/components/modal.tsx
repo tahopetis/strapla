@@ -13,11 +13,10 @@ import {
 import { secondaryButtonClass } from './ui';
 
 /**
- * Native `<dialog>` shell for add and edit forms. It generalizes the mechanics
- * of `ConfirmDialog` (showModal, labelled title, a body that remounts on close
- * so a cancelled form cannot leave stale errors behind) without deciding what
- * the body is: the caller passes a `Form` and its fields, and can put
- * `ModalCloseButton` next to the submit button.
+ * Native `<dialog>` shell for add and edit forms. The caller passes a `Form`
+ * and its fields and can put `ModalCloseButton` next to the submit button;
+ * `ConfirmDialog` stays the narrow, always-mounted dialog for destructive
+ * confirmations.
  *
  * The dialog is mounted only while it is open. That keeps the form out of the
  * DOM until the trigger is pressed, which is what makes a read-only page
@@ -31,6 +30,7 @@ export function Modal({
   triggerClassName,
   title,
   description,
+  notice,
   children,
   className = 'max-w-2xl',
 }: {
@@ -39,6 +39,8 @@ export function Modal({
   triggerClassName?: string;
   title: string;
   description?: ReactNode;
+  /** A callout between the header and the body, such as a closed-year banner. */
+  notice?: ReactNode;
   children: ReactNode;
   /** Dialog width; defaults to `max-w-2xl`. */
   className?: string;
@@ -52,7 +54,13 @@ export function Modal({
         {triggerLabel}
       </button>
       {open ? (
-        <ModalDialog title={title} description={description} onClose={close} className={className}>
+        <ModalDialog
+          title={title}
+          description={description}
+          notice={notice}
+          onClose={close}
+          className={className}
+        >
           {children}
         </ModalDialog>
       ) : null}
@@ -63,12 +71,14 @@ export function Modal({
 function ModalDialog({
   title,
   description,
+  notice,
   onClose,
   children,
   className,
 }: {
   title: string;
   description?: ReactNode;
+  notice?: ReactNode;
   onClose: () => void;
   children: ReactNode;
   className: string;
@@ -111,6 +121,11 @@ function ModalDialog({
           ×
         </button>
       </header>
+      {notice ? (
+        <div className="border-b border-amber-200 bg-amber-50 px-5 py-3 text-sm text-amber-900">
+          {notice}
+        </div>
+      ) : null}
       <div className="max-h-[75vh] overflow-y-auto px-5 py-4">
         <ModalCloseContext.Provider value={close}>{children}</ModalCloseContext.Provider>
       </div>

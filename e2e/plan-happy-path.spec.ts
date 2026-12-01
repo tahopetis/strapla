@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import ExcelJS from 'exceljs';
 import { assertEmptyStates } from './support/empty-states';
 import { withSql } from './support/db';
-import { openDialog, rowByText } from './support/dialogs';
+import { openDialog, rowByText, rowCell } from './support/dialogs';
 import { activatePlan } from './support/plan-views';
 
 /**
@@ -329,8 +329,8 @@ test('builds and reconciles the FY2027 plan end to end @t1', async ({ page }) =>
   await expect(
     page.getByRole('columnheader', { name: 'Capex allocated', exact: true }),
   ).toBeVisible();
-  await expect(programRow.getByText('Rp 500.000.000')).toBeVisible();
-  await expect(programRow.getByText('Rp 700.000.000')).toBeVisible();
+  await expect(rowCell(programRow, 2)).toHaveText('Rp 500.000.000');
+  await expect(rowCell(programRow, 3)).toHaveText('Rp 700.000.000');
 
   // ------------------------- post-close settlement fixture (#98)
   // The dedicated FY2027 program was created while the plan was a draft. This
@@ -1175,7 +1175,7 @@ test('builds and reconciles the FY2027 plan end to end @t1', async ({ page }) =>
   // The row states its continuation instead of a per-program card heading.
   await expect(
     rowByText(page, 'PRG-2028-001 · Workplace Modernisation 2028'),
-  ).toContainText('Continues PRG-2027-001 · Workplace Modernisation 2027');
+  ).toContainText('Continues program PRG-2027-001 · Workplace Modernisation 2027');
 
   // The FY2028 leg of the post-close project: its second allocation, still
   // before the FY2027 close below (the open-year allocation is created while

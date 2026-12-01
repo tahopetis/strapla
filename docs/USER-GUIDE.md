@@ -898,7 +898,7 @@ rule.
 **How to correct a record.** Where it happens: open the record — the annual plan page for a program or a
 recurring ops item, the project page for the project or its ijin prinsip, the allocation page for a
 project year allocation or a commitment, or the recurring ops item page for its commitments. On a closed
-year the edit form is not shown; press **Correct record** to open the correction dialog. The form
+year the edit form is not shown; press **Correct record** to reveal the correction form. The form
 appears under a banner:
 
 > This fiscal year is closed. Saving is recorded as a correction after close, and the close snapshot
@@ -907,7 +907,7 @@ appears under a banner:
 Change the figures, give the **Reason for change** and save. The form is the same one an open year
 shows, so a closed year gets no different fields and no weaker validation. In a draft or active year the
 usual edit form is shown directly under the ordinary rules, and the **Correct record** button does not
-appear. If you open the form by mistake, **Cancel** closes the dialog without saving anything.
+appear. If you open the form by mistake, **Cancel** closes it without saving anything.
 
 - **The reason is mandatory and is the whole ceremony.** There is no typed confirmation and no second
   prompt; the reason is what the history and the audit trail show. A blank reason is refused — the

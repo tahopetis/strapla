@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { openRowDialog, rowByText } from './support/dialogs';
+import { openRowDialog, rowByText, rowCell } from './support/dialogs';
 import { rp } from './support/money';
 
 /**
@@ -82,12 +82,6 @@ const ALLOCATION_REMAINING = ALLOCATION_CAPEX_CORRECTED - OPEN_COMMITMENT;
 /** The `<section>` a Card renders, found by its heading, so page copy cannot match. */
 const cardByHeading = (page: Page, name: string): Locator =>
   page.locator('section').filter({ has: page.getByRole('heading', { name, exact: true }) });
-
-/**
- * One cell of the annual plan's programs register row. The columns are
- * Program | Capex available | Capex allocated | Capex unallocated | …
- */
-const rowCell = (row: Locator, column: number): Locator => row.getByRole('cell').nth(column);
 
 const openClosedAnnualPlan = async (page: Page): Promise<void> => {
   await page.goto('/plan/annual');

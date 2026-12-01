@@ -27,3 +27,8 @@ export async function openRowDialog(
 export function rowByText(page: Page, text: string | RegExp): Locator {
   return page.locator('tbody tr').filter({ hasText: text });
 }
+
+/** One cell of a register row, 0-based (the primary cell is 0). */
+export function rowCell(row: Locator, column: number): Locator {
+  return row.getByRole('cell').nth(column);
+}

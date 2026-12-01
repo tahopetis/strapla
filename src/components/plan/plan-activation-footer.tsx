@@ -3,6 +3,14 @@ import type { FormAction } from '@/lib/form-state';
 
 const ACTIVATION_PENDING_LABEL = 'Activating…';
 
+export interface PlanActivation {
+  action: FormAction;
+  /** Submitted as `id`, the key both activation actions expect. */
+  id: string;
+  label: string;
+  hint?: string;
+}
+
 /**
  * The activation form as a strip attached to the register it freezes: the card
  * footer below the table, full width, shown only while a draft plan can be
@@ -10,18 +18,7 @@ const ACTIVATION_PENDING_LABEL = 'Activating…';
  * used, so the audit entry is unchanged and a refused submission keeps the
  * typed reason under an inline error.
  */
-export function PlanActivationFooter({
-  action,
-  id,
-  label,
-  hint,
-}: {
-  action: FormAction;
-  /** Submitted as `id`, the key both activation actions expect. */
-  id: string;
-  label: string;
-  hint?: string;
-}) {
+export function PlanActivationFooter({ action, id, label, hint }: PlanActivation) {
   return (
     <div role="group" aria-label="Plan activation">
       <Form action={action} className="flex flex-wrap items-end gap-3">
