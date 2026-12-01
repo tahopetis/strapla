@@ -90,6 +90,23 @@ export default async function AdminPage() {
           </p>
         </Card>
 
+
+        <Card
+          title="Instance settings"
+          description="The time zone and currency every page, report and export renders in."
+          actions={<Badge>instance</Badge>}
+        >
+          <p className="text-sm text-slate-700">
+            A self-hosted installation configures its time zone, locale and currency here instead of
+            editing source. The defaults keep the existing whole-Rupiah data exactly valid.
+          </p>
+          <p className="mt-4 text-sm">
+            <Link href="/admin/settings" className={linkClass}>
+              Open instance settings
+            </Link>
+          </p>
+        </Card>
+
         <Card title="Signed in as" description="Your session details.">
           <dl className="grid gap-2 text-sm sm:grid-cols-2">
             <div>
