@@ -177,7 +177,7 @@ async function createAnnualPlan(
   }
   if (!planContainsFiscalYear(strategicPlan, input.fiscalYear)) {
     throw new FormError(
-      `Fiscal year ${input.fiscalYear} is outside the plan horizon (${strategicPlan.startFiscalYear}–${strategicPlan.endFiscalYear}).`,
+      `Fiscal year ${input.fiscalYear} is not within the plan horizon (${strategicPlan.startFiscalYear}–${strategicPlan.endFiscalYear}).`,
     );
   }
 

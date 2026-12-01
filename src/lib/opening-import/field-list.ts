@@ -135,7 +135,7 @@ const STRATEGIC_INITIATIVE_FIELDS: readonly OpeningField[] = [
     type: NUMBER,
     required: false,
     description:
-      'Opening balance: capex program budget already consumed before the first in-app fiscal year.',
+      'Opening balance: capex program budget already consumed in earlier fiscal years.',
     example: '2200000000',
   },
   {
@@ -144,7 +144,7 @@ const STRATEGIC_INITIATIVE_FIELDS: readonly OpeningField[] = [
     type: NUMBER,
     required: false,
     description:
-      'Opening balance: opex program budget already consumed before the first in-app fiscal year.',
+      'Opening balance: opex program budget already consumed in earlier fiscal years.',
     example: '1050000000',
   },
   {
@@ -153,7 +153,7 @@ const STRATEGIC_INITIATIVE_FIELDS: readonly OpeningField[] = [
     type: TEXT,
     required: false,
     description: 'Free notes for the initiative.',
-    example: 'Signed off with the FY2026 close.',
+    example: 'Signed off with the prior-year close.',
   },
 ];
 

@@ -536,7 +536,7 @@ export function CloseYearForm({
         )}
       </Card>
 
-      <Card title="Approval and close" description="Closing is irreversible: there is no reopen in v1 (charter §6.7).">
+      <Card title="Approval and close" description="Closing is irreversible: a closed year cannot be reopened.">
         <section
           aria-label="Carry-over totals preview"
           className="mb-5 rounded border border-slate-200 bg-slate-50 px-4 py-3 text-sm"

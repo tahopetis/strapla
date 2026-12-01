@@ -621,7 +621,7 @@ describe('closeFiscalYearAction final close', () => {
 
     expect(state.status).toBe('error');
     expect(state.message).toContain(
-      'The FY2028 annual plan does not exist yet; create it before closing.',
+      'The FY2028 annual plan does not exist yet; create it, then close.',
     );
     expect(mocks.getDb).not.toHaveBeenCalled();
   });

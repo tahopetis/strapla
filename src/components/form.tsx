@@ -386,7 +386,7 @@ export function ReasonField({ name = 'reason', hint }: { name?: string; hint?: R
       name={name}
       required
       rows={2}
-      hint={hint ?? 'Required: recorded in the audit trail (ADR-0004).'}
+      hint={hint ?? 'Required: recorded in the audit trail.'}
     />
   );
 }

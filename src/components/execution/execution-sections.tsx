@@ -183,8 +183,8 @@ export function FundingSummaryCard({
       description={description}
       actions={
         <div className="flex flex-wrap gap-1">
-          {totals.br11Capex ? <Badge tone="danger">capex spend above commitment (BR-11)</Badge> : null}
-          {totals.br11Opex ? <Badge tone="danger">opex spend above commitment (BR-11)</Badge> : null}
+          {totals.br11Capex ? <Badge tone="danger">capex spend above commitment</Badge> : null}
+          {totals.br11Opex ? <Badge tone="danger">opex spend above commitment</Badge> : null}
         </div>
       }
     >
@@ -254,11 +254,11 @@ export function FundingSummaryCard({
         ) : null}
       </dl>
       <p className="mt-4 text-xs text-slate-500">
-        Remaining = allocation + carry-in − open commitments − current-year spend, per component
-        (ADR-0003 §3). Cross-year settlement portions and prior-year opening payments do not reduce the
+        Remaining = allocation + carry-in − open commitments − current-year spend, per component.
+        Cross-year settlement portions and prior-year opening payments do not reduce the
         current year; a closed-year portion is either charged to the current year (counts as
-        current-year spend) or reserved in its closed year, chosen per transaction. BR-11 warns when
-        current-year spend exceeds the year&apos;s commitments.
+        current-year spend) or reserved in its closed year, chosen per transaction. Spend above the
+        year&apos;s commitments is flagged.
       </p>
     </Card>
   );
@@ -303,7 +303,7 @@ export function CommitmentsSection({
       </div>
       <p className="text-sm text-slate-600">
         Purchase orders and contract milestones. A commitment is open until spend settles it; open
-        commitments reduce the available budget but are not carry-over (charter §6.7).
+        commitments reduce the available budget but are not carry-over.
       </p>
 
       {editable ? (

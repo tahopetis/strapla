@@ -64,9 +64,10 @@ export default async function ProjectRegisterReportPage({
       )}
     >
       <ReportNote>
-        Lifetime commitments = opening committed + in-app commitment entries; spent to date = opening spend +
-        in-app spend entries (ADR-0003). Prior-year opening payments settle pre-app commitments and are shown
-        separately. Flags are from the funding flag engine (ADR-0003 §6) and never block entry.
+        Lifetime commitments = opening committed + commitment entries recorded in the app; spent to date =
+        opening spend + spend entries recorded in the app. Prior-year opening payments settle commitments
+        made before the app and are shown separately. Flags come from the funding flag engine and never
+        block entry.
       </ReportNote>
 
       {fields.length > 0 ? (

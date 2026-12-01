@@ -49,7 +49,7 @@ export default async function AuditTrailPage({
     <div>
       <PageHeader
         title="Audit trail"
-        description="Append-only record of every change: actor, action, entity, before/after values and reason (ADR-0004)."
+        description="Append-only record of every change: actor, action, entity, before/after values and reason."
         actions={
           <div className="flex items-center gap-4">
             <Link

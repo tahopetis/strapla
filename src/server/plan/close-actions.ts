@@ -65,7 +65,7 @@ function requireConfirmation(confirmation: string, fiscalYear: number): void {
 function requireCarryTarget(plan: AnnualPlan | null, fiscalYear: number): AnnualPlan {
   if (!plan) {
     throw new FormError(
-      `The FY${fiscalYear + 1} annual plan does not exist yet; create it before closing.`,
+      `The FY${fiscalYear + 1} annual plan does not exist yet; create it, then close.`,
     );
   }
   return plan;

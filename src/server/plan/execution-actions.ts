@@ -161,7 +161,7 @@ function requireSpendLifecycle(context: ParentContext): void {
 
 function requireComponentAllowed(context: ParentContext, component: 'capex' | 'opex'): void {
   if (context.kind === 'recurring' && component !== 'opex') {
-    throw new FormError('Recurring ops items are opex only (BR-12).');
+    throw new FormError('Recurring ops items are opex only.');
   }
 }
 

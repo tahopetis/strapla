@@ -343,7 +343,7 @@ export default async function CloseYearPage({
         <div className="space-y-6">
           <Card
             title="Close review"
-            description="Review what remains, decide the carry-over per component, and record the approval reference. Open commitments are not carried: they remain commitments (charter §6.7). Anything not carried needs a reason — the close records it in the snapshot."
+            description="Review what remains, decide the carry-over per component, and record the approval reference. Open commitments are not carried: they remain commitments. Anything not carried needs a reason — the close records it in the snapshot."
           >
             <div className="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
               <div>

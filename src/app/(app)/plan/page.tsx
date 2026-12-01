@@ -84,7 +84,7 @@ export default async function PlanOverviewPage() {
 
         <Card
           title="Five-year envelope"
-          description="Envelope versus prior program budget consumed plus in-app program budgets, per component (BR-2). Capex and opex never share headroom, and a flag never blocks entry."
+          description="Envelope versus prior program budget consumed plus in-app program budgets, per component. Capex and opex never share headroom, and a flag never blocks entry."
           actions={
             envelope.over ? (
               <Badge tone="danger">Over an envelope</Badge>

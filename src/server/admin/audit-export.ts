@@ -13,7 +13,7 @@ export async function buildAuditDocument(filters: AuditFilters): Promise<ExportD
 
   return {
     title: 'Audit trail',
-    subtitle: 'Strapla — append-only change log (ADR-0004)',
+    subtitle: 'Strapla — append-only change log',
     generatedAt: new Date(),
     note: `Filters: ${filterParts.length > 0 ? filterParts.join(' · ') : 'none'}. Showing ${entries.length} entries (latest first, max 5000).`,
     tables: [

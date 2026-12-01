@@ -276,7 +276,7 @@ export default async function DashboardPage() {
       <section className="grid gap-6 lg:grid-cols-2">
         <Card
           title="Plan versus execution"
-          description="Effective budget plus carry-in, per component; remaining follows ADR-0003 (open commitments are not carry-over)."
+          description="Effective budget plus carry-in, per component; remaining excludes open commitments, which are not carry-over."
         >
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-slate-200 text-sm">

@@ -58,6 +58,8 @@ interface AllowlistDocument {
 interface CopyValue {
   value: string;
   lineAt: (offset: number) => number;
+  /** A template-expression view used only by the interpolation rules. */
+  interpolation?: boolean;
 }
 
 interface Reference {
@@ -113,6 +115,29 @@ const FISCAL_YEAR_CONTEXT = [
   /\b(?:19|20)\d{2}\s+(?:annual\s+plan|fiscal\s+year|plan|horizon)\b/gi,
 ];
 const REFERENCE = /\b(?:ADR-\d{4}|BR-\d+)\b/g;
+/** Document citations: a section marker or the internal charter's name. */
+const SECTION_CITATION = /§/g;
+const CHARTER = /\bcharter\b/gi;
+/**
+ * Narrative-history phrasing: copy that explains how this deployment was
+ * migrated into the app instead of describing the product. Domain terms such as
+ * opening balance, ledger or carry-over receipt are deliberately absent.
+ */
+const NARRATIVE_HISTORY = [
+  /\b(?:go-live|pre-app)\b/gi,
+  /\b(?:manually outside|outside the app)\b/gi,
+  /\bfirst in-app fiscal year\b/gi,
+  /\b(?:legacy|migrated) (?:data|figures|records|spreadsheets?)\b/gi,
+];
+/**
+ * Narrative history hidden behind an interpolated year. A dynamic label such as
+ * `FY${fiscalYear} annual plan` is legitimate; `the FY${priorYear} bridge from
+ * the spreadsheets` is the deployment story the guard must catch.
+ */
+const NARRATIVE_WITH_INTERPOLATION =
+  /\b(?:first|before|outside|manually|legacy|migrated|go-live|in-app|pre-app|signed-off|bridge|spreadsheets?|deployment|since)\b/i;
+/** The interpolation must still be about a year for the narrative rule to bite. */
+const INTERPOLATED_YEAR_CONTEXT = /\b(?:FY|fiscal\s+year|year|horizon)\b/i;
 
 function isNonCopyAttribute(name: string): boolean {
   if (NON_COPY_ATTRIBUTES.has(name)) return true;
@@ -139,7 +164,13 @@ function isNonCopyLiteral(node: ts.Node): boolean {
   return false;
 }
 
-function collectTsx(directory: string, files: string[]): void {
+/** Source files that can carry user-visible copy; tests are deliberately out. */
+function isCopySource(file: string): boolean {
+  if (file.endsWith('.test.ts') || file.endsWith('.test.tsx')) return false;
+  return file.endsWith('.ts') || file.endsWith('.tsx');
+}
+
+function collectSources(directory: string, files: string[]): void {
   let entries;
   try {
     entries = readdirSync(directory, { withFileTypes: true });
@@ -149,8 +180,8 @@ function collectTsx(directory: string, files: string[]): void {
   }
   for (const entry of entries) {
     const path = join(directory, entry.name);
-    if (entry.isDirectory()) collectTsx(path, files);
-    else if (entry.name.endsWith('.tsx')) files.push(path);
+    if (entry.isDirectory()) collectSources(path, files);
+    else if (isCopySource(path)) files.push(path);
   }
 }
 
@@ -207,6 +238,12 @@ function copyValues(file: string): CopyValue[] {
     if (ts.isTemplateExpression(node)) {
       push(node.head, node.head.text, true);
       for (const span of node.templateSpans) push(span.literal, span.literal.text, true);
+      // One combined view with every interpolation removed: the interpolation
+      // rules read this so `FY${priorYear}` cannot hide behind the spans.
+      const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
+      const combined =
+        node.head.text + node.templateSpans.map((span) => `\${}` + span.literal.text).join('');
+      values.push({ value: combined, lineAt: () => line, interpolation: true });
       return;
     }
     if (ts.isJsxText(node)) {
@@ -263,12 +300,17 @@ function readAllowlist(path: string): AllowlistDocument {
 
 export function runCopyGuard({ root, allowlistPath }: CopyGuardOptions): CopyGuardResult {
   const files: string[] = [];
-  collectTsx(join(root, 'src', 'app'), files);
-  collectTsx(join(root, 'src', 'components'), files);
-  files.sort();
+  for (const directory of ['app', 'components', 'lib', 'server']) {
+    collectSources(join(root, 'src', directory), files);
+  }
+  // The guard module itself contains the rule regexes, not user copy.
+  const guardSource = join(root, 'src', 'lib', 'copy-guard.ts');
+  const scanned = files.filter((file) => file !== guardSource).sort();
+  files.length = 0;
+  files.push(...scanned);
   if (files.length === 0) {
     throw new CopyGuardError(
-      `no .tsx files found under ${join(root, 'src', 'app')} or ${join(root, 'src', 'components')}`,
+      'no source files found under src/app, src/components, src/lib or src/server',
     );
   }
 
@@ -277,7 +319,43 @@ export function runCopyGuard({ root, allowlistPath }: CopyGuardOptions): CopyGua
 
   for (const file of files) {
     const display = relative(root, file).split(sep).join('/');
-    for (const { value, lineAt } of copyValues(file)) {
+    for (const { value, lineAt, interpolation } of copyValues(file)) {
+      if (interpolation) {
+        if (
+          NARRATIVE_WITH_INTERPOLATION.test(value) &&
+          INTERPOLATED_YEAR_CONTEXT.test(value)
+        ) {
+          violations.push({
+            file: display,
+            line: lineAt(0),
+            message: 'narrated fiscal year beside an interpolated year',
+          });
+        }
+        continue;
+      }
+      for (const match of value.matchAll(SECTION_CITATION)) {
+        violations.push({
+          file: display,
+          line: lineAt(match.index ?? 0),
+          message: 'document section citation "§"',
+        });
+      }
+      for (const match of value.matchAll(CHARTER)) {
+        violations.push({
+          file: display,
+          line: lineAt(match.index ?? 0),
+          message: 'internal document reference "charter"',
+        });
+      }
+      for (const pattern of NARRATIVE_HISTORY) {
+        for (const match of value.matchAll(pattern)) {
+          violations.push({
+            file: display,
+            line: lineAt(match.index ?? 0),
+            message: `deployment-history phrasing "${match[0]}"`,
+          });
+        }
+      }
       for (const match of value.matchAll(MILESTONE)) {
         violations.push({
           file: display,

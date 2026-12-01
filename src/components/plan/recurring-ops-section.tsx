@@ -53,7 +53,7 @@ export function RecurringOpsSection({
       </div>
       <p className="text-sm text-slate-600">
         Opex-only annual budget items such as leased lines, existing maintenance and subscriptions. They
-        are not linked to an SI and have no projects (BR-12); commitments and spend are managed on the item page.
+        are not linked to an SI and have no projects; commitments and spend are managed on the item page.
       </p>
 
       {editable ? (

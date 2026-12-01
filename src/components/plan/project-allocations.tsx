@@ -57,15 +57,15 @@ export function ProjectAllocationsSection({
         <Badge>{rows.length}</Badge>
       </div>
       <p className="text-sm text-slate-600">
-        One allocation per active fiscal year, attached to that year&apos;s program for the same SI (BR-6).
-        Remaining = allocation + carry-in − open commitments − current-year spend (ADR-0003), updated as
+        One allocation per active fiscal year, attached to that year&apos;s program for the same SI.
+        Remaining = allocation + carry-in − open commitments − current-year spend, updated as
         commitments and spend are recorded on the allocation page.
       </p>
 
       {editable && options.options.length > 0 ? (
         <Card
           title="Add annual allocation"
-          description="The program's available budget is budget + carry-in per component. Allocating above it is flagged, never blocked (BR-7/BR-17)."
+          description="The program's available budget is budget + carry-in per component. Allocating above it is flagged, never blocked."
         >
           <Form action={createAllocationAction} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <HiddenField name="projectId" value={projectId} />

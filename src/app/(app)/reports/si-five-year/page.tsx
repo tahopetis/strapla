@@ -92,8 +92,8 @@ export default async function SiFiveYearPage({
         Committed and spent are the in-app execution figures: fiscal-year commitments and actual spend
         entries (including cross-year settlements of earlier-year commitments). Program budgets are
         effective: the initial budget plus every posted budget revision. Consumed = prior program budget
-        consumed + effective program budgets; headroom is the envelope remaining for that component
-        (BR-2). Capex and opex never share headroom.
+        consumed + effective program budgets; headroom is the envelope remaining for that component.
+        Capex and opex never share headroom.
       </ReportNote>
 
       {fields.length > 0 ? (

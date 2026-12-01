@@ -87,7 +87,7 @@ export default async function AnnualPlanReportPage({
     >
       <ReportNote>
         Available = effective budget (initial budget plus posted budget revisions) + carry-in; unallocated =
-        available − allocations, per component (BR-7).
+        available − allocations, per component.
         Committed and spent are the in-app execution figures; recurring ops show their own committed, spent,
         prior-year opening and remaining amounts.
       </ReportNote>

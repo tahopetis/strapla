@@ -71,9 +71,9 @@ export default async function BudgetVsActualPage({
       <ReportNote>
         Available = effective budget (initial budget plus posted budget revisions) + carry-in;
         unallocated = available − allocations. Committed and spent are the
-        in-app execution figures; prior-year settlements are spend paying earlier-year commitments (excluded
-        from the current year, ADR-0003 §4); prior-year opening payments settle pre-app commitments. A
-        post-close adjustment is a closed-year settlement kept as a reserve in its closed year, shown
+        in-app execution figures; prior-year settlements are spend paying earlier-year commitments and are
+        excluded from the current year; prior-year opening payments settle commitments made before the app.
+        A post-close adjustment is a closed-year settlement kept as a reserve in its closed year, shown
         separately and never part of the locked close snapshot or carry-over figures. Capex and opex are
         shown per component.
       </ReportNote>

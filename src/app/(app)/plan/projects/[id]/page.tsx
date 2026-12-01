@@ -200,7 +200,7 @@ export default async function ProjectPage({
         <EntityHistory entries={history} />
 
         {editable ? (
-          <Card title="Cancel project" description="Cancellation keeps the record and its history; nothing is deleted (BR-14).">
+          <Card title="Cancel project" description="Cancellation keeps the record and its history; nothing is deleted.">
             <ConfirmDialog
               action={cancelProjectAction}
               triggerLabel="Cancel project"
@@ -566,9 +566,9 @@ function IjinPrinsipForm({
 }
 
 const FLAG_LABELS: Record<string, string> = {
-  over_approved_budget: 'over approved budget (BR-9)',
-  above_submitted_price: 'above submitted price (BR-18)',
-  commitments_over_contract: 'commitments over contract (BR-8)',
+  over_approved_budget: 'over approved budget',
+  above_submitted_price: 'above submitted price',
+  commitments_over_contract: 'commitments over contract',
   project_allocations_over_full_life: 'allocations over full-life allocated',
 };
 

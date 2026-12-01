@@ -40,7 +40,7 @@ export function EntityHistory({ entries }: { entries: HistoryEntry[] }) {
   return (
     <Card
       title="Change history"
-      description="Append-only audit entries for this record (ADR-0004); reasons are required on updates and voids."
+      description="Append-only audit entries for this record; reasons are required on updates and voids."
     >
       {entries.length === 0 ? (
         <p className="text-sm text-slate-600">No changes recorded yet.</p>

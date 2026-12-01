@@ -89,7 +89,7 @@ export default async function AllocationFundingPage({
       <div className="space-y-6">
         <FundingSummaryCard
           title="Allocation and execution"
-          description="Commitments and spend for this fiscal-year slice; remaining follows ADR-0003."
+          description="Commitments and spend for this fiscal-year slice; remaining subtracts open commitments and current-year spend."
           totals={funding.totals}
           allocationCapex={funding.effectiveAllocation.capex}
           allocationOpex={funding.effectiveAllocation.opex}
