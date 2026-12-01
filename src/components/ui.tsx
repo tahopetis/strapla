@@ -45,12 +45,15 @@ export function Card({
   description,
   actions,
   children,
+  footer,
   className,
 }: {
   title?: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;
   children: ReactNode;
+  /** A full-width strip below the body, attached to the card's edges. */
+  footer?: ReactNode;
   className?: string;
 }) {
   return (
@@ -65,6 +68,9 @@ export function Card({
         </header>
       ) : null}
       <div className="p-5">{children}</div>
+      {footer ? (
+        <div className="border-t border-slate-200 bg-slate-50 px-5 py-4">{footer}</div>
+      ) : null}
     </section>
   );
 }
@@ -116,8 +122,21 @@ export function Th({ children, className }: { children?: ReactNode; className?: 
   );
 }
 
-export function Td({ children, className }: { children?: ReactNode; className?: string }) {
-  return <td className={`px-4 py-3 align-top first:pl-0 last:pr-0 ${className ?? ''}`}>{children}</td>;
+export function Td({
+  children,
+  className,
+  colSpan,
+}: {
+  children?: ReactNode;
+  className?: string;
+  /** Spans the body cell across a sub-row, such as a record's additional fields. */
+  colSpan?: number;
+}) {
+  return (
+    <td colSpan={colSpan} className={`px-4 py-3 align-top first:pl-0 last:pr-0 ${className ?? ''}`}>
+      {children}
+    </td>
+  );
 }
 
 type Tone = 'neutral' | 'success' | 'warning' | 'danger' | 'info';

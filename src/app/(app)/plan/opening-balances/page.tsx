@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { PlanNav } from '@/components/plan-nav';
 import { OpeningReconciliationForms } from '@/components/plan/opening-reconciliation-forms';
-import { Badge, Card, EmptyState, Flash, Money, PageHeader } from '@/components/ui';
+import { Badge, Card, EmptyState, Flash, Money, PageHeader, Table, Td, Th } from '@/components/ui';
 import { formatDate } from '@/lib/format';
 import { isRecordId } from '@/lib/record-id';
 import {
@@ -193,44 +193,42 @@ export default async function OpeningBalancesPage({
               </p>
             ) : (
               <>
-                <div className="overflow-x-auto">
-                  <table className="min-w-full divide-y divide-slate-200 text-sm">
-                    <thead>
-                      <tr className="text-left text-xs uppercase tracking-wide text-slate-500">
-                        <th className="py-2 pr-4">Data set</th>
-                        <th className="py-2 pr-4">Records in app</th>
-                        <th className="py-2">Template</th>
+                <Table>
+                  <thead>
+                    <tr>
+                      <Th>Data set</Th>
+                      <Th>Records in app</Th>
+                      <Th>Template</Th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {[
+                      { dataSet: 'strategic-initiatives', label: 'Strategic initiatives', count: scene.counts.initiatives },
+                      { dataSet: 'annual-programs', label: 'Annual programs', count: scene.counts.programs },
+                      { dataSet: 'projects', label: 'Projects', count: scene.counts.projects },
+                    ].map((row) => (
+                      <tr key={row.dataSet}>
+                        <Td>{row.label}</Td>
+                        <Td className="tabular-nums">{row.count}</Td>
+                        <Td>
+                          <a
+                            className={linkClass}
+                            href={`/plan/opening-balances/import/template?dataSet=${row.dataSet}&format=csv`}
+                          >
+                            CSV
+                          </a>{' '}
+                          ·{' '}
+                          <a
+                            className={linkClass}
+                            href={`/plan/opening-balances/import/template?dataSet=${row.dataSet}&format=xlsx`}
+                          >
+                            XLSX
+                          </a>
+                        </Td>
                       </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {[
-                        { dataSet: 'strategic-initiatives', label: 'Strategic initiatives', count: scene.counts.initiatives },
-                        { dataSet: 'annual-programs', label: 'Annual programs', count: scene.counts.programs },
-                        { dataSet: 'projects', label: 'Projects', count: scene.counts.projects },
-                      ].map((row) => (
-                        <tr key={row.dataSet}>
-                          <td className="py-2 pr-4">{row.label}</td>
-                          <td className="py-2 pr-4 tabular-nums">{row.count}</td>
-                          <td className="py-2">
-                            <a
-                              className={linkClass}
-                              href={`/plan/opening-balances/import/template?dataSet=${row.dataSet}&format=csv`}
-                            >
-                              CSV
-                            </a>{' '}
-                            ·{' '}
-                            <a
-                              className={linkClass}
-                              href={`/plan/opening-balances/import/template?dataSet=${row.dataSet}&format=xlsx`}
-                            >
-                              XLSX
-                            </a>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                    ))}
+                  </tbody>
+                </Table>
                 <p className="mt-4 text-sm">
                   <Link href="/plan/opening-balances/import" className={linkClass}>
                     Open the import wizard
@@ -284,66 +282,64 @@ export default async function OpeningBalancesPage({
           {overview.initiatives.length === 0 ? (
             <EmptyState>No strategic initiatives yet.</EmptyState>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-slate-200 text-sm">
-                <thead>
-                  <tr className="text-left text-xs uppercase tracking-wide text-slate-500">
-                    <th className="py-2 pr-4">Initiative</th>
-                    <th className="py-2 pr-4">Capex envelope</th>
-                    <th className="py-2 pr-4">Capex prior</th>
-                    <th className="py-2 pr-4">Capex programs</th>
-                    <th className="py-2 pr-4">Capex headroom</th>
-                    <th className="py-2 pr-4">Opex envelope</th>
-                    <th className="py-2 pr-4">Opex prior</th>
-                    <th className="py-2 pr-4">Opex programs</th>
-                    <th className="py-2 pr-4">Opex headroom</th>
-                    <th className="py-2">Status</th>
+            <Table>
+              <thead>
+                <tr>
+                  <Th>Initiative</Th>
+                  <Th>Capex envelope</Th>
+                  <Th>Capex prior</Th>
+                  <Th>Capex programs</Th>
+                  <Th>Capex headroom</Th>
+                  <Th>Opex envelope</Th>
+                  <Th>Opex prior</Th>
+                  <Th>Opex programs</Th>
+                  <Th>Opex headroom</Th>
+                  <Th>Status</Th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {overview.initiatives.map((row) => (
+                  <tr key={row.id}>
+                    <Td>
+                      <p className="font-medium">{row.code}</p>
+                      <p className="text-slate-600">{row.name}</p>
+                    </Td>
+                    <Td className="whitespace-nowrap">
+                      <Money value={row.envelopeCapex} />
+                    </Td>
+                    <Td className="whitespace-nowrap">
+                      <Money value={row.priorProgramBudgetUsedCapex} />
+                    </Td>
+                    <Td className="whitespace-nowrap">
+                      <Money value={row.programCapex} />
+                    </Td>
+                    <Td className="whitespace-nowrap">
+                      <Money value={row.check.capex.remaining} />
+                    </Td>
+                    <Td className="whitespace-nowrap">
+                      <Money value={row.envelopeOpex} />
+                    </Td>
+                    <Td className="whitespace-nowrap">
+                      <Money value={row.priorProgramBudgetUsedOpex} />
+                    </Td>
+                    <Td className="whitespace-nowrap">
+                      <Money value={row.programOpex} />
+                    </Td>
+                    <Td className="whitespace-nowrap">
+                      <Money value={row.check.opex.remaining} />
+                    </Td>
+                    <Td className="space-x-1">
+                      <Badge tone={row.check.capex.over ? 'danger' : 'success'}>
+                        capex {row.check.capex.over ? 'over' : 'within'}
+                      </Badge>
+                      <Badge tone={row.check.opex.over ? 'danger' : 'success'}>
+                        opex {row.check.opex.over ? 'over' : 'within'}
+                      </Badge>
+                    </Td>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {overview.initiatives.map((row) => (
-                    <tr key={row.id}>
-                      <td className="py-3 pr-4">
-                        <p className="font-medium">{row.code}</p>
-                        <p className="text-slate-600">{row.name}</p>
-                      </td>
-                      <td className="py-3 pr-4 whitespace-nowrap">
-                        <Money value={row.envelopeCapex} />
-                      </td>
-                      <td className="py-3 pr-4 whitespace-nowrap">
-                        <Money value={row.priorProgramBudgetUsedCapex} />
-                      </td>
-                      <td className="py-3 pr-4 whitespace-nowrap">
-                        <Money value={row.programCapex} />
-                      </td>
-                      <td className="py-3 pr-4 whitespace-nowrap">
-                        <Money value={row.check.capex.remaining} />
-                      </td>
-                      <td className="py-3 pr-4 whitespace-nowrap">
-                        <Money value={row.envelopeOpex} />
-                      </td>
-                      <td className="py-3 pr-4 whitespace-nowrap">
-                        <Money value={row.priorProgramBudgetUsedOpex} />
-                      </td>
-                      <td className="py-3 pr-4 whitespace-nowrap">
-                        <Money value={row.programOpex} />
-                      </td>
-                      <td className="py-3 pr-4 whitespace-nowrap">
-                        <Money value={row.check.opex.remaining} />
-                      </td>
-                      <td className="space-x-1 py-3">
-                        <Badge tone={row.check.capex.over ? 'danger' : 'success'}>
-                          capex {row.check.capex.over ? 'over' : 'within'}
-                        </Badge>
-                        <Badge tone={row.check.opex.over ? 'danger' : 'success'}>
-                          opex {row.check.opex.over ? 'over' : 'within'}
-                        </Badge>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                ))}
+              </tbody>
+            </Table>
           )}
         </Card>
 
@@ -354,53 +350,51 @@ export default async function OpeningBalancesPage({
           {overview.programs.length === 0 ? (
             <EmptyState>No annual programs yet.</EmptyState>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-slate-200 text-sm">
-                <thead>
-                  <tr className="text-left text-xs uppercase tracking-wide text-slate-500">
-                    <th className="py-2 pr-4">Program</th>
-                    <th className="py-2 pr-4">SI</th>
-                    <th className="py-2 pr-4">Capex budget</th>
-                    <th className="py-2 pr-4">Capex carry-in</th>
-                    <th className="py-2 pr-4">Capex available</th>
-                    <th className="py-2 pr-4">Opex budget</th>
-                    <th className="py-2 pr-4">Opex carry-in</th>
-                    <th className="py-2">Opex available</th>
+            <Table>
+              <thead>
+                <tr>
+                  <Th>Program</Th>
+                  <Th>SI</Th>
+                  <Th>Capex budget</Th>
+                  <Th>Capex carry-in</Th>
+                  <Th>Capex available</Th>
+                  <Th>Opex budget</Th>
+                  <Th>Opex carry-in</Th>
+                  <Th>Opex available</Th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {overview.programs.map((row) => (
+                  <tr key={row.program.id}>
+                    <Td>
+                      <p className="font-medium">{row.program.code}</p>
+                      <p className="text-slate-600">
+                        {row.program.name} · FY{row.fiscalYear}
+                      </p>
+                    </Td>
+                    <Td className="whitespace-nowrap">{row.siCode}</Td>
+                    <Td className="whitespace-nowrap">
+                      <Money value={row.program.capexBudget} />
+                    </Td>
+                    <Td className="whitespace-nowrap">
+                      <Money value={row.program.carryInCapex} />
+                    </Td>
+                    <Td className="whitespace-nowrap">
+                      <Money value={row.capexAvailable} />
+                    </Td>
+                    <Td className="whitespace-nowrap">
+                      <Money value={row.program.opexBudget} />
+                    </Td>
+                    <Td className="whitespace-nowrap">
+                      <Money value={row.program.carryInOpex} />
+                    </Td>
+                    <Td className="whitespace-nowrap">
+                      <Money value={row.opexAvailable} />
+                    </Td>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {overview.programs.map((row) => (
-                    <tr key={row.program.id}>
-                      <td className="py-3 pr-4">
-                        <p className="font-medium">{row.program.code}</p>
-                        <p className="text-slate-600">
-                          {row.program.name} · FY{row.fiscalYear}
-                        </p>
-                      </td>
-                      <td className="py-3 pr-4 whitespace-nowrap">{row.siCode}</td>
-                      <td className="py-3 pr-4 whitespace-nowrap">
-                        <Money value={row.program.capexBudget} />
-                      </td>
-                      <td className="py-3 pr-4 whitespace-nowrap">
-                        <Money value={row.program.carryInCapex} />
-                      </td>
-                      <td className="py-3 pr-4 whitespace-nowrap">
-                        <Money value={row.capexAvailable} />
-                      </td>
-                      <td className="py-3 pr-4 whitespace-nowrap">
-                        <Money value={row.program.opexBudget} />
-                      </td>
-                      <td className="py-3 pr-4 whitespace-nowrap">
-                        <Money value={row.program.carryInOpex} />
-                      </td>
-                      <td className="py-3 whitespace-nowrap">
-                        <Money value={row.opexAvailable} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                ))}
+              </tbody>
+            </Table>
           )}
         </Card>
 
@@ -411,45 +405,43 @@ export default async function OpeningBalancesPage({
           {overview.projects.length === 0 ? (
             <EmptyState>No projects yet.</EmptyState>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-slate-200 text-sm">
-                <thead>
-                  <tr className="text-left text-xs uppercase tracking-wide text-slate-500">
-                    <th className="py-2 pr-4">Project</th>
-                    <th className="py-2 pr-4">Program / SI</th>
-                    <th className="py-2 pr-4">Opening allocated</th>
-                    <th className="py-2 pr-4">Opening committed</th>
-                    <th className="py-2 pr-4">Opening spent</th>
-                    <th className="py-2">Full-life allocated</th>
+            <Table>
+              <thead>
+                <tr>
+                  <Th>Project</Th>
+                  <Th>Program / SI</Th>
+                  <Th>Opening allocated</Th>
+                  <Th>Opening committed</Th>
+                  <Th>Opening spent</Th>
+                  <Th>Full-life allocated</Th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {overview.projects.map((row) => (
+                  <tr key={row.project.id}>
+                    <Td>
+                      <p className="font-medium">{row.project.code}</p>
+                      <p className="text-slate-600">{row.project.name}</p>
+                    </Td>
+                    <Td className="whitespace-nowrap">
+                      {row.programCode} · {row.siCode}
+                    </Td>
+                    <Td className="whitespace-nowrap">
+                      <Money value={row.project.openingAllocated} />
+                    </Td>
+                    <Td className="whitespace-nowrap">
+                      <Money value={row.project.openingCommitted} />
+                    </Td>
+                    <Td className="whitespace-nowrap">
+                      <Money value={row.project.openingSpent} />
+                    </Td>
+                    <Td className="whitespace-nowrap">
+                      <Money value={row.project.allocatedBudgetFullLife} />
+                    </Td>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {overview.projects.map((row) => (
-                    <tr key={row.project.id}>
-                      <td className="py-3 pr-4">
-                        <p className="font-medium">{row.project.code}</p>
-                        <p className="text-slate-600">{row.project.name}</p>
-                      </td>
-                      <td className="py-3 pr-4 whitespace-nowrap">
-                        {row.programCode} · {row.siCode}
-                      </td>
-                      <td className="py-3 pr-4 whitespace-nowrap">
-                        <Money value={row.project.openingAllocated} />
-                      </td>
-                      <td className="py-3 pr-4 whitespace-nowrap">
-                        <Money value={row.project.openingCommitted} />
-                      </td>
-                      <td className="py-3 pr-4 whitespace-nowrap">
-                        <Money value={row.project.openingSpent} />
-                      </td>
-                      <td className="py-3 whitespace-nowrap">
-                        <Money value={row.project.allocatedBudgetFullLife} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                ))}
+              </tbody>
+            </Table>
           )}
         </Card>
 
@@ -471,46 +463,44 @@ export default async function OpeningBalancesPage({
           ) : null}
 
           {reconciliation ? (
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-slate-200 text-sm">
-                <thead>
-                  <tr className="text-left text-xs uppercase tracking-wide text-slate-500">
-                    <th className="py-2 pr-4">Control total</th>
-                    <th className="py-2 pr-4">Spreadsheet</th>
-                    <th className="py-2 pr-4">Strapla</th>
-                    <th className="py-2 pr-4">Difference</th>
-                    <th className="py-2">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {controlFields.map((field) => {
-                    const control = reconciliation[field.name];
-                    const difference = control - field.app;
-                    return (
-                      <tr key={field.name}>
-                        <td className="py-2 pr-4">{field.label}</td>
-                        <td className="py-2 pr-4 whitespace-nowrap">
-                          <Money value={control} />
-                        </td>
-                        <td className="py-2 pr-4 whitespace-nowrap">
-                          <Money value={field.app} />
-                        </td>
-                        <td className="py-2 pr-4 whitespace-nowrap">
-                          <Money value={difference} />
-                        </td>
-                        <td className="py-2">
-                          {difference === 0 ? (
-                            <Badge tone="success">match</Badge>
-                          ) : (
-                            <Badge tone="danger">difference</Badge>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+            <Table>
+              <thead>
+                <tr>
+                  <Th>Control total</Th>
+                  <Th>Spreadsheet</Th>
+                  <Th>Strapla</Th>
+                  <Th>Difference</Th>
+                  <Th>Status</Th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {controlFields.map((field) => {
+                  const control = reconciliation[field.name];
+                  const difference = control - field.app;
+                  return (
+                    <tr key={field.name}>
+                      <Td>{field.label}</Td>
+                      <Td className="whitespace-nowrap">
+                        <Money value={control} />
+                      </Td>
+                      <Td className="whitespace-nowrap">
+                        <Money value={field.app} />
+                      </Td>
+                      <Td className="whitespace-nowrap">
+                        <Money value={difference} />
+                      </Td>
+                      <Td>
+                        {difference === 0 ? (
+                          <Badge tone="success">match</Badge>
+                        ) : (
+                          <Badge tone="danger">difference</Badge>
+                        )}
+                      </Td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </Table>
           ) : (
             <p className="text-sm text-slate-600">
               {firstPlanSurfaces

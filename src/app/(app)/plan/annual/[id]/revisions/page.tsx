@@ -5,7 +5,7 @@ import { Form, HiddenField, SubmitButton, TextAreaField, TextField } from '@/com
 import { PlanNav } from '@/components/plan-nav';
 import { RevisionForm } from '@/components/plan/revision-form';
 import { listRevisionLines } from '@/server/plan/revision-lines';
-import { Badge, Card, EmptyState, Flash, Money, PageHeader } from '@/components/ui';
+import { Badge, Card, EmptyState, Flash, Money, PageHeader, Table, Td, Th } from '@/components/ui';
 import { isRecordId } from '@/lib/record-id';
 import { formatDate, toDateInputValue } from '@/lib/format';
 import { recordRevisionDecisionAction } from '@/server/plan/revision-actions';
@@ -16,7 +16,6 @@ export const metadata: Metadata = { title: 'Budget revisions' };
 
 const linkClass =
   'text-slate-700 underline decoration-slate-300 underline-offset-2 hover:text-slate-900';
-const th = 'py-2 pr-3 text-left text-xs uppercase tracking-wide text-slate-500';
 
 function todayIso(): string {
   return toDateInputValue(new Date());
@@ -124,19 +123,19 @@ export default async function BudgetRevisionsPage({
                   </p>
 
                   {lines.length > 0 ? (
-                    <div className="mt-3 overflow-x-auto">
-                      <table className="min-w-full divide-y divide-slate-200 text-xs">
+                    <div className="mt-3">
+                      <Table>
                         <thead>
                           <tr>
-                            <th className={th}>Line</th>
-                            <th className={th}>Component</th>
-                            <th className={th}>Delta</th>
+                            <Th>Line</Th>
+                            <Th>Component</Th>
+                            <Th>Delta</Th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
                           {lines.map((line) => (
                             <tr key={line.id}>
-                              <td className="py-2 pr-3">
+                              <Td>
                                 {line.entityType === 'program' ? (
                                   <Link
                                     href={`/plan/programs/${line.entityId}`}
@@ -154,16 +153,16 @@ export default async function BudgetRevisionsPage({
                                     </span>
                                   </span>
                                 )}
-                              </td>
-                              <td className="py-2 pr-3 uppercase">{line.component}</td>
-                              <td className="py-2 pr-3 whitespace-nowrap tabular-nums">
+                              </Td>
+                              <Td className="uppercase">{line.component}</Td>
+                              <Td className="whitespace-nowrap tabular-nums">
                                 {line.delta > 0 ? '+' : ''}
                                 <Money value={line.delta} />
-                              </td>
+                              </Td>
                             </tr>
                           ))}
                         </tbody>
-                      </table>
+                      </Table>
                     </div>
                   ) : null}
 
