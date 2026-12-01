@@ -119,7 +119,11 @@ function PlanImportWizardBody({
     scope === 'strategic-plan'
       ? '/plan/strategic/import/template'
       : `/plan/annual/${annualPlanId}/import/template`;
-  const templateHref = `${templateBase}?dataSet=${dataSet}`;
+  // The template link is built from the server-provided option list, never from
+  // the select's DOM value: a manipulated control cannot inject a URL here.
+  const templateDataSet =
+    dataSetChoices.find((choice) => choice.id === dataSet)?.id ?? dataSetChoices[0]?.id ?? 'annual-programs';
+  const templateHref = `${templateBase}?dataSet=${templateDataSet}`;
 
   // The last result is only rendered for the data set it belongs to: changing
   // the data set must never show the previous set's rows.

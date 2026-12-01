@@ -24,12 +24,12 @@ import { createProject } from './support/projects';
  *         (`programBudgetPosition`); the program card says "over-allocated".
  * - BR-8  lifetime commitments (opening + in-app) above the contract value
  *         (`projectFundingFlags`), rendered on the project page as
- *         "commitments over contract (BR-8)" and in the project register
+ *         "commitments over contract" and in the project register
  *         report as `commitments_over_contract`.
  * - BR-9  final deal price above the ijin prinsip approved budget
- *         -> project page label "over approved budget (BR-9)".
+ *         -> project page label "over approved budget".
  * - BR-18 final deal price above the submitted price
- *         -> project page label "above submitted price (BR-18)".
+ *         -> project page label "above submitted price".
  * - BR-11 current-year spend above the fiscal-year commitments
  *         (`spendExceedsFiscalYearCommitment`) -> allocation page badge.
  * - allocations above the project's full-life allocated budget
@@ -201,7 +201,7 @@ test('flags an over-allocated program, over-committed contract and envelope over
   await page.getByRole('button', { name: 'Record spend' }).click();
   await expect(page.getByText(/Spend entry INV-2028-E2E-1 recorded\./)).toBeVisible();
   await expect(
-    page.getByText('capex spend above commitment (BR-11)', { exact: true }),
+    page.getByText('capex spend above commitment', { exact: true }),
   ).toBeVisible();
 
   const secondCommitment = page
@@ -224,7 +224,7 @@ test('flags an over-allocated program, over-committed contract and envelope over
     .locator('..')
     .locator('dd');
   await expect(projectLifetime).toHaveText('Rp 950.000.000');
-  await expect(page.getByText('commitments over contract (BR-8)', { exact: true })).toBeVisible();
+  await expect(page.getByText('commitments over contract', { exact: true })).toBeVisible();
   const projectLifetimeText = (await projectLifetime.innerText()).trim();
 
   // The register's flag engine counts the same in-app commitments (BR-8), plus
@@ -284,8 +284,8 @@ test('flags a deal price above the approved and submitted figures @t2', async ({
 
   // BR-9 (900 > 500 approved) and BR-18 (900 > 400 submitted) on the project
   // page, which renders the human-readable labels.
-  await expect(page.getByText('over approved budget (BR-9)', { exact: true })).toBeVisible();
-  await expect(page.getByText('above submitted price (BR-18)', { exact: true })).toBeVisible();
+  await expect(page.getByText('over approved budget', { exact: true })).toBeVisible();
+  await expect(page.getByText('above submitted price', { exact: true })).toBeVisible();
 
   // The in-app project register summarises the same two flags.
   await page.goto('/plan/projects');

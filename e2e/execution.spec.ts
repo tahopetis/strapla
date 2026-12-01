@@ -250,7 +250,7 @@ test('runs an allocation through open, partially settled and settled with the re
 
   // an unsettled spend reduces the remaining and, once above the commitment total,
   // raises the BR-11 warning (a warning, never a block)
-  await expect(page.getByText('capex spend above commitment (BR-11)')).toHaveCount(0);
+  await expect(page.getByText('capex spend above commitment')).toHaveCount(0);
   await spendForm.locator('input[name="amount"]').fill('5000000');
   await spendForm.locator('input[name="spentOn"]').fill('2028-06-01');
   await spendForm.locator('input[name="reference"]').fill('EXEC-SP-3');
@@ -259,7 +259,7 @@ test('runs an allocation through open, partially settled and settled with the re
 
   await expect(summary('Capex spend this year')).toHaveText(rp(15000000));
   await expect(summary('Capex remaining')).toHaveText(rp(5000000));
-  await expect(page.getByText('capex spend above commitment (BR-11)')).toBeVisible();
+  await expect(page.getByText('capex spend above commitment')).toBeVisible();
   await expect(page.locator('tbody tr', { hasText: 'EXEC-SP-3' }).getByText('none')).toBeVisible();
 });
 
@@ -455,7 +455,7 @@ test('settles an FY2028 commitment from FY2029 without moving either year @t2', 
   await expect(summary('Capex spend this year')).toHaveText(rp(0));
   await expect(summary('Capex remaining')).toHaveText(rp(20000000));
   await expect(summary('Capex commitments (open)')).toHaveText(`${rp(0)} (open ${rp(0)})`);
-  await expect(page.getByText('capex spend above commitment (BR-11)')).toHaveCount(0);
+  await expect(page.getByText('capex spend above commitment')).toHaveCount(0);
 
   // FY2028 shows the commitment settled, with no current-year actuals of its own
   await openProject(page, project);
