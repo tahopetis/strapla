@@ -357,8 +357,7 @@ function PlanImportWizardBody({
       {stateMatchesDataSet && state.status === 'invalid' ? (
         <div role="alert" className="rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
           <p className="font-medium">
-            {state.dataSet === dataSet ? definition.title : state.dataSet}: {state.errors.length}{' '}
-            problem(s); nothing was written.
+            {definition.title}: {state.errors.length} problem(s); nothing was written.
           </p>
           <ul className="mt-2 space-y-1">
             {state.errors.slice(0, 100).map((error) => (
