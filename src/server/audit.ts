@@ -42,7 +42,9 @@ export type AuditAction =
   | 'spend_category_update'
   | 'spend_category_reorder'
   | 'spend_category_deactivate'
-  | 'spend_category_reactivate';
+  | 'spend_category_reactivate'
+  /** The instance presentation settings (time zone, locale, currency; issue #131). */
+  | 'instance_settings_update';
 
 export interface AuditInput {
   actorUserId: string | null;

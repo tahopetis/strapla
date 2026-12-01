@@ -27,6 +27,7 @@ const ACTION_LABELS: Readonly<Record<string, string>> = {
   spend_category_reorder: 'Spend category reordered',
   spend_category_deactivate: 'Spend category deactivated',
   spend_category_reactivate: 'Spend category reactivated',
+  instance_settings_update: 'Instance settings updated',
 };
 
 const ENTITY_TYPE_LABELS: Readonly<Record<string, string>> = {
@@ -34,6 +35,7 @@ const ENTITY_TYPE_LABELS: Readonly<Record<string, string>> = {
   report_preference: 'Report preference',
   budget_revision: 'Budget revision',
   spend_category: 'Spend category',
+  instance_settings: 'Instance settings',
 };
 
 export function auditActionLabel(action: string): string {
