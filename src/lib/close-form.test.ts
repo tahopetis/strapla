@@ -9,7 +9,7 @@ describe('carryOverFieldName', () => {
 });
 
 describe('readCarryOverField', () => {
-  it('accepts an explicit zero and whole Rupiah amounts', () => {
+  it('accepts an explicit zero and whole amounts', () => {
     expect(readCarryOverField('0', 'PRG-01 capex')).toEqual({ ok: true, value: 0 });
     expect(readCarryOverField('1.234.567', 'PRG-01 capex')).toEqual({
       ok: true,
@@ -29,7 +29,7 @@ describe('readCarryOverField', () => {
     for (const raw of ['abc', '-5']) {
       const result = readCarryOverField(raw, 'PRG-01 capex');
       expect(result.ok).toBe(false);
-      if (!result.ok) expect(result.message).toContain('whole Rupiah');
+      if (!result.ok) expect(result.message).toContain('whole amount');
     }
   });
 });

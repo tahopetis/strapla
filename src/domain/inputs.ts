@@ -52,7 +52,7 @@ const requiredRupiah = (label: string) =>
       } catch {
         ctx.addIssue({
           code: 'custom',
-          message: `${label} must be a whole Rupiah amount (digits only).`,
+          message: `${label} must be a whole amount (digits only).`,
         });
         return z.NEVER;
       }
@@ -70,13 +70,13 @@ const optionalRupiah = (label: string) =>
       } catch {
         ctx.addIssue({
           code: 'custom',
-          message: `${label} must be a whole Rupiah amount (digits only).`,
+          message: `${label} must be a whole amount (digits only).`,
         });
         return z.NEVER;
       }
     });
 
-/** A whole Rupiah amount that must be greater than zero (a ledger receipt). */
+/** A whole amount that must be greater than zero (a ledger receipt). */
 const positiveRupiah = (label: string) =>
   z
     .string()
@@ -88,7 +88,7 @@ const positiveRupiah = (label: string) =>
       } catch {
         ctx.addIssue({
           code: 'custom',
-          message: `${label} must be a whole Rupiah amount (digits only).`,
+          message: `${label} must be a whole amount (digits only).`,
         });
         return z.NEVER;
       }
@@ -96,7 +96,7 @@ const positiveRupiah = (label: string) =>
     .refine((value) => value > 0, `${label} must be greater than zero.`);
 
 /**
- * Parse a signed whole-Rupiah amount as typed into a budget revision line: an
+ * Parse a signed whole amount as typed into a budget revision line: an
  * optional leading minus marks a cut, and the magnitude follows the same
  * grouping rules as every other money input ("1.234.567").
  */
@@ -128,7 +128,7 @@ const requiredSignedRupiah = (label: string) =>
       } catch {
         ctx.addIssue({
           code: 'custom',
-          message: `${label} must be a whole Rupiah amount; prefix a cut with a minus sign (for example -1.234.567).`,
+          message: `${label} must be a whole amount; prefix a cut with a minus sign (for example -1.234.567).`,
         });
         return z.NEVER;
       }
@@ -445,7 +445,7 @@ export type SpendUpdateInput = z.infer<typeof spendUpdateSchema>;
 
 /**
  * A carry-over field on the close form. It must be filled in — a zero carry-over
- * is typed as `0`, not left blank — and it follows the same whole-Rupiah parsing
+ * is typed as `0`, not left blank — and it follows the same whole-amount parsing
  * as every other money input (dots group thousands).
  */
 export const carryOverAmountSchema = (label: string) => requiredRupiah(`${label} carry-over`);
@@ -665,3 +665,23 @@ export const planImportFormSchema = z.object({
 });
 
 export type PlanImportFormInput = z.infer<typeof planImportFormSchema>;
+
+// ------------------------------------------------------ instance settings (#131)
+
+/**
+ * The instance presentation settings form (#131). The strings are normalised
+ * and validated against the runtime's own `Intl` catalogue by
+ * `normaliseInstanceSettings`; this schema only guarantees that every field
+ * arrived and that minor units is one of the four supported values.
+ */
+export const instanceSettingsSchema = z.object({
+  timeZone: requiredText('Time zone', 64),
+  locale: requiredText('Locale', 35),
+  currencyCode: requiredText('Currency code', 3),
+  minorUnits: z
+    .string()
+    .trim()
+    .regex(/^[0-3]$/, 'Minor units must be 0, 1, 2 or 3.'),
+});
+
+export type InstanceSettingsInput = z.infer<typeof instanceSettingsSchema>;

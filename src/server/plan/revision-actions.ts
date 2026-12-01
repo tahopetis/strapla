@@ -2,6 +2,7 @@
 
 import { eq, sql } from 'drizzle-orm';
 import { getDb } from '@/db/client';
+import { getInstanceSettings } from '@/server/settings/instance';
 import {
   annualPlans,
   budgetRevisionLines,
@@ -152,11 +153,12 @@ async function createRevision(
 ): Promise<PostedRevision> {
   const { annualPlan } = await requireActivePlan(input.annualPlanId);
 
-  refuseIssues(validateRevisionLines(input.lines), input.lines);
+  const settings = await getInstanceSettings();
+  refuseIssues(validateRevisionLines(input.lines, settings), input.lines);
 
   const context = await getRevisionContext(input.annualPlanId, input.lines);
   requireKnownEntities(input, context);
-  refuseIssues(validateRevisionFloor({ lines: input.lines, ...context }), input.lines);
+  refuseIssues(validateRevisionFloor({ lines: input.lines, ...context }, settings), input.lines);
 
   let posted: PostedRevision | undefined;
   await getDb().transaction(async (tx) => {

@@ -76,7 +76,7 @@ describe('parseFormResult', () => {
     if (!result.ok) {
       expect(result.fieldErrors.name).toBe('Project name is required.');
       expect(result.fieldErrors.allocatedBudgetFullLife).toBe(
-        'Full-life allocated budget must be a whole Rupiah amount (digits only).',
+        'Full-life allocated budget must be a whole amount (digits only).',
       );
       expect(Object.keys(result.fieldErrors)).toHaveLength(2);
     }

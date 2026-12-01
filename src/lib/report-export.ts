@@ -1,4 +1,5 @@
 import ExcelJS from 'exceljs';
+import { DEFAULT_INSTANCE_SETTINGS, type InstanceSettings } from '@/domain/instance-settings';
 
 /**
  * Generic report export primitives (M2 #15). The same table definitions feed
@@ -54,11 +55,30 @@ export function toCsv(document: ExportDocument): string {
   return lines.join('\r\n');
 }
 
+/**
+ * The export's currency note (issue #131). The defaults keep the original
+ * wording; a configured currency says which minor unit the raw cells hold, so a
+ * recipient never mistakes cents for whole units.
+ */
+export function currencyDescription(settings: InstanceSettings = DEFAULT_INSTANCE_SETTINGS): string {
+  if (settings.currencyCode === 'IDR' && settings.minorUnits === 0) {
+    return 'IDR, whole Rupiah (raw numbers in cells)';
+  }
+  const unit =
+    settings.minorUnits === 0
+      ? 'whole units'
+      : `${settings.minorUnits} decimal place${settings.minorUnits === 1 ? '' : 's'}`;
+  return `${settings.currencyCode}, ${unit} (raw numbers are minor units)`;
+}
+
 function sheetName(name: string): string {
   return name.replace(/[\\/*?:[\]]/g, ' ').slice(0, 31);
 }
 
-export async function toXlsx(document: ExportDocument): Promise<Uint8Array> {
+export async function toXlsx(
+  document: ExportDocument,
+  settings: InstanceSettings = DEFAULT_INSTANCE_SETTINGS,
+): Promise<Uint8Array> {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = 'Strapla';
   workbook.created = document.generatedAt;
@@ -73,7 +93,7 @@ export async function toXlsx(document: ExportDocument): Promise<Uint8Array> {
     { field: 'Report', value: document.title },
     { field: 'Scope', value: document.subtitle },
     { field: 'Generated', value: document.generatedAt.toISOString() },
-    { field: 'Currency', value: 'IDR, whole Rupiah (raw numbers in cells)' },
+    { field: 'Currency', value: currencyDescription(settings) },
     ...(document.note ? [{ field: 'Note', value: document.note }] : []),
   ]);
   about.getRow(1).font = { bold: true };

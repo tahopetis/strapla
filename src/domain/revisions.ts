@@ -1,4 +1,5 @@
-import { formatRupiah, formatRupiahSigned, type Rupiah } from './money';
+import { formatMoney, formatMoneySigned, DEFAULT_INSTANCE_SETTINGS, type InstanceSettings } from './instance-settings';
+import type { Rupiah } from './money';
 
 /**
  * Budget revisions (ADR-0006 §4, #112).
@@ -119,7 +120,10 @@ function componentLabel(component: RevisionComponent): string {
  * The switch floor needs database context, so it lives in
  * `validateRevisionFloor`; this function only reads the document.
  */
-export function validateRevisionLines(lines: readonly RevisionLine[]): RevisionIssue[] {
+export function validateRevisionLines(
+  lines: readonly RevisionLine[],
+  settings: InstanceSettings = DEFAULT_INSTANCE_SETTINGS,
+): RevisionIssue[] {
   if (lines.length === 0) {
     return [{ code: 'empty', message: 'Add at least one revision line.', lineIndexes: [] }];
   }
@@ -188,9 +192,10 @@ export function validateRevisionLines(lines: readonly RevisionLine[]): RevisionI
   if (shifts) {
     issues.push({
       code: 'component_shift',
-      message: `Capex and opex never offset each other: capex nets ${formatRupiahSigned(
+      message: `Capex and opex never offset each other: capex nets ${formatMoneySigned(
         capexNet,
-      )} while opex nets ${formatRupiahSigned(opexNet)}.`,
+        settings,
+      )} while opex nets ${formatMoneySigned(opexNet, settings)}.`,
       lineIndexes: lines
         .map((line, index) => ({ line, index }))
         .filter(({ line }) => line.entityType === 'program')
@@ -248,11 +253,14 @@ function componentOf(position: {
  * A pure cut that leaves a program over-allocated or unfunded is allowed: those
  * are flags, never refusals (BR-17).
  */
-export function validateRevisionFloor(input: {
-  lines: readonly RevisionLine[];
-  programs: readonly RevisionProgramPosition[];
-  allocations: readonly RevisionAllocationPosition[];
-}): RevisionIssue[] {
+export function validateRevisionFloor(
+  input: {
+    lines: readonly RevisionLine[];
+    programs: readonly RevisionProgramPosition[];
+    allocations: readonly RevisionAllocationPosition[];
+  },
+  settings: InstanceSettings = DEFAULT_INSTANCE_SETTINGS,
+): RevisionIssue[] {
   const issues: RevisionIssue[] = [];
   const allocationById = new Map(
     input.allocations.map((allocation) => [allocation.allocationId, allocation]),
@@ -277,11 +285,13 @@ export function validateRevisionFloor(input: {
     if (after < floor) {
       issues.push({
         code: 'deallocation_below_floor',
-        message: `${allocation.label} · ${line.component}: de-allocating ${formatRupiah(
+        message: `${allocation.label} · ${line.component}: de-allocating ${formatMoney(
           Math.abs(line.delta),
-        )} would leave ${formatRupiahSigned(
+          settings,
+        )} would leave ${formatMoneySigned(
           after,
-        )}, below its open commitments plus current-year spend (${formatRupiah(floor)}).`,
+          settings,
+        )}, below its open commitments plus current-year spend (${formatMoney(floor, settings)}).`,
         lineIndexes: [index],
       });
     }
@@ -314,8 +324,9 @@ export function validateRevisionFloor(input: {
       if (after < 0) {
         issues.push({
           code: 'negative_budget',
-          message: `${program.code} · ${component}: the revision would leave the program budget at ${formatRupiahSigned(
+          message: `${program.code} · ${component}: the revision would leave the program budget at ${formatMoneySigned(
             after,
+            settings,
           )}; a budget cannot go below zero.`,
           lineIndexes: indexes,
         });
@@ -345,10 +356,12 @@ export function validateRevisionFloor(input: {
       if (coverage < Math.abs(delta)) {
         issues.push({
           code: 'switch_floor',
-          message: `${program.code} · ${component}: this switch takes ${formatRupiah(
+          message: `${program.code} · ${component}: this switch takes ${formatMoney(
             Math.abs(delta),
-          )}, but only ${formatRupiahSigned(
+            settings,
+          )}, but only ${formatMoneySigned(
             coverage,
+            settings,
           )} is unallocated (budget + carry-in − allocations). De-allocate a project allocation or reduce the line.`,
           lineIndexes: indexes,
         });
