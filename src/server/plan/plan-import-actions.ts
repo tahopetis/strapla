@@ -153,6 +153,12 @@ export async function planImportAction(
     if (selection.lines.size === 0) {
       return errorState('Tick at least one row to import.');
     }
+    // A ticked line must still exist in the submitted file: the commit re-posts
+    // the file, and a swapped file would otherwise write a different row.
+    const fileLines = new Set(parsed.rows.map((row) => row.line));
+    if ([...selection.lines].some((line) => !fileLines.has(line))) {
+      return errorState('The import selection does not match the file. Validate it again.');
+    }
     options = { load: { wiring: selection.parents, selectedLines: selection.lines } };
   }
 

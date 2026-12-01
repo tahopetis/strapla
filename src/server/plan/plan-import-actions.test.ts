@@ -758,6 +758,25 @@ describe('planImportAction: load with the wiring map', () => {
     expect(mocks.writePlanImport).not.toHaveBeenCalled();
   });
 
+  it('refuses a selection that does not match the submitted file', async () => {
+    mocks.parsePlanImport.mockResolvedValue({ ok: true, rows: [programRow()] });
+
+    const state = await planImportAction(
+      { status: 'idle' },
+      importForm({
+        intent: 'load',
+        selectedLines: '[9]',
+        wiring: ALL_PROGRAM_PARENTS,
+      }),
+    );
+
+    expect(state).toEqual({
+      status: 'error',
+      message: 'The import selection does not match the file. Validate it again.',
+    });
+    expect(mocks.writePlanImport).not.toHaveBeenCalled();
+  });
+
   it('refuses a commit whose row has no parent', async () => {
     mocks.parsePlanImport.mockResolvedValue({ ok: true, rows: [programRow()] });
 

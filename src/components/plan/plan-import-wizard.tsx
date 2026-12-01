@@ -131,7 +131,9 @@ function PlanImportWizardBody({
       : stateMatchesDataSet && state.status === 'valid'
         ? state.rows
         : [];
-  const showRows = stateMatchesDataSet || (wiringStarted && wiredRows !== null);
+  const showRows =
+    (stateMatchesDataSet && state.status === 'valid') ||
+    (wiringStarted && wiredRows !== null);
   const tickedRows = reviewRows.filter((row) => ticks.has(row.line));
   const needsParent =
     parentKind === 'strategic-initiative' || parentKind === 'annual-program';
@@ -484,6 +486,13 @@ function PlanImportWizardBody({
             The commit re-parses the file and re-validates every parent before writing. All ticked
             rows are written in one transaction, one audit entry per created record.
           </p>
+
+          {needsParent && choices.length === 0 ? (
+            <p className="mt-2 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+              There is no {PLAN_IMPORT_PARENT_LABELS[parentKind]} to choose yet. Import or create
+              one first.
+            </p>
+          ) : null}
 
           {missingParent.length > 0 ? (
             <p role="alert" className="mt-2 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
