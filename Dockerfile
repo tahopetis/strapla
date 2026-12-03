@@ -12,12 +12,13 @@ FROM node:26-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6
 # The base image can lag Alpine's package repository: the image published from
 # main (sha-fadc98d and later) shipped libcrypto3/libssl3 3.5.9-r0 and zlib
 # 1.3.2-r1, which the image scan reports as MEDIUM although the repository
-# already has 3.5.9-r1 and 1.4-r0. Upgrade only the flagged packages, by name,
-# so the change is auditable and becomes a no-op once the base catches up.
+# already has 3.5.9-r1 and 1.4-r0; busybox 1.37.0-r31 followed, reported HIGH
+# (CVE-2026-140044) against the r32 fix. Upgrade only the flagged packages, by
+# name, so the change is auditable and becomes a no-op once the base catches up.
 # Named, not version-pinned: Alpine drops superseded releases from the branch
 # repository, so an exact-version pin would fail the next build; the image scan
 # re-verifies the resolved versions on every PR and publish.
-RUN apk upgrade --no-cache libcrypto3 libssl3 zlib \
+RUN apk upgrade --no-cache libcrypto3 libssl3 zlib busybox busybox-binsh ssl_client \
  && apk add --no-cache libc6-compat
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1

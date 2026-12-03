@@ -276,7 +276,12 @@ test('imports a draft fiscal year\'s plan data through the three-step wizard @t2
   await expect(
     dialog.getByLabel('Strategic initiative for line 3'),
   ).not.toHaveValue('');
-  await dialog.getByRole('button', { name: /^Import 2 row/ }).click();
+  const commitPrograms = dialog.getByRole('button', { name: /^Import 2 row/ });
+  await expect(commitPrograms).toBeEnabled();
+  // The commit redirects and unmounts the dialog; Playwright's actionability loop
+  // can miss that navigation and hang on the detached button, so dispatch the
+  // click directly and let the flash message prove the write.
+  await commitPrograms.evaluate((button) => (button as HTMLButtonElement).click());
   await expect(page.getByRole('status')).toContainText(
     `Imported 2 annual programs for FY${REVISION_YEAR}.`,
   );
@@ -307,7 +312,9 @@ test('imports a draft fiscal year\'s plan data through the three-step wizard @t2
   await expect(
     dialog.getByLabel('Originating annual program for line 2'),
   ).not.toHaveValue('');
-  await dialog.getByRole('button', { name: /^Import 1 row/ }).click();
+  const commitProject = dialog.getByRole('button', { name: /^Import 1 row/ });
+  await expect(commitProject).toBeEnabled();
+  await commitProject.evaluate((button) => (button as HTMLButtonElement).click());
   await expect(page.getByRole('status')).toContainText(
     `Imported 1 project for FY${REVISION_YEAR}.`,
   );
@@ -354,7 +361,9 @@ test('imports a draft fiscal year\'s plan data through the three-step wizard @t2
   await dialog.getByRole('button', { name: 'Continue to wiring' }).click();
   // The allocation's program is derived from the project's wiring, not chosen.
   await expect(dialog.getByLabel('Import line 2')).toBeChecked();
-  await dialog.getByRole('button', { name: /^Import 1 row/ }).click();
+  const commitAllocation = dialog.getByRole('button', { name: /^Import 1 row/ });
+  await expect(commitAllocation).toBeEnabled();
+  await commitAllocation.evaluate((button) => (button as HTMLButtonElement).click());
   await expect(page.getByRole('status')).toContainText(
     `Imported 1 project year allocation for FY${REVISION_YEAR}.`,
   );
