@@ -2,7 +2,7 @@
 
 Strapla uses [Semantic Versioning 2.0.0](https://semver.org/): **MAJOR.MINOR.PATCH**.
 This page is the policy and the release checklist. The release history is [CHANGELOG.md](../CHANGELOG.md);
-the current release is [v0.7.0](RELEASE-NOTES-0.7.0.md).
+the current release is [v0.8.0](RELEASE-NOTES-0.8.0.md).
 
 ## The version line
 
