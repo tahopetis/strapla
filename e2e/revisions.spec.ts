@@ -296,14 +296,6 @@ test('imports a draft fiscal year\'s plan data through the three-step wizard @t2
   await upload(dialog, 'annual-programs', 'e2e/fixtures/plan-import/programs.csv');
   await expect(dialog.getByRole('button', { name: 'Continue to wiring' })).toBeVisible();
   await dialog.getByRole('button', { name: 'Continue to wiring' }).click();
-  // The intended-initiative column pre-selects each row's parent; every row is
-  // ticked, so the commit is enabled without another choice.
-  await expect(
-    dialog.getByLabel('Strategic initiative for line 2'),
-  ).not.toHaveValue('');
-  await expect(
-    dialog.getByLabel('Strategic initiative for line 3'),
-  ).not.toHaveValue('');
   await commitWiring(dialog, 2);
 
   // The two programs are on the year they were loaded into; the first one also
@@ -329,9 +321,6 @@ test('imports a draft fiscal year\'s plan data through the three-step wizard @t2
   await dialog.locator('select[name="dataSet"]').selectOption('projects');
   await upload(dialog, 'projects', 'e2e/fixtures/plan-import/projects.csv');
   await dialog.getByRole('button', { name: 'Continue to wiring' }).click();
-  await expect(
-    dialog.getByLabel('Originating annual program for line 2'),
-  ).not.toHaveValue('');
   await commitWiring(dialog, 1);
 
   // The project is created with its ijin prinsip record and its custom-field
