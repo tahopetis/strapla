@@ -71,6 +71,12 @@ export interface PlanProjectRef {
   startFiscalYear: number;
   endFiscalYear: number;
   originatingProgramId: string;
+  /**
+   * The fiscal year of the originating program. When it is the target year the
+   * project is already wired to a program of this draft, and that program is the
+   * allocation's parent even if its SI has several programs in the year.
+   */
+  originatingProgramFiscalYear?: number;
   /** The origin program's strategic initiative; the allocation must use a program of the same SI. */
   siId: string;
 }
@@ -394,13 +400,23 @@ function candidateAllocationPrograms(
   context: PlanAnnualImportContext,
   project: PlanProjectRef,
 ): PlanProgramRef[] {
-  const byId = new Map<string, PlanProgramRef>();
+  const targetPrograms = new Map<string, PlanProgramRef>();
   for (const program of context.programsByCode.values()) {
     if (!isTargetYearProgram(program, context)) continue;
-    if (program.siId !== project.siId) continue;
-    byId.set(program.id, program);
+    targetPrograms.set(program.id, program);
   }
-  return [...byId.values()].sort((a, b) => a.code.localeCompare(b.code));
+
+  // A project imported into this draft is wired to a target-year program; that
+  // wiring is the parent, even when the strategic initiative has more than one
+  // program in the year (#129). Older projects fall back to the SI lookup.
+  if (project.originatingProgramFiscalYear === context.fiscalYear) {
+    const own = targetPrograms.get(project.originatingProgramId);
+    if (own) return [own];
+  }
+
+  return [...targetPrograms.values()]
+    .filter((program) => program.siId === project.siId)
+    .sort((a, b) => a.code.localeCompare(b.code));
 }
 
 /** The parent label the wiring errors name, from the field-list declaration. */

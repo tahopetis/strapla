@@ -213,10 +213,12 @@ export async function getPlanImportScene(annualPlanId: string): Promise<PlanImpo
         startFiscalYear: projects.startFiscalYear,
         endFiscalYear: projects.endFiscalYear,
         originatingProgramId: projects.originatingProgramId,
+        originatingProgramFiscalYear: annualPlans.fiscalYear,
         siId: strategicInitiatives.id,
       })
       .from(projects)
       .innerJoin(annualPrograms, eq(projects.originatingProgramId, annualPrograms.id))
+      .innerJoin(annualPlans, eq(annualPrograms.annualPlanId, annualPlans.id))
       .innerJoin(strategicInitiatives, eq(annualPrograms.siId, strategicInitiatives.id)),
     // Every project code that already holds an allocation in the target year,
     // voided included: the unique index is not partial.
