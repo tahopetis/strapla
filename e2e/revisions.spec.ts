@@ -347,6 +347,8 @@ test('imports a draft fiscal year\'s plan data through the three-step wizard @t2
   await expect(ijinCard.getByText('002/IP/2030')).toBeVisible();
 
   // ------------------------------ the allocations data set and its refusals
+  // Back to the annual plan page: the import entry lives in its header.
+  await page.goto(annualPlanUrl);
   dialog = await openWizard();
   // PRJ-2027-001 exists in the plan but its life is FY2027 only, so it is not
   // active in the target year: the whole file is refused by line.
