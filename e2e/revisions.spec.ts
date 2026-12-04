@@ -240,10 +240,14 @@ test('imports a draft fiscal year\'s plan data through the three-step wizard @t2
         { timeout: 30_000 },
       )
       .not.toBe('waiting');
-    if (await commit.isEnabled().catch(() => false)) {
-      await commit.evaluate((button) => (button as HTMLButtonElement).click());
+    if ((await wizard.count()) > 0 && (await commit.isEnabled().catch(() => false))) {
+      // A native click carries the submitter (the action reads its value). The
+      // redirect can unmount the button mid-click, which surfaces as an action
+      // timeout even though the commit was dispatched; treat that as done and
+      // let the dialog check below decide.
+      await commit.click({ timeout: 15_000 }).catch(() => {});
     }
-    await expect(wizard).toHaveCount(0);
+    await expect(wizard).toHaveCount(0, { timeout: 60_000 });
   };
 
   // ------------------------------------------------- templates (CSV/XLSX)
