@@ -15,6 +15,8 @@ build or tag was ever published.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-03
+
 ### Added
 
 **Plan data is imported through a three-step popup wizard** (#129)
@@ -48,8 +50,6 @@ build or tag was ever published.
 - `pnpm copy:guard` now scans the `.ts` sources as well as the components and pages, flags section
   citations, deployment-history phrasing and narrated interpolated years, and runs with an empty
   allowlist.
-
-### Changed
 
 **Plan registers are tables with add and edit dialogs** (#128)
 
@@ -524,7 +524,8 @@ The 2026.12.0 release notes scoped the release to planning, funding, administrat
 declared execution, year close and insight as post-release work. That code had already landed on
 `main` before the tag (PRs #33–#37) and is declared in scope for 0.5.0.
 
-[Unreleased]: https://github.com/tahopetis/strapla/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/tahopetis/strapla/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/tahopetis/strapla/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/tahopetis/strapla/compare/v0.5.0...v0.7.0
 [0.5.0]: https://github.com/tahopetis/strapla/compare/v2026.12.0...v0.5.0
 [2026.12.0]: https://github.com/tahopetis/strapla/releases/tag/v2026.12.0
