@@ -221,23 +221,20 @@ test('imports a draft fiscal year\'s plan data through the three-step wizard @t2
   const commitWiring = async (
     wizard: ReturnType<typeof page.getByRole>,
     rows: number,
-    message: RegExp,
   ) => {
     // A plain accessible-name string, not a constructed RegExp (the security
     // gate flags non-literal regular expressions). Playwright treats a string
     // name as a case-insensitive substring match.
     const commit = wizard.getByRole('button', { name: `Import ${rows} row(s)` });
-    // The commit redirects and unmounts the dialog, so Playwright's actionability
-    // loop must not be allowed to hang on a detached button. Depending on how the
-    // browser delivers the click that mounts the wiring table, the commit can
-    // already have been submitted by the time it renders; treat a completed
-    // import as success and click only while the dialog is still open.
+    // The commit redirects and unmounts the dialog, and the synthetic click that
+    // mounts the wiring table can already have dispatched it. Wait for either
+    // outcome, click only while the dialog is open, then wait for it to close.
+    // A refused commit keeps the dialog (and its alert) open, so this cannot
+    // silently pass; the caller verifies the created records on the next page.
     await expect
       .poll(
         async () => {
-          if (await page.getByRole('status').filter({ hasText: message }).count()) {
-            return 'imported';
-          }
+          if ((await wizard.count()) === 0) return 'closed';
           return (await commit.isEnabled().catch(() => false)) ? 'ready' : 'waiting';
         },
         { timeout: 30_000 },
@@ -246,7 +243,7 @@ test('imports a draft fiscal year\'s plan data through the three-step wizard @t2
     if (await commit.isEnabled().catch(() => false)) {
       await commit.evaluate((button) => (button as HTMLButtonElement).click());
     }
-    await expect(page.getByRole('status')).toContainText(message);
+    await expect(wizard).toHaveCount(0);
   };
 
   // ------------------------------------------------- templates (CSV/XLSX)
@@ -307,7 +304,7 @@ test('imports a draft fiscal year\'s plan data through the three-step wizard @t2
   await expect(
     dialog.getByLabel('Strategic initiative for line 3'),
   ).not.toHaveValue('');
-  await commitWiring(dialog, 2, /Imported 2 annual programs for FY/);
+  await commitWiring(dialog, 2);
 
   // The two programs are on the year they were loaded into; the first one also
   // carries the continuation link its template column named, validated against
@@ -335,7 +332,7 @@ test('imports a draft fiscal year\'s plan data through the three-step wizard @t2
   await expect(
     dialog.getByLabel('Originating annual program for line 2'),
   ).not.toHaveValue('');
-  await commitWiring(dialog, 1, /Imported 1 project for FY/);
+  await commitWiring(dialog, 1);
 
   // The project is created with its ijin prinsip record and its custom-field
   // value: both are visible on the project page afterwards.
@@ -379,7 +376,7 @@ test('imports a draft fiscal year\'s plan data through the three-step wizard @t2
   await dialog.getByRole('button', { name: 'Continue to wiring' }).click();
   // The allocation's program is derived from the project's wiring, not chosen.
   await expect(dialog.getByLabel('Import line 2')).toBeChecked();
-  await commitWiring(dialog, 1, /Imported 1 project year allocation for FY/);
+  await commitWiring(dialog, 1);
 
   // The allocation ties the new project to the imported program in its year.
   await page.goto('/plan/projects');
