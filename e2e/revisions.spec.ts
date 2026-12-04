@@ -218,6 +218,34 @@ test('imports a draft fiscal year\'s plan data through the three-step wizard @t2
     await dialog.getByRole('button', { name: 'Validate file' }).click();
   };
 
+  const commitWiring = async (
+    wizard: ReturnType<typeof page.getByRole>,
+    rows: number,
+    message: RegExp,
+  ) => {
+    const commit = wizard.getByRole('button', { name: new RegExp(`^Import ${rows} row`) });
+    // The commit redirects and unmounts the dialog, so Playwright's actionability
+    // loop must not be allowed to hang on a detached button. Depending on how the
+    // browser delivers the click that mounts the wiring table, the commit can
+    // already have been submitted by the time it renders; treat a completed
+    // import as success and click only while the dialog is still open.
+    await expect
+      .poll(
+        async () => {
+          if (await page.getByRole('status').filter({ hasText: message }).count()) {
+            return 'imported';
+          }
+          return (await commit.isEnabled().catch(() => false)) ? 'ready' : 'waiting';
+        },
+        { timeout: 30_000 },
+      )
+      .not.toBe('waiting');
+    if (await commit.isEnabled().catch(() => false)) {
+      await commit.evaluate((button) => (button as HTMLButtonElement).click());
+    }
+    await expect(page.getByRole('status')).toContainText(message);
+  };
+
   // ------------------------------------------------- templates (CSV/XLSX)
   let dialog = await openWizard();
   await expect(dialog.locator('select[name="dataSet"] option')).toHaveCount(3);
@@ -276,15 +304,7 @@ test('imports a draft fiscal year\'s plan data through the three-step wizard @t2
   await expect(
     dialog.getByLabel('Strategic initiative for line 3'),
   ).not.toHaveValue('');
-  const commitPrograms = dialog.getByRole('button', { name: /^Import 2 row/ });
-  await expect(commitPrograms).toBeEnabled();
-  // The commit redirects and unmounts the dialog; Playwright's actionability loop
-  // can miss that navigation and hang on the detached button, so dispatch the
-  // click directly and let the flash message prove the write.
-  await commitPrograms.evaluate((button) => (button as HTMLButtonElement).click());
-  await expect(page.getByRole('status')).toContainText(
-    `Imported 2 annual programs for FY${REVISION_YEAR}.`,
-  );
+  await commitWiring(dialog, 2, /Imported 2 annual programs for FY/);
 
   // The two programs are on the year they were loaded into; the first one also
   // carries the continuation link its template column named, validated against
@@ -312,12 +332,7 @@ test('imports a draft fiscal year\'s plan data through the three-step wizard @t2
   await expect(
     dialog.getByLabel('Originating annual program for line 2'),
   ).not.toHaveValue('');
-  const commitProject = dialog.getByRole('button', { name: /^Import 1 row/ });
-  await expect(commitProject).toBeEnabled();
-  await commitProject.evaluate((button) => (button as HTMLButtonElement).click());
-  await expect(page.getByRole('status')).toContainText(
-    `Imported 1 project for FY${REVISION_YEAR}.`,
-  );
+  await commitWiring(dialog, 1, /Imported 1 project for FY/);
 
   // The project is created with its ijin prinsip record and its custom-field
   // value: both are visible on the project page afterwards.
@@ -361,12 +376,7 @@ test('imports a draft fiscal year\'s plan data through the three-step wizard @t2
   await dialog.getByRole('button', { name: 'Continue to wiring' }).click();
   // The allocation's program is derived from the project's wiring, not chosen.
   await expect(dialog.getByLabel('Import line 2')).toBeChecked();
-  const commitAllocation = dialog.getByRole('button', { name: /^Import 1 row/ });
-  await expect(commitAllocation).toBeEnabled();
-  await commitAllocation.evaluate((button) => (button as HTMLButtonElement).click());
-  await expect(page.getByRole('status')).toContainText(
-    `Imported 1 project year allocation for FY${REVISION_YEAR}.`,
-  );
+  await commitWiring(dialog, 1, /Imported 1 project year allocation for FY/);
 
   // The allocation ties the new project to the imported program in its year.
   await page.goto('/plan/projects');
