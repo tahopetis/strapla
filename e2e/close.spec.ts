@@ -202,7 +202,7 @@ test('derives the carry-over preview from the per-program and per-allocation amo
   await expect(previewValue('Allocation capex')).toHaveText(rp(0));
   // a blank carry field is not a silent zero: the preview warns and the close blocks
   await expect(preview.getByRole('alert')).toContainText(
-    'Every carry-over field needs an amount in the currency&apos;s smallest unit; enter 0 for none.',
+    "Every carry-over field needs an amount in the currency's smallest unit; enter 0 for none.",
   );
 
   // the per-program amount feeds the program total
