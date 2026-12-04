@@ -1158,6 +1158,63 @@ describe('planPlanImport: project year allocations', () => {
     ]);
   });
 
+  it("uses the project's own wiring when its initiative has several target-year programs", () => {
+    const context = buildContext({
+      programsByCode: new Map([
+        [
+          'PRG-2028-001',
+          {
+            id: 'prog-2028-1',
+            code: 'PRG-2028-001',
+            fiscalYear: FY,
+            siId: SI_ONE,
+            annualPlanId: ANNUAL_PLAN_ID,
+          },
+        ],
+        [
+          'PRG-2028-003',
+          {
+            id: 'prog-2028-3',
+            code: 'PRG-2028-003',
+            fiscalYear: FY,
+            siId: SI_ONE,
+            annualPlanId: ANNUAL_PLAN_ID,
+          },
+        ],
+      ]),
+      targetProgramCodes: new Set(['PRG-2028-001', 'PRG-2028-003']),
+      projectsByCode: new Map([
+        [
+          'PRJ-NEW',
+          {
+            id: 'proj-new',
+            code: 'PRJ-NEW',
+            startFiscalYear: FY,
+            endFiscalYear: FY,
+            originatingProgramId: 'prog-2028-1',
+            originatingProgramFiscalYear: FY,
+            siId: SI_ONE,
+          },
+        ],
+      ]),
+      existingProjectCodes: new Set(['PRJ-NEW']),
+    });
+
+    const result = planPlanImport(
+      'project-year-allocations',
+      [row(2, { projectCode: 'PRJ-NEW', allocationCapex: 10, allocationOpex: 2 })],
+      context,
+      [],
+      { load: { wiring: new Map(), selectedLines: new Set([2]) } },
+    );
+
+    expect(result.errors).toEqual([]);
+    expect(result.plan?.dataSet).toBe('project-year-allocations');
+    const plan = result.plan;
+    if (plan?.dataSet !== 'project-year-allocations') return;
+    expect(plan.allocations[0]?.values.annualProgramId).toBe('prog-2028-1');
+  });
+
   it('names the project when its initiative matches more than one target year program', () => {
     const result = loadAllocations([allocationRow()], buildContext({
       programsByCode: new Map([
