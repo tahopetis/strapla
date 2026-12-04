@@ -223,7 +223,10 @@ test('imports a draft fiscal year\'s plan data through the three-step wizard @t2
     rows: number,
     message: RegExp,
   ) => {
-    const commit = wizard.getByRole('button', { name: new RegExp(`^Import ${rows} row`) });
+    // A plain accessible-name string, not a constructed RegExp (the security
+    // gate flags non-literal regular expressions). Playwright treats a string
+    // name as a case-insensitive substring match.
+    const commit = wizard.getByRole('button', { name: `Import ${rows} row(s)` });
     // The commit redirects and unmounts the dialog, so Playwright's actionability
     // loop must not be allowed to hang on a detached button. Depending on how the
     // browser delivers the click that mounts the wiring table, the commit can
