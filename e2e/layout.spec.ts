@@ -93,5 +93,32 @@ for (const { width, height } of DESKTOP_VIEWPORTS) {
         expect(overflow, `${route} overflows the viewport horizontally`).toBeLessThanOrEqual(0);
       }
     });
+
+    // A narrow window may scroll a table — that is the safety net the table
+    // shell documents. At 1440 and above the seven Rupiah columns have to fit,
+    // and a header clipped mid-word is the failure this asserts against.
+    if (width >= 1440) {
+      test(`fits the execution table at ${width}x${height}`, async ({ page }) => {
+        await page.goto('/dashboard');
+        const table = page.locator('table').filter({ hasText: 'Current-year spend' }).first();
+        await expect(table).toBeVisible();
+
+        // Walk up to whichever element actually scrolls, so the assertion does
+        // not depend on the exact wrapper the table shell happens to render.
+        const overflow = await table.evaluate((el) => {
+          let node = el.parentElement as HTMLElement | null;
+          while (node && !/(auto|scroll)/.test(getComputedStyle(node).overflowX)) {
+            node = node.parentElement;
+          }
+          return node ? node.scrollWidth - node.clientWidth : null;
+        });
+
+        expect(overflow, 'the execution table has no scroll container').not.toBeNull();
+        expect(
+          overflow as number,
+          'the execution table scrolls sideways inside its card',
+        ).toBeLessThanOrEqual(1);
+      });
+    }
   });
 }

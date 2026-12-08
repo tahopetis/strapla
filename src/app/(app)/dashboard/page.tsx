@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { and, eq, isNull, sql } from 'drizzle-orm';
-import { AnnualPlanBadge, Badge, Card, Money, PageHeader, Stat, StatusBadge } from '@/components/ui';
+import { AnnualPlanBadge, Badge, Card, Money, PageHeader, Stat, StatusBadge, Table, Td, Th } from '@/components/ui';
 import { getDb } from '@/db/client';
 import {
   annualPlans,
@@ -259,13 +259,27 @@ export default async function DashboardPage() {
           value={<Money value={portfolio.openCommitments} />}
           hint="Committed but not yet settled; not carry-over"
         />
-        <Stat label="In-app spend" value={<Money value={portfolio.spend} />} />
+        <Stat
+          label="In-app spend"
+          value={<Money value={portfolio.spend} />}
+          hint="Spend records, including cross-year settlement portions"
+        />
         <Stat
           label="Remaining"
           value={<Money value={portfolio.remaining} />}
           hint="Allocated − open commitments − current-year spend"
         />
-        <Stat label="Fiscal-year commitments" value={<Money value={portfolio.commitments} />} />
+      </section>
+
+      {/* These two answer "is anything wrong?" rather than "how much?", so they
+          get their own row instead of leaving two holes in the eight-card grid
+          above. */}
+      <section className="grid gap-4 sm:grid-cols-2">
+        <Stat
+          label="Fiscal-year commitments"
+          value={<Money value={portfolio.commitments} />}
+          hint="All commitments recorded this fiscal year, settled or not"
+        />
         <Stat
           label="Flags"
           value={`${portfolio.overAllocatedPrograms + portfolio.projectsWithFlags}`}
@@ -273,59 +287,57 @@ export default async function DashboardPage() {
         />
       </section>
 
-      <section className="grid gap-6 lg:grid-cols-2">
-        <Card
-          title="Plan versus execution"
-          description="Effective budget plus carry-in, per component; remaining excludes open commitments, which are not carry-over."
-        >
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200 text-sm">
-              <thead>
-                <tr className="text-left text-xs uppercase tracking-wide text-slate-500">
-                  <th className="py-2 pr-3">Component</th>
-                  <th className="py-2 pr-3">Available</th>
-                  <th className="py-2 pr-3">Program carry-in</th>
-                  <th className="py-2 pr-3">Allocated</th>
-                  <th className="py-2 pr-3">Open commitments</th>
-                  <th className="py-2 pr-3">Current-year spend</th>
-                  <th className="py-2">Remaining</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {portfolio.rows.map((row) => (
-                  <tr key={row.label} className={row.label === 'Total' ? 'font-medium' : undefined}>
-                    <td className="py-2 pr-3">{row.label}</td>
-                    <td className="py-2 pr-3 whitespace-nowrap">
-                      <Money value={row.available} />
-                    </td>
-                    <td className="py-2 pr-3 whitespace-nowrap">
-                      <Money value={row.carryIn} />
-                    </td>
-                    <td className="py-2 pr-3 whitespace-nowrap">
-                      <Money value={row.allocated} />
-                    </td>
-                    <td className="py-2 pr-3 whitespace-nowrap">
-                      <Money value={row.openCommitments} />
-                    </td>
-                    <td className="py-2 pr-3 whitespace-nowrap">
-                      <Money value={row.currentSpend} />
-                    </td>
-                    <td className="py-2 whitespace-nowrap">
-                      <Money value={row.remaining} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p className="mt-3 text-xs text-slate-500">
-            Effective budget is the initial budget plus posted revisions; available adds carry-in and
-            allocated includes allocation carry-in. Cross-year settlement portions{' '}
-            <Money value={portfolio.crossYear} /> and prior-year opening payments{' '}
-            <Money value={portfolio.priorOpening} /> are excluded from the current-year remaining.
-          </p>
-        </Card>
+      <Card
+        title="Plan versus execution"
+        description="Effective budget plus carry-in, per component; remaining excludes open commitments, which are not carry-over."
+      >
+        <Table>
+          <thead>
+            <tr>
+              <Th>Component</Th>
+              <Th>Available</Th>
+              <Th>Program carry-in</Th>
+              <Th>Allocated</Th>
+              <Th>Open commitments</Th>
+              <Th>Current-year spend</Th>
+              <Th>Remaining</Th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {portfolio.rows.map((row) => (
+              <tr key={row.label} className={row.label === 'Total' ? 'font-medium' : undefined}>
+                <Td>{row.label}</Td>
+                <Td className="whitespace-nowrap">
+                  <Money value={row.available} />
+                </Td>
+                <Td className="whitespace-nowrap">
+                  <Money value={row.carryIn} />
+                </Td>
+                <Td className="whitespace-nowrap">
+                  <Money value={row.allocated} />
+                </Td>
+                <Td className="whitespace-nowrap">
+                  <Money value={row.openCommitments} />
+                </Td>
+                <Td className="whitespace-nowrap">
+                  <Money value={row.currentSpend} />
+                </Td>
+                <Td className="whitespace-nowrap">
+                  <Money value={row.remaining} />
+                </Td>
+              </tr>
+            ))}
+          </tbody>
+        </Table>
+        <p className="mt-3 text-xs text-slate-500">
+          Effective budget is the initial budget plus posted revisions; available adds carry-in and
+          allocated includes allocation carry-in. Cross-year settlement portions{' '}
+          <Money value={portfolio.crossYear} /> and prior-year opening payments{' '}
+          <Money value={portfolio.priorOpening} /> are excluded from the current-year remaining.
+        </p>
+      </Card>
 
+      <section className="grid gap-6 lg:grid-cols-3">
         <Card title="Fiscal years" description="Planning cycle status; closed years are read-only.">
           {portfolio.plans.length === 0 ? (
             <p className="text-sm text-slate-600">
