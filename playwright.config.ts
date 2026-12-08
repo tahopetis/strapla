@@ -65,6 +65,16 @@ export default defineConfig({
       use: { storageState: authFile },
     },
     {
+      // Desktop geometry: dialog centring and layout overflow at the viewports
+      // the product is actually used on. It runs after the foundation journey
+      // because the tables it measures only misbehave once they carry the
+      // portfolio's real amounts — on an empty database they fit in a shoebox.
+      name: 'layout',
+      testMatch: /layout\.spec\.ts/,
+      dependencies: ['foundation'],
+      use: { storageState: authFile },
+    },
+    {
       // The succession journey (#109): final close, archive, create the
       // successor, activate it and operate its first annual plan, then reopen
       // the archived plan read-only. It is declared last and depends on every

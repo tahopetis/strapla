@@ -1,0 +1,97 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { openDialog } from './support/dialogs';
+
+/**
+ * Desktop geometry (@layout): the assertions the rest of the suite cannot make.
+ *
+ * Two failures prompted this file. Every native `<dialog>` opened in the
+ * top-left corner, because a dialog is centred by the UA rule `margin: auto`
+ * and Tailwind's preflight resets the margin on `*` — see the `dialog:modal`
+ * rule in `src/app/globals.css`. And a page could scroll horizontally, or a
+ * table could clip a header inside its card, without a single spec noticing:
+ * until now every test asked whether text was visible, never where it was.
+ *
+ * The project depends on `foundation` on purpose. On an empty database every
+ * money cell is `Rp 0`, the tables fit in a shoebox, and a layout guard would
+ * pass over the very bug it exists to catch.
+ */
+
+/** The widths that matter: the supported floor, a common laptop, a large display. */
+const DESKTOP_VIEWPORTS = [
+  { width: 1366, height: 768 },
+  { width: 1440, height: 900 },
+  { width: 1920, height: 1080 },
+] as const;
+
+/**
+ * The densest routes: a KPI dashboard, a summary page, a register table and a
+ * detail page. Between them they carry every grid, table and card pattern the
+ * shell has to survive.
+ */
+const DENSE_ROUTES = ['/dashboard', '/plan', '/plan/projects', '/plan/strategic'];
+
+/** Asserts a dialog's centre matches the viewport's centre on both axes. */
+async function expectCentred(page: Page, dialog: Locator): Promise<void> {
+  const box = await dialog.boundingBox();
+  expect(box, 'the dialog has no bounding box').not.toBeNull();
+  const viewport = page.viewportSize();
+  expect(viewport, 'the viewport size is unknown').not.toBeNull();
+
+  const centreX = box!.x + box!.width / 2;
+  const centreY = box!.y + box!.height / 2;
+  expect(
+    Math.abs(centreX - viewport!.width / 2),
+    `the dialog is ${Math.round(centreX)}px from the left, not centred at ${viewport!.width / 2}px`,
+  ).toBeLessThanOrEqual(2);
+  expect(
+    Math.abs(centreY - viewport!.height / 2),
+    `the dialog is ${Math.round(centreY)}px down, not centred at ${viewport!.height / 2}px`,
+  ).toBeLessThanOrEqual(2);
+}
+
+for (const { width, height } of DESKTOP_VIEWPORTS) {
+  test.describe(`at ${width}x${height}`, () => {
+    test.use({ viewport: { width, height } });
+
+    test(`centres the form dialog at ${width}x${height}`, async ({ page }) => {
+      await page.goto('/plan/projects');
+      const dialog = await openDialog(
+        page,
+        page.getByRole('button', { name: 'New project', exact: true }),
+        'Create project',
+      );
+      await expectCentred(page, dialog);
+
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+    });
+
+    test(`centres the confirmation dialog at ${width}x${height}`, async ({ page }) => {
+      await page.goto('/plan/strategic');
+      // Scoped to the card that carries it: the open dialog holds a submit
+      // button with the same label, and only this one is the trigger.
+      const dialog = await openDialog(
+        page,
+        page
+          .locator('section')
+          .filter({ has: page.getByRole('heading', { name: 'Plan details', exact: true }) })
+          .getByRole('button', { name: 'Archive plan' }),
+        'Archive the strategic plan?',
+      );
+      await expectCentred(page, dialog);
+
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+    });
+
+    test(`does not scroll the page sideways at ${width}x${height}`, async ({ page }) => {
+      for (const route of DENSE_ROUTES) {
+        await page.goto(route);
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        );
+        expect(overflow, `${route} overflows the viewport horizontally`).toBeLessThanOrEqual(0);
+      }
+    });
+  });
+}

@@ -9,6 +9,16 @@ body {
   color: #0f172a;
 }
 
+/*
+ * A native <dialog> opened with showModal() is centred by the UA rule
+ * `margin: auto`. Tailwind's preflight resets the margin on `*`, which overrides
+ * it, so every modal opened in the top-left corner of its `inset: 0` box. One
+ * rule here keeps all of them centred, including dialogs added later.
+ */
+dialog:modal {
+  margin: auto;
+}
+
 /* Print-friendly report views: hide application chrome, keep tables intact. */
 @media print {
   @page {
