@@ -19,6 +19,24 @@ dialog:modal {
   margin: auto;
 }
 
+/*
+ * One width owner for the application shell. Pages are designed at 1280px and
+ * only take the extra room on a display that can use it. The header and the
+ * body both read this rule, so they cannot drift apart, and a page never has to
+ * guess which container it is inside.
+ */
+.app-shell {
+  width: 100%;
+  max-width: 80rem;
+  margin-inline: auto;
+}
+
+@media (min-width: 96rem) {
+  .app-shell {
+    max-width: 96rem;
+  }
+}
+
 /* Print-friendly report views: hide application chrome, keep tables intact. */
 @media print {
   @page {
