@@ -15,6 +15,26 @@ build or tag was ever published.
 
 ## [Unreleased]
 
+### Fixed
+
+**Dialogs are centred again, and the desktop layout uses the width it has** (#144)
+
+- Every add, edit and confirmation dialog opened in the top-left corner of the screen. Tailwind's
+  preflight zeroes the margin that centres a native dialog; one rule restores it for all 22 of them.
+- The shell is one container. Pages are still designed at 1280, but a wider display now gets a wider
+  shell instead of a third of the screen in empty gutter, and the header can no longer drift away from
+  the body's edges.
+- **Plan versus execution** has its own full row, so seven Rupiah columns no longer clip a header
+  mid-word inside a half-width card.
+- Ten stat cards in four columns left two permanently empty slots. The eight budget figures keep the
+  grid; **fiscal-year commitments** and **flags** form a status row beneath it. **In-app spend** and
+  **fiscal-year commitments** gained the sub-line they were missing.
+- Below 1024px the sidebar becomes a scrollable tab row, instead of leaving a 390px screen about 126px
+  of page.
+
+`e2e/layout.spec.ts` now asserts the geometry at 1366, 1440 and 1920 in `ci`; the rules are written
+down in [`docs/UI-STANDARD.md`](docs/UI-STANDARD.md).
+
 ## [0.8.0] - 2026-12-03
 
 ### Added
