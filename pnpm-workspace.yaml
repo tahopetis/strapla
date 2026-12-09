@@ -2,7 +2,20 @@ allowBuilds:
   esbuild: true
   unrs-resolver: true
 
+# Two transitive advisories reach this tree through exceljs 4.4.0, which is
+# already the newest release and still asks for unzipper ^0.10 and archiver 5:
+#   unzipper 0.10.14  CVE-2026-59972   high    (Zip Slip)
+#   glob 7.2.3        CVE-2026-144291  medium  (ignore-pattern bypass)
+# The versions are exact rather than ranges on purpose: the first patched
+# releases — glob 14.0.6 and minimatch 11.0.10, which glob 14.0.6 pulls in —
+# predate pnpm's release-age cutoff, while their newest patches were published
+# hours before this change and the gate refuses a lockfile entry that fresh.
 overrides:
   "uuid@<11.1.1": "^11.1.1"
-  "minimatch@^10.2.6": "^11.0.1"
+  "minimatch@^10.2.6": "11.0.10"
+  # glob 14.0.6 asks for ^11.0.5; without this it resolves to a release inside
+  # the cutoff and the frozen install refuses the lockfile.
+  "minimatch@^11.0.5": "11.0.10"
   "esbuild@<0.25.0": "^0.25.0"
+  "unzipper@<0.12.4": "^0.12.5"
+  "glob@<14.0.6": "14.0.6"
