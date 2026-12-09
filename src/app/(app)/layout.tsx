@@ -33,7 +33,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     <InstanceSettingsProvider settings={settings}>
     <div className="min-h-screen">
       <header className="app-header border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3">
+        <div className="app-shell flex items-center justify-between gap-4 px-4 py-3">
           <div className="flex items-baseline gap-3">
             <Link href="/dashboard" className="text-lg font-semibold tracking-tight">
               Strapla
@@ -60,14 +60,16 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      <div className="app-shell mx-auto flex max-w-7xl gap-6 px-4 py-6">
-        <nav aria-label="Main" className="app-nav w-52 shrink-0">
-          <ul className="space-y-1 text-sm">
+      <div className="app-shell flex flex-col gap-4 px-4 py-6 lg:flex-row lg:gap-6">
+        {/* Below lg the sidebar would leave a phone-width column for the
+            content, so the same links become a scrollable tab row instead. */}
+        <nav aria-label="Main" className="app-nav lg:w-52 lg:shrink-0">
+          <ul className="flex gap-1 overflow-x-auto text-sm lg:block lg:space-y-1 lg:overflow-visible">
             {navigation.map((item) => (
               <li key={item.href}>
                 <Link
                   href={item.href}
-                  className="block rounded px-3 py-2 text-slate-700 hover:bg-slate-100"
+                  className="block whitespace-nowrap rounded px-3 py-2 text-slate-700 hover:bg-slate-100"
                 >
                   {item.label}
                 </Link>

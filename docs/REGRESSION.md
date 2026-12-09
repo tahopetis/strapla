@@ -36,12 +36,19 @@ DATABASE_URL=postgres://strapla:strapla@localhost:5432/strapla_e2e pnpm e2e     
 DATABASE_URL=postgres://strapla:strapla@localhost:5432/strapla_e2e pnpm exec playwright test --project=foundation
 DATABASE_URL=postgres://strapla:strapla@localhost:5432/strapla_e2e pnpm exec playwright test --project=t2
 DATABASE_URL=postgres://strapla:strapla@localhost:5432/strapla_e2e pnpm exec playwright test --project=t3
+DATABASE_URL=postgres://strapla:strapla@localhost:5432/strapla_e2e pnpm exec playwright test --project=layout
 DATABASE_URL=postgres://strapla:strapla@localhost:5432/strapla_e2e pnpm exec playwright test --project=succession
 ```
 
 Naming `--project=succession` (or dispatching the workflow with tier `t4`) runs its dependencies
 first: the succession journey builds on the plan and later-year state that `t2` and `t3` leave behind,
 and it archives the shared foundation plan, so it is always the last project.
+
+`layout` is not a tier. It measures geometry rather than behaviour — dialog centring on both axes, no
+horizontal page overflow at 1366×768, 1440×900 and 1920×1080, and the plan-versus-execution table
+fitting its card — and it depends on `foundation` because those failures only appear once the tables
+carry the portfolio's real amounts. On an empty database every cell is `Rp 0` and the guard would pass
+over the very bug it exists to catch. `ci.yml` runs it beside `foundation` and `t3`.
 
 The database must have **no users**: the journey starts at `/setup`, which the app refuses once an account exists. `e2e/support/global-setup.ts` checks this and fails with instructions instead of letting the suite collapse into noise. Re-create the database between runs.
 
@@ -88,6 +95,7 @@ project, not instead of one.
 | `flags.spec.ts` | T2 | BR-7, BR-8, BR-9, BR-18, commitments over contract value, spend over fiscal-year commitment, per-component capex/opex envelope overrun, and the project page and register agreeing on the lifetime commitment figure and BR-8. |
 | `sweep.spec.ts` | T3 | Every route renders with data; malformed dynamic record ids render the styled 404; unauthenticated `/healthz` and sign-in redirect. |
 | `resilience.spec.ts` | T3 | Ended session lands on sign-in with an explanation; a real but expired session row is refused the same way (only the expiry predicate can reject it); unknown URL renders the styled 404. |
+| `layout.spec.ts` | layout | Geometry only, never pixels: the form and confirmation dialogs are centred on both axes, the four densest routes do not overflow horizontally, and the plan-versus-execution table fits its card at 1440 and above — at 1366×768, 1440×900 and 1920×1080. |
 | `succession.spec.ts` | T4 | A horizon edit that would exclude the FY2030 annual plan is refused and names the year, and a valid horizon edit saves and is audited; zero-carry closes of FY2028 and FY2029; the FY2030 **final close** (no carry inputs or targets, a close snapshot with carried 0); archiving the plan and its read-only state; **Create the successor plan** appearing only then, created from FY2031 and current on Plan, the plan page and the dashboard; the successor's strategic initiative, activation and first annual plan; a **reasoned manual carry-in receipt** (the only manual carry-in path, ADR-0006 §2) recorded on the successor's first year, shown on the money line and read back from the ledger on the program page with its origin and reason; opening balances staying first-plan-only (no import or sign-off on the successor, the first plan's signed-off figures read-only from its archived page); and the archived plans list and page (name, horizon, archived date and reason matching the status-change audit entry, no write controls, links into the existing read-only annual plan, program, project and allocation pages). |
 
 ## Known gaps
@@ -134,7 +142,9 @@ Two other findings worth knowing when reading the suite:
 ## Not covered
 
 - The opening-balance import CLI (`scripts/opening-import.ts`) — unit-tested; it never writes to the database.
-- Pixel/visual regression, PDF fidelity, accessibility auditing, and mobile viewports.
+- Pixel/visual regression, PDF fidelity, accessibility auditing, and mobile viewports. Geometry —
+  dialog centring, horizontal overflow and table fit — is covered by `layout.spec.ts`, but nothing
+  compares screenshots.
 - Anything requiring a second role — v1 has one role (Administrator).
 - A hard 404 **status** for malformed dynamic record ids: the guard now renders the app's styled "Page not found" before any query, but the signed-in shell streams while the session is resolved, so the wire status can stay 200 (a soft 404). A true status needs a proxy-level check.
 

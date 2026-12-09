@@ -1116,9 +1116,9 @@ most recent archived plan while a successor is being set up (§6.6):
 
 - **Stat cards** — **Capex envelope** and **Opex envelope** (with consumed and remaining per
   component), **Effective budget** (initial + posted revisions), **Carry-in received** (a separate
-  input), Allocated, Open commitments, In-app spend, Remaining, Fiscal-year commitments, and Flags
-  (with a count of over-allocated programs and flagged projects). The budget and carry-in are never
-  folded into one figure.
+  input), Allocated, Open commitments, In-app spend and Remaining, with **Fiscal-year commitments** and
+  **Flags** (a count of over-allocated programs and flagged projects) in a status row beneath them. The
+  budget and carry-in are never folded into one figure.
 - **Plan versus execution** — available (effective budget + carry-in), **program carry-in**,
   allocated, open commitments, current-year spend and remaining for capex, opex and the total, with
   the cross-year and prior-year opening amounts excluded underneath.

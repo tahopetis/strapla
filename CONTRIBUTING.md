@@ -47,8 +47,8 @@ database setup are in the [README](README.md#local-development) and
 
 Every pull request runs, and must pass:
 
-- **ci** — typecheck, lint, the copy guard, Vitest, the production build, and the foundation and sweep
-  Playwright projects.
+- **ci** — typecheck, lint, the copy guard, Vitest, the production build, and the foundation, sweep and
+  desktop-geometry Playwright projects.
 - **security-gate** — secrets, dependency CVEs, SAST and container/IaC configuration. Only
   `SECURITY: PASS` is green; `ERROR`, `SETUP` and `OFF` are red. The threshold is `medium`.
 - **codeql**, **dependency-review** and the blocking **image-scan** of the PR build.
