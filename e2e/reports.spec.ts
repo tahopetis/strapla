@@ -604,7 +604,9 @@ test('prints a report with the application chrome hidden @t2', async ({ page }) 
   await expect(page.locator('.screen-only').first()).toBeHidden();
   await expect(page.locator('.app-header')).toBeHidden();
   await expect(page.locator('.app-nav')).toBeHidden();
-  await expect(page.locator('.app-shell')).toBeVisible();
+  // The header and the body both carry `.app-shell` so they share one width
+  // rule; the content shell is the one that wraps <main>.
+  await expect(page.locator('.app-shell').filter({ has: page.locator('main') })).toBeVisible();
   await expect(page.locator('.report-body')).toBeVisible();
   await expect(page.locator('.report-body table').first()).toBeVisible();
 });
