@@ -1,6 +1,6 @@
 # Operations
 
-How Strapla is deployed, upgraded, backed up and restored. Keep this file current as the host decision is made. The release go-live sequence is in [GO-LIVE-CHECKLIST.md](GO-LIVE-CHECKLIST.md), the current release is described in [RELEASE-NOTES-0.5.0.md](RELEASE-NOTES-0.5.0.md), and the version/tag policy is in [VERSIONING.md](VERSIONING.md).
+How Strapla is deployed, upgraded, backed up and restored. Keep this file current as the host decision is made. The release go-live sequence is in [GO-LIVE-CHECKLIST.md](GO-LIVE-CHECKLIST.md), the current release is described in [RELEASE-NOTES-0.8.1.md](RELEASE-NOTES-0.8.1.md), and the version/tag policy is in [VERSIONING.md](VERSIONING.md).
 
 ## Images, versions and updates
 
