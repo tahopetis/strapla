@@ -15,6 +15,8 @@ build or tag was ever published.
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-14
+
 ### Fixed
 
 **Dialogs are centred again, and the desktop layout uses the width it has** (#144)
@@ -34,6 +36,26 @@ build or tag was ever published.
 
 `e2e/layout.spec.ts` now asserts the geometry at 1366, 1440 and 1920 in `ci`; the rules are written
 down in [`docs/UI-STANDARD.md`](docs/UI-STANDARD.md).
+
+### Changed
+
+**Dependencies moved to their current patch lines** (#142, #143, #147)
+
+- `next` and `eslint-config-next` 16.4.6 → 16.5.0, `@playwright/test` 1.65.1 → 1.65.2 and `postgres`
+  4.1.1 → 4.2.0. No workflow or API change; the framework minor was proved by the full regression
+  before it merged.
+- `exceljs` is loaded through a native `require` (`serverExternalPackages` in `next.config.mjs`).
+  `unzipper` 0.12 reaches for the optional `@aws-sdk/client-s3` when a caller opens an S3-hosted zip —
+  a path this app never takes, but one the bundler cannot resolve.
+
+### Security
+
+**Two transitive advisories removed** (#146)
+
+- `unzipper` 0.10.14 (CVE-2026-59972, high — Zip Slip) and `glob` 7.2.3 (CVE-2026-144291, medium —
+  ignore-pattern bypass) reached the tree through `exceljs` 4.4.0, which is already the newest
+  release. Both are overridden to their patched lines in `pnpm-workspace.yaml`; `pnpm audit` reports
+  no known vulnerabilities.
 
 ## [0.8.0] - 2026-12-03
 

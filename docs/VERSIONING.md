@@ -2,7 +2,7 @@
 
 Strapla uses [Semantic Versioning 2.0.0](https://semver.org/): **MAJOR.MINOR.PATCH**.
 This page is the policy and the release checklist. The release history is [CHANGELOG.md](../CHANGELOG.md);
-the current release is [v0.8.0](RELEASE-NOTES-0.8.0.md).
+the current release is [v0.8.1](RELEASE-NOTES-0.8.1.md).
 
 ## The version line
 
@@ -101,11 +101,13 @@ migration must:
 - take a backup before upgrading production ([operations.md](operations.md));
 - not require a manual SQL step — if one is ever required, it is a release blocker, not a note.
 
-The tree carries migrations `0000`–`0014`. `v2026.12.0` stopped at `0004`; `v0.5.0` added `0005`–
+The tree carries migrations `0000`–`0015`. `v2026.12.0` stopped at `0004`; `v0.5.0` added `0005`–
 `0009` (`0005_opening_balance_reconciliation`, `0006_chief_smasher`, `0007_cold_ghost_rider`,
 `0008_foamy_ken_ellis`, `0009_gigantic_dark_phoenix`); v0.7.0 adds `0010`–`0014` for budget revisions
 and the per-component envelope split (ADR-0006 §4–5), the carry-over ledger and close snapshots
-(ADR-0006 §2–3), their target index, and the reason-check/cache repair. Migration `0010` **drops**
+(ADR-0006 §2–3), their target index, and the reason-check/cache repair; v0.8.0 adds `0015`
+(`0015_faithful_captain_stacy`) for the optional singleton `instance_settings` table. v0.8.1 adds no
+migration. Migration `0010` **drops**
 the single per-component envelope and prior-consumption columns; upgrading deployments must re-enter
 those figures (procedure in [operations.md](operations.md#upgrading-from-v050-the-per-component-si-envelope)).
 
@@ -113,6 +115,8 @@ those figures (procedure in [operations.md](operations.md#upgrading-from-v050-th
 
 | Version | Date | Status | Notes |
 | --- | --- | --- | --- |
+| `v0.8.1` | 2026-12-14 | Beta | Dialog centring and the desktop width model, the geometry guard that keeps them honest, and the dependency refresh that removed two transitive advisories. No migration. |
+| `v0.8.0` | 2026-12-03 | Beta | Plan-data import wizard, generic copy with an enforced guard, instance time zone/currency settings, and the table-first plan registers. Migration `0015` is additive. |
 | `v0.7.0` | 2026-11-30 | Beta | Budget revisions and the per-component envelope, the carry-over ledger and close snapshots, closed-year audited corrections, plan succession and the final close, administrator-managed spend categories, the recurring plan-data import, and the spend-category usage fix. |
 | `0.6.0` | — | Not released | The 0.5.0 successor was numbered 0.7.0; no 0.6.0 build, tag or image was ever published. |
 | `v0.5.0` | 2026-11-22 | Beta | First SemVer release: execution and settlement (including post-close treatment), year close and multi-year, dashboard/insight, opening-balance import wizard, custom fields, regression suite and security hardening. |
