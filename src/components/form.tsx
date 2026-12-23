@@ -14,6 +14,7 @@ import { currencySymbol, moneyFieldHint } from '@/domain/instance-settings';
 import { useInstanceSettings } from './settings-provider';
 import {
   dangerButtonClass,
+  inputBaseClass,
   inputClass,
   labelClass,
   primaryButtonClass,
@@ -246,7 +247,7 @@ export function MoneyField({
             placeholder="0"
             aria-invalid={invalid}
             aria-describedby={describedBy(true)}
-            className={`${inputClass} mt-0`}
+            className={inputBaseClass}
           />
         </span>
         <FieldHint id={hintId}>
