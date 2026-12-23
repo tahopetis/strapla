@@ -51,6 +51,7 @@ describe('formatEntityCode', () => {
     expect(formatEntityCode('project', 2027, 1)).toBe('PRJ-2027-001');
     expect(formatEntityCode('program', 2027, 12)).toBe('PRG-2027-012');
     expect(formatEntityCode('SI', 2026, 3)).toBe('SI-2026-003');
+    expect(formatEntityCode('recurringOps', 2027, 5)).toBe('RO-2027-005');
   });
 
   it('rejects invalid years and sequences', () => {

@@ -185,7 +185,9 @@ test('edits a recurring ops item in the open fiscal year @t2', async ({ page }) 
   await expect(
     page.getByText('Recurring ops item “Edits leased line (revised)” updated.'),
   ).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Edits leased line (revised)' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: /Edits leased line \(revised\)$/ }),
+  ).toBeVisible();
   // Available = opex budget + carry-in (0 here)
   await expect(cardValue(page, 'Edits leased line (revised)', 'Available')).toHaveText(rp(30000000));
   await expect(page.getByText('Owner: Connectivity Lead')).toBeVisible();

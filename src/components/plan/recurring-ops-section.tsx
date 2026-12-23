@@ -63,6 +63,13 @@ export function RecurringOpsSection({
         >
           <Form action={createRecurringOpsAction} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <HiddenField name="annualPlanId" value={detail.annualPlan.id} />
+            <TextField
+              label="Code"
+              name="code"
+              defaultValue={detail.suggestedRecurringOpsCode}
+              required
+              maxLength={40}
+            />
             <TextField label="Name" name="name" required maxLength={160} />
             <SelectField
               label="Category"
@@ -129,7 +136,7 @@ function RecurringOpsCard({
   const { item } = row;
   return (
     <Card
-      title={item.name}
+      title={`${item.code} · ${item.name}`}
       description={row.categoryName ? `Category: ${row.categoryName}` : undefined}
       actions={
         <div className="flex flex-wrap items-center gap-1">
@@ -237,6 +244,7 @@ function RecurringOpsEditForm({
   return (
     <Form action={updateRecurringOpsAction} className="mt-4 grid gap-3 sm:grid-cols-2">
       <HiddenField name="id" value={item.id} />
+      <TextField label="Code" name="code" defaultValue={item.code} required maxLength={40} />
       <TextField label="Name" name="name" defaultValue={item.name} required maxLength={160} />
       <SelectField
         label="Category"

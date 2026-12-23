@@ -6,6 +6,8 @@ import {
   carryOverEntries,
   projectYearAllocations,
   projects,
+  recurringOpsItems,
+  spendCategories,
   strategicInitiatives,
   strategicPlans,
   type AnnualPlan,
@@ -134,6 +136,8 @@ export async function getPlanImportScene(annualPlanId: string): Promise<PlanImpo
     occupiedProgramRows,
     projectRows,
     occupiedAllocationRows,
+    recurringCodeRows,
+    categoryRows,
   ] = await Promise.all([
     // The previous fiscal year's annual plan in this strategic plan.
     db
@@ -227,6 +231,17 @@ export async function getPlanImportScene(annualPlanId: string): Promise<PlanImpo
       .from(projectYearAllocations)
       .innerJoin(projects, eq(projectYearAllocations.projectId, projects.id))
       .where(eq(projectYearAllocations.annualPlanId, annualPlan.id)),
+    // Every recurring ops code of the target year, voided included: the unique
+    // index is not partial.
+    db
+      .select({ code: recurringOpsItems.code })
+      .from(recurringOpsItems)
+      .where(eq(recurringOpsItems.annualPlanId, annualPlan.id)),
+    // Active spend categories, the only ones an imported recurring ops item may use.
+    db
+      .select({ id: spendCategories.id, name: spendCategories.name })
+      .from(spendCategories)
+      .where(eq(spendCategories.isActive, true)),
   ]);
 
   const previousAnnualPlan = previousRows[0] ?? null;
@@ -274,6 +289,10 @@ export async function getPlanImportScene(annualPlanId: string): Promise<PlanImpo
   const occupiedAllocationProjectCodes = new Set(
     occupiedAllocationRows.map((row) => row.code),
   );
+  const occupiedRecurringOpsCodes = new Set(recurringCodeRows.map((row) => row.code));
+  const spendCategoryIdByName = new Map(
+    categoryRows.map((row) => [row.name, row.id]),
+  );
 
   const surface: PlanImportSurfaceState = {
     fiscalYear,
@@ -318,6 +337,8 @@ export async function getPlanImportScene(annualPlanId: string): Promise<PlanImpo
       existingProjectCodes,
       projectsByCode,
       occupiedAllocationProjectCodes,
+      occupiedRecurringOpsCodes,
+      spendCategoryIdByName,
     },
   };
 }

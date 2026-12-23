@@ -5,6 +5,7 @@ import {
   planInitiativesLoad,
   planProgramsLoad,
   planProjectsLoad,
+  planRecurringOpsLoad,
   type OpeningCustomField,
   type OpeningLoadContext,
 } from './opening-load';
@@ -21,6 +22,8 @@ function context(overrides: Partial<OpeningLoadContext> = {}): OpeningLoadContex
     existingInitiativeCodes: new Set<string>(),
     existingProgramCodes: new Set<string>(),
     existingProjectCodes: new Set<string>(),
+    existingRecurringOpsCodes: new Set<string>(),
+    spendCategoryIdByName: new Map<string, string>(),
     ...overrides,
   };
 }
@@ -348,5 +351,88 @@ describe('planProgramsLoad opening carry-in (ADR-0006 §2)', () => {
       context(),
     );
     expect(errors[0]).toMatchObject({ line: 2, column: 'Capex carry-in' });
+  });
+});
+
+
+describe('planRecurringOpsLoad', () => {
+  function recurringRow(line: number, overrides: Record<string, string | number | null> = {}) {
+    return row(line, {
+      code: 'RO-2027-001',
+      name: 'Leased lines 2027',
+      category: 'Connectivity',
+      owner: 'Head of IT',
+      opexBudget: 200_000_000,
+      carryInOpex: null,
+      notes: null,
+      ...overrides,
+    });
+  }
+
+  function recurringContext(overrides: Partial<OpeningLoadContext> = {}): OpeningLoadContext {
+    return context({
+      existingRecurringOpsCodes: new Set(['RO-2027-000']),
+      spendCategoryIdByName: new Map([['Connectivity', 'cat-1']]),
+      ...overrides,
+    });
+  }
+
+  it('plans a recurring ops item with its category and default carry-in', () => {
+    const { plan, errors } = planRecurringOpsLoad([recurringRow(2)], recurringContext());
+
+    expect(errors).toEqual([]);
+    expect(plan.recurringOps).toEqual([
+      {
+        values: {
+          annualPlanId: 'annual-1',
+          code: 'RO-2027-001',
+          name: 'Leased lines 2027',
+          categoryId: 'cat-1',
+          owner: 'Head of IT',
+          opexBudget: 200_000_000,
+          carryInOpex: 0,
+          notes: null,
+        },
+        customFieldValues: {},
+      },
+    ]);
+  });
+
+  it('rejects duplicate codes against existing rows and the file', () => {
+    const { plan, errors } = planRecurringOpsLoad(
+      [
+        recurringRow(2, { code: 'RO-2027-000' }),
+        recurringRow(3, { code: 'RO-2027-001' }),
+        recurringRow(4, { code: 'RO-2027-001' }),
+      ],
+      recurringContext(),
+    );
+
+    expect(plan.recurringOps.map((entry) => entry.values.code)).toEqual(['RO-2027-001']);
+    expect(errors).toEqual([
+      { line: 2, column: 'Code', message: 'Recurring ops code RO-2027-000 already exists in FY2027.' },
+      { line: 4, column: 'Code', message: 'Recurring ops code RO-2027-001 already exists in FY2027.' },
+    ]);
+  });
+
+  it('rejects an unknown or deactivated category and a negative budget', () => {
+    const { plan, errors } = planRecurringOpsLoad(
+      [
+        recurringRow(2, { category: 'Retired', opexBudget: -1, carryInOpex: -2 }),
+        recurringRow(3, { category: null }),
+      ],
+      recurringContext(),
+    );
+
+    expect(plan.recurringOps).toHaveLength(1);
+    expect(errors).toEqual([
+      {
+        line: 2,
+        column: 'Category',
+        message: 'Spend category "Retired" does not exist or is deactivated.',
+      },
+      { line: 2, column: 'Opex budget', message: 'Opex budget must be a whole, non-negative number.' },
+      { line: 2, column: 'Opex carry-in', message: 'Opex carry-in must be a whole, non-negative number.' },
+    ]);
   });
 });

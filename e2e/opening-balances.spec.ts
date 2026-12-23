@@ -38,6 +38,10 @@ const DATA_SETS = [
     id: 'projects',
     header: 'Code,Name,Originating program code,External reference,Owner,Description,Start fiscal year',
   },
+  {
+    id: 'recurring-ops',
+    header: 'Code,Name,Category,Owner,Opex budget,Opex carry-in,Notes',
+  },
 ] as const;
 
 function cellText(value: CellValue): string {

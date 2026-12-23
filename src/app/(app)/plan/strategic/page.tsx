@@ -178,23 +178,22 @@ function CreatePlanCard({
               required
               placeholder={`IT Strategic Plan ${startFiscalYear}–${horizonEnd}`}
               maxLength={160}
+              className="sm:col-span-2"
             />
-            <div className="grid grid-cols-2 gap-4">
-              <TextField
-                label="Start fiscal year"
-                name="startFiscalYear"
-                required
-                defaultValue={String(startFiscalYear)}
-                maxLength={4}
-              />
-              <TextField
-                label="End fiscal year"
-                name="endFiscalYear"
-                required
-                defaultValue={String(horizonEnd)}
-                maxLength={4}
-              />
-            </div>
+            <TextField
+              label="Start fiscal year"
+              name="startFiscalYear"
+              required
+              defaultValue={String(startFiscalYear)}
+              maxLength={4}
+            />
+            <TextField
+              label="End fiscal year"
+              name="endFiscalYear"
+              required
+              defaultValue={String(horizonEnd)}
+              maxLength={4}
+            />
             <div className="flex justify-end gap-2 sm:col-span-2">
               <ModalCloseButton />
               <SubmitButton>Create plan</SubmitButton>
@@ -227,23 +226,28 @@ function PlanDetailsCard({ plan, editable }: { plan: StrategicPlan; editable: bo
           <Modal triggerLabel="Edit plan" title="Edit plan">
             <Form action={updatePlanAction} className="grid gap-4 sm:grid-cols-2">
               <HiddenField name="id" value={plan.id} />
-              <TextField label="Plan name" name="name" defaultValue={plan.name} required maxLength={160} />
-              <div className="grid grid-cols-2 gap-4">
-                <TextField
-                  label="Start fiscal year"
-                  name="startFiscalYear"
-                  defaultValue={String(plan.startFiscalYear)}
-                  required
-                  maxLength={4}
-                />
-                <TextField
-                  label="End fiscal year"
-                  name="endFiscalYear"
-                  defaultValue={String(plan.endFiscalYear)}
-                  required
-                  maxLength={4}
-                />
-              </div>
+              <TextField
+                label="Plan name"
+                name="name"
+                defaultValue={plan.name}
+                required
+                maxLength={160}
+                className="sm:col-span-2"
+              />
+              <TextField
+                label="Start fiscal year"
+                name="startFiscalYear"
+                defaultValue={String(plan.startFiscalYear)}
+                required
+                maxLength={4}
+              />
+              <TextField
+                label="End fiscal year"
+                name="endFiscalYear"
+                defaultValue={String(plan.endFiscalYear)}
+                required
+                maxLength={4}
+              />
               <div className="sm:col-span-2">
                 <ReasonField />
               </div>

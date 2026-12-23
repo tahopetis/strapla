@@ -2,6 +2,7 @@
 
 import { startTransition, useActionState, useState, type FormEvent } from 'react';
 import { inputClass, labelClass, primaryButtonClass, secondaryButtonClass } from '@/components/ui';
+import { MAX_IMPORT_FILE_BYTES } from '@/lib/import/limits';
 import type { OpeningDataSetId } from '@/lib/opening-import/field-list';
 import { openingImportAction } from '@/server/plan/opening-import-actions';
 import type { OpeningImportState } from '@/server/plan/opening-import-types';
@@ -23,6 +24,12 @@ const DATA_SETS: Array<{ value: OpeningDataSetId; label: string; description: st
     label: 'Projects',
     description: 'Project, originating program, years, prices, opening figures and ijin prinsip.',
   },
+  {
+    value: 'recurring-ops',
+    label: 'Recurring ops',
+    description:
+      'Recurring ops item, category, owner, opex budget and carry-in (no parent required).',
+  },
 ];
 
 /**
@@ -37,6 +44,7 @@ export function OpeningImportWizard({ closingFiscalYear }: { closingFiscalYear: 
   const [dataSet, setDataSet] = useState<OpeningDataSetId>('strategic-initiatives');
   const [reference, setReference] = useState('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const fileTooLarge = selectedFile !== null && selectedFile.size > MAX_IMPORT_FILE_BYTES;
 
   const selected = DATA_SETS.find((option) => option.value === dataSet) ?? DATA_SETS[0];
   // The template links are built from the declared option list, never from the
@@ -53,6 +61,7 @@ export function OpeningImportWizard({ closingFiscalYear }: { closingFiscalYear: 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+    if (fileTooLarge) return;
     const formData = new FormData(event.currentTarget);
     formData.set('dataSet', dataSet);
     formData.set('reference', reference);
@@ -136,6 +145,11 @@ export function OpeningImportWizard({ closingFiscalYear }: { closingFiscalYear: 
               step.
             </span>
           ) : null}
+          {fileTooLarge ? (
+            <span role="alert" className="mt-1 block text-xs font-medium text-red-700">
+              The file is larger than 10 MB. Choose a smaller file.
+            </span>
+          ) : null}
           <span className="mt-1 block text-xs text-slate-500">
             The file is parsed first. Unknown columns and every bad row are reported by line; nothing is
             written by a validation. Custom fields defined under Administration are accepted as columns.
@@ -144,10 +158,22 @@ export function OpeningImportWizard({ closingFiscalYear }: { closingFiscalYear: 
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
-        <button type="submit" name="intent" value="validate" className={secondaryButtonClass} disabled={pending}>
+        <button
+          type="submit"
+          name="intent"
+          value="validate"
+          className={secondaryButtonClass}
+          disabled={pending || fileTooLarge}
+        >
           Validate file
         </button>
-        <button type="submit" name="intent" value="load" className={primaryButtonClass} disabled={pending}>
+        <button
+          type="submit"
+          name="intent"
+          value="load"
+          className={primaryButtonClass}
+          disabled={pending || fileTooLarge}
+        >
           Validate and load
         </button>
         {pending ? <span className="text-sm text-slate-600">Working…</span> : null}

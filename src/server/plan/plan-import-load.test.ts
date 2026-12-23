@@ -449,3 +449,87 @@ describe('writePlanImport: strategic initiatives', () => {
     expect(mocks.recordAudit).not.toHaveBeenCalled();
   });
 });
+
+
+describe('writePlanImport: recurring ops', () => {
+  const RECURRING_DEFINITION: CustomFieldDefinition = {
+    ...DEFINITION,
+    entityType: 'recurring_ops_item',
+  };
+  const RECURRING_CUSTOM: PlanCustomField = {
+    ...CUSTOM,
+    definition: RECURRING_DEFINITION,
+  };
+  const plan: PlanImportLoadPlan = {
+    dataSet: 'recurring-ops',
+    recurringOps: [
+      {
+        line: 2,
+        values: {
+          annualPlanId: 'annual-1',
+          code: 'RO-2028-001',
+          name: 'Leased lines 2028',
+          categoryId: 'cat-1',
+          owner: 'Head of IT',
+          opexBudget: 200_000_000,
+          carryInOpex: 40_000_000,
+          notes: null,
+        },
+        customFieldValues: { 'field-1': 'Handed over' },
+      },
+    ],
+  };
+
+  it('creates the item with its custom values and one audit entry', async () => {
+    const { tx, transaction, chains } = transactionWith([
+      {
+        id: 'item-1',
+        annualPlanId: 'annual-1',
+        code: 'RO-2028-001',
+        name: 'Leased lines 2028',
+        categoryId: 'cat-1',
+        owner: 'Head of IT',
+        opexBudget: 200_000_000,
+        carryInOpex: 40_000_000,
+        notes: null,
+      },
+    ]);
+
+    const created = await writePlanImport(plan, [RECURRING_CUSTOM], USER_ID, REASON);
+
+    expect(created).toBe(1);
+    expect(transaction).toHaveBeenCalledTimes(1);
+    expect(chains[0]?.values).toHaveBeenCalledWith(
+      expect.objectContaining({
+        annualPlanId: 'annual-1',
+        code: 'RO-2028-001',
+        createdBy: USER_ID,
+        updatedBy: USER_ID,
+      }),
+    );
+    expect(mocks.saveCustomFieldValues).toHaveBeenCalledWith(tx, {
+      entityType: 'recurring_ops_item',
+      entityId: 'item-1',
+      fields: [RECURRING_DEFINITION],
+      values: { 'field-1': 'Handed over' },
+      userId: USER_ID,
+    });
+    expect(mocks.recordAudit).toHaveBeenCalledWith(tx, {
+      actorUserId: USER_ID,
+      action: 'create',
+      entityType: 'recurring_ops_item',
+      entityId: 'item-1',
+      after: {
+        code: 'RO-2028-001',
+        name: 'Leased lines 2028',
+        categoryId: 'cat-1',
+        owner: 'Head of IT',
+        opexBudget: 200_000_000,
+        carryInOpex: 40_000_000,
+        notes: null,
+        customFields: { 'Delivery note': 'Handed over' },
+      },
+      reason: REASON,
+    });
+  });
+});

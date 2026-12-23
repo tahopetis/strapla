@@ -1,6 +1,6 @@
 'use server';
 
-import { eq } from 'drizzle-orm';
+import { and, eq, ne } from 'drizzle-orm';
 import { getDb } from '@/db/client';
 import {
   annualPlans,
@@ -43,6 +43,7 @@ const PAGE = '/plan/annual';
 
 function snapshot(item: RecurringOpsItem): Record<string, unknown> {
   return {
+    code: item.code,
     name: item.name,
     categoryId: item.categoryId,
     owner: item.owner,
@@ -132,10 +133,26 @@ async function createItem(
 
   let created: RecurringOpsItem | undefined;
   await getDb().transaction(async (tx) => {
+    const duplicate = await tx
+      .select({ id: recurringOpsItems.id })
+      .from(recurringOpsItems)
+      .where(
+        and(
+          eq(recurringOpsItems.annualPlanId, input.annualPlanId),
+          eq(recurringOpsItems.code, input.code),
+        ),
+      )
+      .limit(1);
+    if (duplicate.length > 0) {
+      throw new FormError(
+        `Recurring ops code ${input.code} is already used in FY${context.annualPlan.fiscalYear}.`,
+      );
+    }
     const [row] = await tx
       .insert(recurringOpsItems)
       .values({
         annualPlanId: input.annualPlanId,
+        code: input.code,
         name: input.name,
         categoryId: input.categoryId,
         owner: input.owner,
@@ -185,9 +202,26 @@ async function updateItem(
   let updated: RecurringOpsItem | undefined;
   await getDb().transaction(async (tx) => {
     const beforeValues = await readCustomFieldValues('recurring_ops_item', input.id, tx);
+    const duplicate = await tx
+      .select({ id: recurringOpsItems.id })
+      .from(recurringOpsItems)
+      .where(
+        and(
+          eq(recurringOpsItems.annualPlanId, loaded.item.annualPlanId),
+          eq(recurringOpsItems.code, input.code),
+          ne(recurringOpsItems.id, input.id),
+        ),
+      )
+      .limit(1);
+    if (duplicate.length > 0) {
+      throw new FormError(
+        `Recurring ops code ${input.code} is already used in FY${loaded.context.annualPlan.fiscalYear}.`,
+      );
+    }
     const [row] = await tx
       .update(recurringOpsItems)
       .set({
+        code: input.code,
         name: input.name,
         categoryId: input.categoryId,
         owner: input.owner,

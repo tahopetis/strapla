@@ -1,5 +1,6 @@
 import {
   projectYearAllocations,
+  recurringOpsItems,
   type NewAnnualProgram,
   type NewIjinPrinsipRecord,
   type NewProject,
@@ -16,6 +17,7 @@ import {
   programCreateSchema,
   projectCreateSchema,
   projectUpdateSchema,
+  recurringOpsCreateSchema,
 } from '@/domain/inputs';
 import {
   PLAN_IMPORT_DATA_SETS,
@@ -32,6 +34,7 @@ import type { PlanCustomField } from './plan-import-fields';
  * column), so the alias is derived here rather than editing the schema.
  */
 type NewProjectYearAllocation = typeof projectYearAllocations.$inferInsert;
+type NewRecurringOpsItem = typeof recurringOpsItems.$inferInsert;
 
 /**
  * Pure planning for the recurring plan-data import (#110, #129).
@@ -112,6 +115,10 @@ export interface PlanAnnualImportContext {
   projectsByCode: ReadonlyMap<string, PlanProjectRef>;
   /** Every project that already holds an allocation in the target year, voided included. */
   occupiedAllocationProjectCodes: ReadonlySet<string>;
+  /** Every recurring ops code in the target year, voided included. */
+  occupiedRecurringOpsCodes: ReadonlySet<string>;
+  /** Active spend categories by exact name. */
+  spendCategoryIdByName: ReadonlyMap<string, string>;
 }
 
 /**
@@ -156,7 +163,8 @@ export type PlanImportLoadPlan =
   | {
       dataSet: 'project-year-allocations';
       allocations: PlannedPlanRecord<NewProjectYearAllocation>[];
-    };
+    }
+  | { dataSet: 'recurring-ops'; recurringOps: PlannedPlanRecord<NewRecurringOpsItem>[] };
 
 /** One parsed row as the wizard's wiring step sees it. */
 export interface PlanImportPendingRow {
@@ -221,6 +229,10 @@ const FORM_TEXT = {
   ijinDocumentUrl: ijinPrinsipSaveSchema.shape.documentUrl,
   ijinNotes: ijinPrinsipSaveSchema.shape.notes,
   allocationNotes: allocationCreateSchema.shape.notes,
+  recurringOpsCode: recurringOpsCreateSchema.shape.code,
+  recurringOpsName: recurringOpsCreateSchema.shape.name,
+  recurringOpsOwner: recurringOpsCreateSchema.shape.owner,
+  recurringOpsNotes: recurringOpsCreateSchema.shape.notes,
 } as const;
 
 /** Enough of a Zod text schema for the planner; the real schemas satisfy it. */
@@ -1093,6 +1105,128 @@ function planAllocations(
   return { plan: { dataSet, allocations }, rows: pending, errors };
 }
 
+function planRecurringOps(
+  rows: readonly ParsedRow[],
+  context: PlanAnnualImportContext,
+  customFields: readonly PlanCustomField[],
+  load: PlanImportLoadOptions | undefined,
+): { plan: PlanImportLoadPlan; rows: PlanImportPendingRow[]; errors: ParseError[] } {
+  const dataSet = 'recurring-ops' as const;
+  const errors: ParseError[] = [];
+  // The unique index is not partial, so a voided item still owns its code.
+  const seen = new Set(context.occupiedRecurringOpsCodes);
+  const selected = selectedLines(rows, load);
+  const recurringOps: PlannedPlanRecord<NewRecurringOpsItem>[] = [];
+  const pending: PlanImportPendingRow[] = [];
+
+  for (const row of rows) {
+    const codeResult = formText(
+      FORM_TEXT.recurringOpsCode,
+      text(row, 'code'),
+      row,
+      labelFor(dataSet, 'code'),
+      errors,
+    );
+    const nameResult = formText(
+      FORM_TEXT.recurringOpsName,
+      text(row, 'name'),
+      row,
+      labelFor(dataSet, 'name'),
+      errors,
+    );
+    const ownerResult = formText(
+      FORM_TEXT.recurringOpsOwner,
+      text(row, 'owner'),
+      row,
+      labelFor(dataSet, 'owner'),
+      errors,
+    );
+    const notesResult = formText(
+      FORM_TEXT.recurringOpsNotes,
+      text(row, 'notes'),
+      row,
+      labelFor(dataSet, 'notes'),
+      errors,
+    );
+    const code = codeResult.ok ? codeResult.value : null;
+    const name = nameResult.ok ? nameResult.value : null;
+    let valid =
+      codeResult.ok && nameResult.ok && ownerResult.ok && notesResult.ok;
+
+    if (code !== null && seen.has(code)) {
+      pushError(
+        errors,
+        row,
+        labelFor(dataSet, 'code'),
+        `Recurring ops code ${code} already exists in FY${context.fiscalYear}.`,
+      );
+      valid = false;
+    }
+
+    const categoryName = text(row, 'category')?.trim() || null;
+    let categoryId: string | null = null;
+    if (categoryName !== null) {
+      const found = context.spendCategoryIdByName.get(categoryName);
+      if (!found) {
+        pushError(
+          errors,
+          row,
+          labelFor(dataSet, 'category'),
+          `Spend category "${categoryName}" does not exist or is deactivated.`,
+        );
+        valid = false;
+      } else {
+        categoryId = found;
+      }
+    }
+
+    const opexBudget = number(row, 'opexBudget');
+    const carryInOpex = number(row, 'carryInOpex');
+    const opexLabel = labelFor(dataSet, 'opexBudget');
+    if (opexBudget === null) {
+      pushError(errors, row, opexLabel, `${opexLabel} is required.`);
+      valid = false;
+    } else if (!validMoney(opexBudget, row, opexLabel, errors)) {
+      valid = false;
+    }
+    if (carryInOpex !== null && !validMoney(carryInOpex, row, labelFor(dataSet, 'carryInOpex'), errors)) {
+      valid = false;
+    }
+
+    const custom = planCustomFields(customFields, row, errors);
+    if (custom === null) valid = false;
+    if (!valid || !code || !name || custom === null) continue;
+
+    seen.add(code);
+    pending.push({
+      line: row.line,
+      code,
+      name,
+      intendedParent: null,
+      derivedParent: null,
+    });
+
+    if (!load || !selected.has(row.line)) continue;
+
+    recurringOps.push({
+      line: row.line,
+      values: {
+        annualPlanId: context.annualPlanId,
+        code,
+        name,
+        categoryId,
+        owner: ownerResult.ok ? ownerResult.value : null,
+        opexBudget: opexBudget ?? 0,
+        carryInOpex: carryInOpex ?? 0,
+        notes: notesResult.ok ? notesResult.value : null,
+      },
+      customFieldValues: custom,
+    });
+  }
+
+  return { plan: { dataSet, recurringOps }, rows: pending, errors };
+}
+
 /**
  * Plans one validated data set. Every bad row is reported with its physical line
  * and declared header; a single error withholds the whole plan, so the caller
@@ -1122,7 +1256,9 @@ export function planPlanImport(
       ? planPrograms(rows, context, customFields, options.load)
       : dataSet === 'projects'
         ? planProjects(rows, context, customFields, options.load)
-        : planAllocations(rows, context, customFields, options.load);
+        : dataSet === 'project-year-allocations'
+          ? planAllocations(rows, context, customFields, options.load)
+          : planRecurringOps(rows, context, customFields, options.load);
   return finish(planned, options.load);
 }
 

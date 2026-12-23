@@ -13,7 +13,7 @@ import {
 } from './template';
 
 const DATA_SET_ORDER_INSTRUCTION =
-  'Data sets are imported in dependency order: annual programs, then projects, then project year allocations. Import before closing the previous fiscal year. The parent of every row (strategic initiative, originating program, or the allocation’s derived program) is wired in the wizard’s third step.';
+  'Data sets are imported in dependency order: annual programs, then projects, then project year allocations. Recurring ops items are independent of those parents. Import before closing the previous fiscal year. The parent of every row (strategic initiative, originating program, or the allocation’s derived program) is wired in the wizard’s third step; recurring ops items have no parent.';
 
 const STRATEGIC_DATA_SET_INSTRUCTION =
   'The strategic plan must be a draft. This data set is the initiative list only: every annual program created later is wired to its initiative in the wizard’s third step.';
@@ -180,6 +180,9 @@ describe('planTemplateFileName', () => {
     );
     expect(planTemplateFileName('strategic-initiatives', 'csv')).toBe(
       'strapla-plan-strategic-initiatives-template.csv',
+    );
+    expect(planTemplateFileName('recurring-ops', 'csv')).toBe(
+      'strapla-plan-recurring-ops-template.csv',
     );
   });
 });

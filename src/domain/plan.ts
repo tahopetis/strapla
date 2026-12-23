@@ -54,6 +54,7 @@ const CODE_PREFIXES = {
   SI: 'SI',
   program: 'PRG',
   project: 'PRJ',
+  recurringOps: 'RO',
 } as const;
 
 export type EntityCodeKind = keyof typeof CODE_PREFIXES;

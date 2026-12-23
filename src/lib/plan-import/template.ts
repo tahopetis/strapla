@@ -23,7 +23,7 @@ import {
  * imported before the annual cycle and its parent is wired in the wizard.
  */
 const DATA_SET_ORDER_INSTRUCTION =
-  'Data sets are imported in dependency order: annual programs, then projects, then project year allocations. Import before closing the previous fiscal year. The parent of every row (strategic initiative, originating program, or the allocation’s derived program) is wired in the wizard’s third step.';
+  'Data sets are imported in dependency order: annual programs, then projects, then project year allocations. Recurring ops items are independent of those parents. Import before closing the previous fiscal year. The parent of every row (strategic initiative, originating program, or the allocation’s derived program) is wired in the wizard’s third step; recurring ops items have no parent.';
 
 /** The strategic plan's instruction: the list only, wired before the annual cycle. */
 const STRATEGIC_DATA_SET_INSTRUCTION =

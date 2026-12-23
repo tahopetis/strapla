@@ -5,12 +5,15 @@ import {
   annualPrograms,
   ijinPrinsipRecords,
   projects,
+  recurringOpsItems,
   strategicInitiatives,
   type IjinPrinsipRecord,
   type AnnualProgram,
   type Project,
+  type RecurringOpsItem,
   type StrategicInitiative,
 } from '@/db/schema';
+import { MAX_IMPORT_FILE_BYTES } from '@/lib/import/limits';
 import {
   isOpeningDataSetId,
   openingLoadReason,
@@ -36,12 +39,12 @@ import {
 import type { OpeningImportState } from './opening-import-types';
 
 const LANDING = '/plan/opening-balances';
-const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
 const DATA_SET_LABELS: Record<OpeningDataSetId, string> = {
   'strategic-initiatives': 'strategic initiative',
   'annual-programs': 'annual program',
   projects: 'project',
+  'recurring-ops': 'recurring ops item',
 };
 
 function errorState(message: string): OpeningImportState {
@@ -53,6 +56,18 @@ function previewRows(dataSet: OpeningDataSetId, rows: readonly ParsedRow[]): str
   return rows
     .slice(0, 10)
     .map((row) => `${row.line}: ${String(row.values[nameField] ?? '—')}`);
+}
+
+function recurringOpsAfter(row: RecurringOpsItem): Record<string, unknown> {
+  return {
+    code: row.code,
+    name: row.name,
+    categoryId: row.categoryId,
+    owner: row.owner,
+    opexBudget: row.opexBudget,
+    carryInOpex: row.carryInOpex,
+    notes: row.notes,
+  };
 }
 
 function initiativeAfter(row: StrategicInitiative): Record<string, unknown> {
@@ -240,6 +255,34 @@ async function writeOpeningLoad(
       return created;
     }
 
+    if (plan.dataSet === 'recurring-ops') {
+      for (const planned of plan.recurringOps) {
+        const [row] = await tx
+          .insert(recurringOpsItems)
+          .values({ ...planned.values, createdBy: userId, updatedBy: userId })
+          .returning();
+        if (!row) throw new Error('failed to create the recurring ops item');
+        await storeCustomFieldValues(
+          tx,
+          'recurring_ops_item',
+          row.id,
+          definitions,
+          planned.customFieldValues,
+          userId,
+        );
+        await recordAudit(tx, {
+          actorUserId: userId,
+          action: 'create',
+          entityType: 'recurring_ops_item',
+          entityId: row.id,
+          after: withCustomFields(recurringOpsAfter(row), definitions, planned.customFieldValues),
+          reason,
+        });
+        created += 1;
+      }
+      return created;
+    }
+
     const ijinByProjectCode = new Map(plan.ijins.map((entry) => [entry.projectCode, entry.ijin]));
     for (const planned of plan.projects) {
       const [row] = await tx
@@ -308,7 +351,7 @@ export async function openingImportAction(
   if (!(file instanceof File) || file.size === 0) {
     return errorState('Choose a CSV or XLSX file to import.');
   }
-  if (file.size > MAX_FILE_BYTES) return errorState('The file is larger than 10 MB.');
+  if (file.size > MAX_IMPORT_FILE_BYTES) return errorState('The file is larger than 10 MB.');
 
   const plan = await getCurrentStrategicPlan();
   if (!plan) return errorState('Create the strategic plan before importing.');

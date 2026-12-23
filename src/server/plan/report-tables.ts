@@ -342,6 +342,7 @@ export async function buildReportDocument(
     }));
     const recurring = table('Recurring operations', [
       { key: 'fiscalYear', header: 'Fiscal year', kind: 'number' },
+      { key: 'code', header: 'Code' },
       { key: 'name', header: 'Item' },
       { key: 'category', header: 'Category' },
       { key: 'opexBudget', header: 'Opex budget', kind: 'money' },
@@ -355,6 +356,7 @@ export async function buildReportDocument(
     recurring.rows = data.recurringOps.map((row) => ({
       id: row.itemId,
       fiscalYear: row.fiscalYear,
+      code: row.code,
       name: row.name,
       category: row.categoryName,
       opexBudget: row.opexBudget,

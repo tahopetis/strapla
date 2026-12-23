@@ -170,6 +170,7 @@ export function TextField({
   autoComplete,
   maxLength,
   minLength,
+  className,
 }: {
   label: string;
   name: string;
@@ -181,29 +182,32 @@ export function TextField({
   autoComplete?: string;
   maxLength?: number;
   minLength?: number;
+  className?: string;
 }) {
   const { error, echo, errorId, hintId, describedBy, invalid } = useFieldState(name);
   // A password is never echoed back into the DOM.
   const value = type === 'password' ? undefined : (echo ?? defaultValue ?? undefined);
 
   return (
-    <label className={`${labelClass} block`}>
-      {label}
-      <input
-        name={name}
-        type={type}
-        defaultValue={value}
-        required={required}
-        placeholder={placeholder}
-        autoComplete={autoComplete}
-        maxLength={maxLength}
-        minLength={minLength}
-        aria-invalid={invalid}
-        aria-describedby={describedBy(Boolean(hint))}
-        className={inputClass}
-      />
-      {hint ? <FieldHint id={hintId}>{hint}</FieldHint> : null}
-      <FieldErrorText id={errorId} error={error} />
+    <label className={`${labelClass} field block${className ? ` ${className}` : ''}`}>
+      <span className="field-label block">{label}</span>
+      <span className="field-control block">
+        <input
+          name={name}
+          type={type}
+          defaultValue={value}
+          required={required}
+          placeholder={placeholder}
+          autoComplete={autoComplete}
+          maxLength={maxLength}
+          minLength={minLength}
+          aria-invalid={invalid}
+          aria-describedby={describedBy(Boolean(hint))}
+          className={inputClass}
+        />
+        {hint ? <FieldHint id={hintId}>{hint}</FieldHint> : null}
+        <FieldErrorText id={errorId} error={error} />
+      </span>
     </label>
   );
 }
@@ -214,12 +218,14 @@ export function MoneyField({
   defaultValue,
   required,
   hint,
+  className,
 }: {
   label: string;
   name: string;
   defaultValue?: number | null;
   required?: boolean;
   hint?: ReactNode;
+  className?: string;
 }) {
   const { error, echo, errorId, hintId, describedBy, invalid } = useFieldState(name);
   const settings = useInstanceSettings();
@@ -227,25 +233,27 @@ export function MoneyField({
     echo ?? (defaultValue === null || defaultValue === undefined ? undefined : String(defaultValue));
 
   return (
-    <label className={`${labelClass} block`}>
-      {label}
-      <div className="mt-1 flex items-center gap-2">
-        <span className="text-sm text-slate-500">{currencySymbol(settings)}</span>
-        <input
-          name={name}
-          inputMode="numeric"
-          defaultValue={value}
-          required={required}
-          placeholder="0"
-          aria-invalid={invalid}
-          aria-describedby={describedBy(true)}
-          className={`${inputClass} mt-0`}
-        />
-      </div>
-      <FieldHint id={hintId}>
-        {moneyFieldHint(settings)} {hint ?? null}
-      </FieldHint>
-      <FieldErrorText id={errorId} error={error} />
+    <label className={`${labelClass} field block${className ? ` ${className}` : ''}`}>
+      <span className="field-label block">{label}</span>
+      <span className="field-control block">
+        <span className="mt-1 flex items-center gap-2">
+          <span className="text-sm text-slate-500">{currencySymbol(settings)}</span>
+          <input
+            name={name}
+            inputMode="numeric"
+            defaultValue={value}
+            required={required}
+            placeholder="0"
+            aria-invalid={invalid}
+            aria-describedby={describedBy(true)}
+            className={`${inputClass} mt-0`}
+          />
+        </span>
+        <FieldHint id={hintId}>
+          {moneyFieldHint(settings)} {hint ?? null}
+        </FieldHint>
+        <FieldErrorText id={errorId} error={error} />
+      </span>
     </label>
   );
 }
@@ -258,6 +266,7 @@ export function TextAreaField({
   rows = 3,
   hint,
   placeholder,
+  className,
 }: {
   label: string;
   name: string;
@@ -266,25 +275,28 @@ export function TextAreaField({
   rows?: number;
   hint?: ReactNode;
   placeholder?: string;
+  className?: string;
 }) {
   const { error, echo, errorId, hintId, describedBy, invalid } = useFieldState(name);
   const value = echo ?? defaultValue ?? undefined;
 
   return (
-    <label className={`${labelClass} block`}>
-      {label}
-      <textarea
-        name={name}
-        defaultValue={value}
-        required={required}
-        rows={rows}
-        placeholder={placeholder}
-        aria-invalid={invalid}
-        aria-describedby={describedBy(Boolean(hint))}
-        className={inputClass}
-      />
-      {hint ? <FieldHint id={hintId}>{hint}</FieldHint> : null}
-      <FieldErrorText id={errorId} error={error} />
+    <label className={`${labelClass} field block${className ? ` ${className}` : ''}`}>
+      <span className="field-label block">{label}</span>
+      <span className="field-control block">
+        <textarea
+          name={name}
+          defaultValue={value}
+          required={required}
+          rows={rows}
+          placeholder={placeholder}
+          aria-invalid={invalid}
+          aria-describedby={describedBy(Boolean(hint))}
+          className={inputClass}
+        />
+        {hint ? <FieldHint id={hintId}>{hint}</FieldHint> : null}
+        <FieldErrorText id={errorId} error={error} />
+      </span>
     </label>
   );
 }
@@ -302,6 +314,7 @@ export function SelectField({
   required,
   placeholder,
   hint,
+  className,
 }: {
   label: string;
   name: string;
@@ -310,34 +323,37 @@ export function SelectField({
   required?: boolean;
   placeholder?: string;
   hint?: ReactNode;
+  className?: string;
 }) {
   const { error, echo, errorId, hintId, describedBy, invalid } = useFieldState(name);
   const value = echo ?? defaultValue ?? '';
 
   return (
-    <label className={`${labelClass} block`}>
-      {label}
-      <select
-        name={name}
-        defaultValue={value}
-        required={required}
-        aria-invalid={invalid}
-        aria-describedby={describedBy(Boolean(hint))}
-        className={inputClass}
-      >
-        {placeholder ? (
-          <option value="" disabled={required}>
-            {placeholder}
-          </option>
-        ) : null}
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-      {hint ? <FieldHint id={hintId}>{hint}</FieldHint> : null}
-      <FieldErrorText id={errorId} error={error} />
+    <label className={`${labelClass} field block${className ? ` ${className}` : ''}`}>
+      <span className="field-label block">{label}</span>
+      <span className="field-control block">
+        <select
+          name={name}
+          defaultValue={value}
+          required={required}
+          aria-invalid={invalid}
+          aria-describedby={describedBy(Boolean(hint))}
+          className={inputClass}
+        >
+          {placeholder ? (
+            <option value="" disabled={required}>
+              {placeholder}
+            </option>
+          ) : null}
+          {options.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+        {hint ? <FieldHint id={hintId}>{hint}</FieldHint> : null}
+        <FieldErrorText id={errorId} error={error} />
+      </span>
     </label>
   );
 }
@@ -351,35 +367,49 @@ export function CheckboxField({
   name,
   defaultChecked,
   hint,
+  className,
 }: {
   label: string;
   name: string;
   defaultChecked?: boolean;
   hint?: ReactNode;
+  className?: string;
 }) {
   const { error, echo, errorId, hintId, describedBy, invalid } = useFieldState(name);
   const checked = echo === undefined ? Boolean(defaultChecked) : echo === 'on';
 
   return (
-    <label className={`${labelClass} flex items-center gap-2 self-end pb-2`}>
-      <input type="hidden" name={name} value="off" />
-      <input
-        type="checkbox"
-        name={name}
-        value="on"
-        defaultChecked={checked}
-        aria-invalid={invalid}
-        aria-describedby={describedBy(Boolean(hint))}
-        className="h-4 w-4 rounded border-slate-300"
-      />
-      {label}
-      {hint ? <FieldHint id={hintId}>{hint}</FieldHint> : null}
-      <FieldErrorText id={errorId} error={error} />
+    <label className={`${labelClass} field block${className ? ` ${className}` : ''}`}>
+      <span className="field-label block">{label}</span>
+      <span className="field-control block">
+        <input type="hidden" name={name} value="off" />
+        <span className="mt-1 flex h-9 items-center">
+          <input
+            type="checkbox"
+            name={name}
+            value="on"
+            defaultChecked={checked}
+            aria-invalid={invalid}
+            aria-describedby={describedBy(Boolean(hint))}
+            className="h-4 w-4 rounded border-slate-300"
+          />
+        </span>
+        {hint ? <FieldHint id={hintId}>{hint}</FieldHint> : null}
+        <FieldErrorText id={errorId} error={error} />
+      </span>
     </label>
   );
 }
 
-export function ReasonField({ name = 'reason', hint }: { name?: string; hint?: ReactNode }) {
+export function ReasonField({
+  name = 'reason',
+  hint,
+  className,
+}: {
+  name?: string;
+  hint?: ReactNode;
+  className?: string;
+}) {
   return (
     <TextAreaField
       label="Reason for change"
@@ -387,6 +417,7 @@ export function ReasonField({ name = 'reason', hint }: { name?: string; hint?: R
       required
       rows={2}
       hint={hint ?? 'Required: recorded in the audit trail.'}
+      className={className}
     />
   );
 }

@@ -33,6 +33,7 @@ const ENTITY_BY_DATA_SET: Record<PlanImportDataSetId, CustomFieldEntityType> = {
   'annual-programs': 'annual_program',
   projects: 'project',
   'project-year-allocations': 'project_year_allocation',
+  'recurring-ops': 'recurring_ops_item',
 };
 
 const CUSTOM_HEADER_SUFFIX = ' (custom field)';

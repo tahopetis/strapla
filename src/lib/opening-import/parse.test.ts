@@ -113,6 +113,30 @@ describe('parseOpeningImport — a good CSV file', () => {
     expect(result).toEqual({ ok: true, rows: [] });
   });
 
+  it('parses a recurring-ops CSV row', async () => {
+    const result = await parseCsv(
+      [
+        'Code,Name,Category,Owner,Opex budget,Opex carry-in,Notes',
+        'RO-2027-001,Leased lines 2027,Connectivity,Head of IT,200000000,40000000,Existing contract',
+      ].join('\r\n'),
+      'recurring-ops',
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.rows[0]).toEqual({
+      line: 2,
+      values: {
+        code: 'RO-2027-001',
+        name: 'Leased lines 2027',
+        category: 'Connectivity',
+        owner: 'Head of IT',
+        opexBudget: 200_000_000,
+        carryInOpex: 40_000_000,
+        notes: 'Existing contract',
+      },
+    });
+  });
+
   it('strips a UTF-8 BOM', async () => {
     const result = await parseCsv(`\uFEFF${SI_HEADER}\r\nSI-01,Digital,,,1000,0,`);
     expect(result.ok).toBe(true);
@@ -454,7 +478,12 @@ describe('parseOpeningImport — owner-added columns, template round trip', () =
   });
 
   it('parses the example row of every generated template', async () => {
-    for (const dataSet of ['strategic-initiatives', 'annual-programs', 'projects'] as const) {
+    for (const dataSet of [
+      'strategic-initiatives',
+      'annual-programs',
+      'projects',
+      'recurring-ops',
+    ] as const) {
       const template = buildCsvTemplate({ dataSet, closingFiscalYear: 2026 });
       const lines = template.split('\r\n');
       const header = lines.find((line) => line !== '' && !line.startsWith('#'));

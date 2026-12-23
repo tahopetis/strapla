@@ -326,9 +326,12 @@ export function CommitmentsSection({
             <MoneyField label="Commitment amount" name="amount" required />
             <TextField label="Commitment date" name="commitmentDate" type="date" defaultValue={today} required />
             <TextField label="Reference" name="reference" maxLength={120} placeholder="PO number or milestone" />
-            <div className="sm:col-span-2">
-              <TextAreaField label="Description" name="description" rows={2} />
-            </div>
+            <TextAreaField
+              label="Description"
+              name="description"
+              rows={2}
+              className="sm:col-span-2"
+            />
             <CustomFieldInputs fields={customFields} />
             <div className="sm:col-span-2 lg:col-span-3">
               <SubmitButton>Add commitment</SubmitButton>
@@ -579,9 +582,12 @@ export function SpendSection({
             />
             <TextField label="Vendor" name="vendor" maxLength={160} />
             <TextField label="Invoice / reference" name="reference" maxLength={120} />
-            <div className="sm:col-span-2">
-              <TextAreaField label="Description" name="description" rows={2} />
-            </div>
+            <TextAreaField
+              label="Description"
+              name="description"
+              rows={2}
+              className="sm:col-span-2"
+            />
             <SelectField
               label="Settlement classification"
               name="settlementKind"

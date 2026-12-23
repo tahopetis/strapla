@@ -54,7 +54,7 @@ export default async function RecurringOpsFundingPage({
   return (
     <div>
       <PageHeader
-        title={`FY${funding.annualPlan.fiscalYear} · ${funding.item.name}`}
+        title={`FY${funding.annualPlan.fiscalYear} · ${funding.item.code} · ${funding.item.name}`}
         description="Recurring operations: opex-only budget, commitments and spend."
         actions={
           <div className="flex items-center gap-3">

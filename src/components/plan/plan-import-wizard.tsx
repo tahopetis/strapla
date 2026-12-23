@@ -21,6 +21,7 @@ import {
   type PlanImportDataSetId,
   type PlanImportParentKind,
 } from '@/lib/plan-import/field-list';
+import { MAX_IMPORT_FILE_BYTES } from '@/lib/import/limits';
 import type { PlanImportPendingRow } from '@/server/plan/plan-import-plan';
 import { planImportAction } from '@/server/plan/plan-import-actions';
 import type { PlanImportState } from '@/server/plan/plan-import-types';
@@ -96,6 +97,7 @@ function PlanImportWizardBody({
   );
   const [reference, setReference] = useState('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const fileTooLarge = selectedFile !== null && selectedFile.size > MAX_IMPORT_FILE_BYTES;
   // The rows the user chose to wire. Kept in state rather than derived from the
   // action result, so a refused commit keeps the wiring table on screen while
   // the errors render above it.
@@ -186,6 +188,7 @@ function PlanImportWizardBody({
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (fileTooLarge) return;
     const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
     const intent = submitter?.value === 'load' ? 'load' : 'validate';
 
@@ -332,6 +335,11 @@ function PlanImportWizardBody({
               commit step.
             </span>
           ) : null}
+          {fileTooLarge ? (
+            <span role="alert" className="mt-1 block text-xs font-medium text-red-700">
+              The file is larger than 10 MB. Choose a smaller file.
+            </span>
+          ) : null}
           <span className="mt-1 block text-xs text-slate-500">
             The file is parsed first. Unknown columns and every bad row are reported by line;
             nothing is written by a validation.
@@ -344,7 +352,7 @@ function PlanImportWizardBody({
             name="intent"
             value="validate"
             className={secondaryButtonClass}
-            disabled={pending || blocked || !selectedFile}
+            disabled={pending || blocked || !selectedFile || fileTooLarge}
           >
             Validate file
           </button>
@@ -429,7 +437,9 @@ function PlanImportWizardBody({
                               {row.derivedParent ?? '—'}
                             </span>
                           ) : parentKind === 'none' ? (
-                            <span className="text-xs text-slate-500">The plan itself</span>
+                            <span className="text-xs text-slate-500">
+                              {dataSet === 'strategic-initiatives' ? 'The plan itself' : 'No parent'}
+                            </span>
                           ) : (
                             <select
                               aria-label={`${PLAN_IMPORT_PARENT_LABELS[parentKind]} for line ${row.line}`}

@@ -5,6 +5,8 @@ import {
   annualPrograms,
   openingBalanceReconciliations,
   projects,
+  recurringOpsItems,
+  spendCategories,
   strategicInitiatives,
   type AnnualProgram,
   type AnnualPlan,
@@ -182,6 +184,7 @@ export interface OpeningLoadScene {
     initiatives: number;
     programs: number;
     projects: number;
+    recurringOps: number;
   };
 }
 
@@ -220,6 +223,17 @@ export async function getOpeningLoadScene(plan: StrategicPlan): Promise<OpeningL
     .innerJoin(annualPlans, eq(annualPrograms.annualPlanId, annualPlans.id))
     .where(eq(annualPlans.planId, plan.id));
 
+  const recurringRows = annualPlan
+    ? await db
+        .select({ code: recurringOpsItems.code, voidedAt: recurringOpsItems.voidedAt })
+        .from(recurringOpsItems)
+        .where(eq(recurringOpsItems.annualPlanId, annualPlan.id))
+    : [];
+  const categoryRows = await db
+    .select({ id: spendCategories.id, name: spendCategories.name })
+    .from(spendCategories)
+    .where(eq(spendCategories.isActive, true));
+
   const context = annualPlan
     ? {
         planId: plan.id,
@@ -232,6 +246,8 @@ export async function getOpeningLoadScene(plan: StrategicPlan): Promise<OpeningL
         existingInitiativeCodes: new Set(initiativeRows.map((row) => row.code)),
         existingProgramCodes: new Set(programRows.map((row) => row.code)),
         existingProjectCodes: new Set(projectRows.map((row) => row.code)),
+        existingRecurringOpsCodes: new Set(recurringRows.map((row) => row.code)),
+        spendCategoryIdByName: new Map(categoryRows.map((row) => [row.name, row.id])),
       }
     : null;
 
@@ -242,6 +258,7 @@ export async function getOpeningLoadScene(plan: StrategicPlan): Promise<OpeningL
       initiatives: initiativeRows.length,
       programs: programRows.length,
       projects: projectRows.length,
+      recurringOps: recurringRows.filter((row) => row.voidedAt === null).length,
     },
   };
 }

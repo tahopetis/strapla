@@ -4,11 +4,13 @@ import {
   ijinPrinsipRecords,
   projectYearAllocations,
   projects,
+  recurringOpsItems,
   strategicInitiatives,
   type AnnualProgram,
   type IjinPrinsipRecord,
   type Project,
   type ProjectYearAllocation,
+  type RecurringOpsItem,
   type StrategicInitiative,
 } from '@/db/schema';
 import {
@@ -88,6 +90,19 @@ function ijinAfter(row: IjinPrinsipRecord): Record<string, unknown> {
     approvedAmount: row.approvedAmount,
     approver: row.approver,
     documentUrl: row.documentUrl,
+    notes: row.notes,
+  };
+}
+
+/** The audit snapshot of a created recurring ops item: its own editable fields. */
+function recurringOpsAfter(row: RecurringOpsItem): Record<string, unknown> {
+  return {
+    code: row.code,
+    name: row.name,
+    categoryId: row.categoryId,
+    owner: row.owner,
+    opexBudget: row.opexBudget,
+    carryInOpex: row.carryInOpex,
     notes: row.notes,
   };
 }
@@ -236,6 +251,34 @@ export async function writePlanImport(
             reason,
           });
         }
+        created += 1;
+      }
+      return created;
+    }
+
+    if (plan.dataSet === 'recurring-ops') {
+      for (const planned of plan.recurringOps) {
+        const [row] = await tx
+          .insert(recurringOpsItems)
+          .values({ ...planned.values, createdBy: userId, updatedBy: userId })
+          .returning();
+        if (!row) throw new Error('failed to create the recurring ops item');
+        await storeCustomFieldValues(
+          tx,
+          'recurring_ops_item',
+          row.id,
+          definitions,
+          planned.customFieldValues,
+          userId,
+        );
+        await recordAudit(tx, {
+          actorUserId: userId,
+          action: 'create',
+          entityType: 'recurring_ops_item',
+          entityId: row.id,
+          after: withCustomFields(recurringOpsAfter(row), definitions, planned.customFieldValues),
+          reason,
+        });
         created += 1;
       }
       return created;

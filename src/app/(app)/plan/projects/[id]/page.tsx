@@ -368,22 +368,20 @@ function ProjectEditForm({
         defaultValue={project.externalReference}
         maxLength={120}
       />
-      <div className="grid grid-cols-2 gap-4">
-        <TextField
-          label="Start fiscal year"
-          name="startFiscalYear"
-          defaultValue={String(project.startFiscalYear)}
-          required
-          maxLength={4}
-        />
-        <TextField
-          label="End fiscal year"
-          name="endFiscalYear"
-          defaultValue={String(project.endFiscalYear)}
-          required
-          maxLength={4}
-        />
-      </div>
+      <TextField
+        label="Start fiscal year"
+        name="startFiscalYear"
+        defaultValue={String(project.startFiscalYear)}
+        required
+        maxLength={4}
+      />
+      <TextField
+        label="End fiscal year"
+        name="endFiscalYear"
+        defaultValue={String(project.endFiscalYear)}
+        required
+        maxLength={4}
+      />
       <MoneyField
         label="Full-life allocated budget"
         name="allocatedBudgetFullLife"
@@ -540,15 +538,14 @@ function IjinPrinsipForm({
       <TextField label="Document date" name="documentDate" type="date" defaultValue={ijin?.documentDate} />
       <MoneyField label="Approved amount" name="approvedAmount" defaultValue={ijin?.approvedAmount ?? 0} required />
       <TextField label="Approver" name="approver" defaultValue={ijin?.approver} maxLength={160} />
-      <div className="sm:col-span-2">
-        <TextField
-          label="Document link"
-          name="documentUrl"
-          type="url"
-          defaultValue={ijin?.documentUrl}
-          placeholder="https://…"
-        />
-      </div>
+      <TextField
+        label="Document link"
+        name="documentUrl"
+        type="url"
+        defaultValue={ijin?.documentUrl}
+        placeholder="https://…"
+        className="sm:col-span-2"
+      />
       <div className="sm:col-span-2 lg:col-span-3">
         <TextAreaField label="Notes" name="notes" defaultValue={ijin?.notes} rows={2} />
       </div>

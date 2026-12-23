@@ -93,7 +93,7 @@ test('corrects an ijin prinsip record, a recurring ops item and a commitment aft
 
   // ---------------------------------------------------- recurring ops item
   await openClosedAnnualPlan(page);
-  const recurringCard = cardByHeading(page, RECURRING_ITEM);
+  const recurringCard = cardByHeading(page, `RO-2027-001 · ${RECURRING_ITEM}`);
   await expect(recurringCard).toContainText(rp(RECURRING_OPEX_FOUNDATION));
   await openCorrection(recurringCard);
   // The item's budget is its ceiling; the correction edits the same field set
