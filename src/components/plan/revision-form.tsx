@@ -1,7 +1,7 @@
 'use client';
 
 import { Form, HiddenField, ReasonField, SubmitButton, TextField, useFieldState } from '@/components/form';
-import { inputClass } from '@/components/ui';
+import { inputBaseClass } from '@/components/ui';
 import { formatMoney } from '@/domain/instance-settings';
 import { useInstanceSettings } from '@/components/settings-provider';
 import type { RevisionProgramPosition } from '@/domain/revisions';
@@ -35,7 +35,7 @@ function RevisionDeltaField({ name, label }: { name: string; label: string }) {
         aria-label={label}
         aria-invalid={invalid}
         aria-describedby={error ? errorId : undefined}
-        className={`${inputClass} mt-0 tabular-nums`}
+        className={`${inputBaseClass} tabular-nums`}
       />
       {error ? (
         <span id={errorId} className="mt-1 block text-xs font-medium text-red-700">

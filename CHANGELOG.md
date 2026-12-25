@@ -15,6 +15,42 @@ build or tag was ever published.
 
 ## [Unreleased]
 
+### Added
+
+**Recurring ops carry a code and are importable** (#157, #158)
+
+- Every **Recurring Ops Item** now has a `code`, unique within its annual plan
+  (`RO-<FY>-<NNN>`). The add form suggests the next code, the code is editable on the item form,
+  shown on the annual plan card and item page, recorded in the audit trail, and included in the
+  annual-plan report and its CSV/XLSX export. Migration `0016` backfills existing items
+  deterministically and adds the unique index; voided items keep their code.
+- The **Plan-data import** popup gained a parentless **Recurring ops** data set (annual plans), and
+  the one-time **Opening-Balance Import** gained the same data set. Both share one declared field
+  list — Code, Name, Category, Owner, Opex budget, Opex carry-in, Notes, plus the active
+  custom-field columns — and generate CSV/XLSX templates. Category must match an active spend
+  category exactly; duplicate codes (against existing live or voided items and within the file)
+  are row errors; carries one audit entry per item with the existing load reason.
+
+### Fixed
+
+**Form grids align their inputs when labels wrap** (#155)
+
+- The shared field components are now two-row subgrids inside multi-column form grids, so an input
+  stays aligned with its row neighbours when a label wraps to a second line (`Prior program budget
+  consumed (capex)` in the Add initiative dialog was the visible case). The same rule covers every
+  form using the shared fields, including custom-field inputs. `e2e/layout.spec.ts` asserts the Add
+  initiative row geometry at the supported desktop viewports.
+
+**Large XLSX imports no longer hit the 1 MB Server Action limit** (#156)
+
+- Next.js caps Server Action request bodies at 1 MB by default; a larger upload was rejected before
+  the import action ran, surfaced as the global error screen, and left no server log. The limit is
+  now 12 MB, covering the app's advertised 10 MB file cap with multipart overhead.
+- Both import wizards pre-check the selected file size and show an inline refusal for a file over
+  10 MB instead of submitting it.
+- The foundation E2E uploads a valid XLSX larger than 1 MB through the production build and checks
+  the over-10 MB inline refusal.
+
 ## [0.8.1] - 2026-12-14
 
 ### Fixed

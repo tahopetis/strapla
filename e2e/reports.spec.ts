@@ -147,7 +147,16 @@ test('renders all four reports with the live portfolio figures @t2', async ({ pa
   await expect(page.getByRole('columnheader', { name: 'Capex available', exact: true })).toBeVisible();
   await expect(page.getByRole('columnheader', { name: 'Committed', exact: true }).first()).toBeVisible();
   // The recurring-ops table keeps its own headers under the program table.
-  await expect(page.getByRole('columnheader', { name: 'Prior-year openings', exact: true })).toBeVisible();
+  const recurringTable = page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: 'Recurring operations' }) });
+  await expect(
+    recurringTable.getByRole('columnheader', { name: 'Prior-year openings', exact: true }),
+  ).toBeVisible();
+  await expect(recurringTable.getByRole('columnheader', { name: 'Code', exact: true })).toBeVisible();
+  await expect(
+    recurringTable.locator('tbody tr').filter({ hasText: 'RO-2027-001' }),
+  ).toContainText('Leased lines 2027');
   const programRow = page.locator('tbody tr').filter({ hasText: 'SI-01 · PRG-2027-001' });
   await expect(programRow).toContainText(rp(1_200_000_000));
   await expect(programRow).toContainText(rp(500_000_000));

@@ -5,10 +5,10 @@
  * and parser: the CSV/XLSX headers, the type of every column, which columns are
  * required, the description shown to the owner, and the example row.
  *
- * A draft annual plan is built through three data sets in dependency order —
- * **annual programs**, then **projects**, then **project year allocations**
- * (the user guide's cycle: import the data sets, close the previous year, then
- * activate the target year). Each data set depends on the one before it, so a
+ * A draft annual plan is built through four data sets: **annual programs**,
+ * then **projects**, then **project year allocations** in dependency order,
+ * plus parentless **recurring ops** (the user guide's cycle: import the data
+ * sets, close the previous year, then activate the target year). Each data set depends on the one before it, so a
  * file can refer to a code created by an earlier import.
  *
  * One data set is plan-scoped: **strategic initiatives** belong to the draft
@@ -34,6 +34,7 @@
  * participate in money, remaining or flags (G1/G2/G5/G6).
  */
 
+import { RECURRING_OPS_FIELDS } from '../import/recurring-ops-fields.ts';
 import type { DeclaredImportField, ImportField } from '../import/types.ts';
 
 export type PlanImportScope = 'strategic-plan' | 'annual-plan';
@@ -42,7 +43,8 @@ export type PlanImportDataSetId =
   | 'strategic-initiatives'
   | 'annual-programs'
   | 'projects'
-  | 'project-year-allocations';
+  | 'project-year-allocations'
+  | 'recurring-ops';
 
 /** The annual-plan data sets; the strategic plan's initiative list is the exception. */
 export type PlanAnnualImportDataSetId = Exclude<PlanImportDataSetId, 'strategic-initiatives'>;
@@ -385,6 +387,7 @@ export const PLAN_IMPORT_DATA_SET_ORDER: readonly PlanAnnualImportDataSetId[] = 
   'annual-programs',
   'projects',
   'project-year-allocations',
+  'recurring-ops',
 ];
 
 export const PLAN_IMPORT_DATA_SETS: Record<PlanImportDataSetId, PlanImportDataSet> = {
@@ -424,6 +427,15 @@ export const PLAN_IMPORT_DATA_SETS: Record<PlanImportDataSetId, PlanImportDataSe
     parent: 'derived-annual-program',
     fields: PROJECT_YEAR_ALLOCATION_FIELDS,
   },
+  'recurring-ops': {
+    id: 'recurring-ops',
+    title: 'Recurring ops',
+    description:
+      'Opex-only annual budget items for the target fiscal year: code, name, category, owner, opex budget and carry-in. No parent is wired.',
+    scope: 'annual-plan',
+    parent: 'none',
+    fields: RECURRING_OPS_FIELDS,
+  },
 };
 
 /**
@@ -449,6 +461,7 @@ export const PLAN_OWNER_COLUMNS: Record<PlanImportDataSetId, readonly ImportFiel
     },
   ],
   'project-year-allocations': [],
+  'recurring-ops': [],
 };
 
 /**

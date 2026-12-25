@@ -19,14 +19,29 @@ const ownerColumn: OpeningField = {
 };
 
 describe('opening data sets', () => {
-  it('declares exactly the three opening edit surfaces', () => {
+  it('declares every opening data set', () => {
     expect(Object.keys(OPENING_DATA_SETS)).toEqual([
       'strategic-initiatives',
       'annual-programs',
       'projects',
+      'recurring-ops',
     ]);
     expect(isOpeningDataSetId('projects')).toBe(true);
+    expect(isOpeningDataSetId('recurring-ops')).toBe(true);
     expect(isOpeningDataSetId('allocations')).toBe(false);
+  });
+
+  it('declares the recurring ops columns', () => {
+    expect(names('recurring-ops')).toEqual([
+      'code',
+      'name',
+      'category',
+      'owner',
+      'opexBudget',
+      'carryInOpex',
+      'notes',
+    ]);
+    expect(required(names('recurring-ops'))).toEqual(['code', 'name', 'opexBudget']);
   });
 
   it('declares the opening figures on their own surfaces', () => {
@@ -128,10 +143,17 @@ describe('openingReasonConvention', () => {
   });
 });
 
-function names(id: 'strategic-initiatives' | 'annual-programs' | 'projects'): string[] {
+function required(fieldNames: string[]): string[] {
+  return openingFieldList('recurring-ops')
+    .filter((field) => field.required)
+    .map((field) => field.name)
+    .filter((name) => fieldNames.includes(name));
+}
+
+function names(id: keyof typeof OPENING_DATA_SETS): string[] {
   return openingFieldList(id).map((field) => field.name);
 }
 
-function types(id: 'strategic-initiatives' | 'annual-programs' | 'projects'): string[] {
+function types(id: keyof typeof OPENING_DATA_SETS): string[] {
   return openingFieldList(id).map((field) => field.type);
 }

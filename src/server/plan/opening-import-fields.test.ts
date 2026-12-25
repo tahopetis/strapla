@@ -34,6 +34,8 @@ const projectContext: OpeningLoadContext = {
   existingInitiativeCodes: new Set(),
   existingProgramCodes: new Set(),
   existingProjectCodes: new Set(),
+  existingRecurringOpsCodes: new Set(),
+  spendCategoryIdByName: new Map(),
 };
 
 describe('openingFieldsFromRegistry', () => {

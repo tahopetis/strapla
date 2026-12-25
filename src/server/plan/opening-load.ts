@@ -3,6 +3,7 @@ import type {
   NewIjinPrinsipRecord,
   NewProject,
   NewStrategicInitiative,
+  recurringOpsItems,
 } from '@/db/schema';
 import {
   parseCustomFieldValues,
@@ -10,7 +11,10 @@ import {
   type CustomFieldValues,
 } from '@/domain/custom-fields';
 import { formatEntityCode } from '@/domain/plan';
+import type { OpeningDataSetId } from '@/lib/opening-import/field-list';
 import type { ParseError, ParsedRow } from '@/lib/opening-import/parse';
+
+type NewRecurringOpsItem = typeof recurringOpsItems.$inferInsert;
 
 /**
  * Pure planning for the opening-balance load (W3b/W9). It turns validated parser
@@ -34,6 +38,10 @@ export interface OpeningLoadContext {
   existingInitiativeCodes: ReadonlySet<string>;
   existingProgramCodes: ReadonlySet<string>;
   existingProjectCodes: ReadonlySet<string>;
+  /** Every recurring ops code in the target annual plan, voided included. */
+  existingRecurringOpsCodes: ReadonlySet<string>;
+  /** Active spend categories by exact name. */
+  spendCategoryIdByName: ReadonlyMap<string, string>;
 }
 
 /** One record the load will create, with its registry values keyed by field id. */
@@ -86,7 +94,16 @@ export interface ProjectsLoad {
   ijins: PlannedIjin[];
 }
 
-export type OpeningLoadPlan = StrategicInitiativesLoad | AnnualProgramsLoad | ProjectsLoad;
+export interface RecurringOpsLoad {
+  dataSet: 'recurring-ops';
+  recurringOps: PlannedOpeningRecord<NewRecurringOpsItem>[];
+}
+
+export type OpeningLoadPlan =
+  | StrategicInitiativesLoad
+  | AnnualProgramsLoad
+  | ProjectsLoad
+  | RecurringOpsLoad;
 
 export interface OpeningLoadPlanResult {
   plan?: OpeningLoadPlan;
@@ -457,8 +474,96 @@ export function planProjectsLoad(
   return { plan: { dataSet: 'projects', projects, ijins }, errors };
 }
 
+export function planRecurringOpsLoad(
+  rows: readonly ParsedRow[],
+  context: OpeningLoadContext,
+  customFields: readonly OpeningCustomField[] = [],
+): { plan: RecurringOpsLoad; errors: ParseError[] } {
+  const errors: ParseError[] = [];
+  // The unique index is not partial, so a voided item still owns its code.
+  const seen = new Set(context.existingRecurringOpsCodes);
+  const recurringOps: PlannedOpeningRecord<NewRecurringOpsItem>[] = [];
+
+  for (const row of rows) {
+    const code = text(row, 'code');
+    const name = text(row, 'name');
+    let valid = validCode(code, 40, row, 'Code', errors);
+    if (code !== null && valid && seen.has(code)) {
+      pushError(
+        errors,
+        row,
+        'Code',
+        `Recurring ops code ${code} already exists in FY${context.annualPlanFiscalYear}.`,
+      );
+      valid = false;
+    }
+    if (!validName(name, row, errors)) valid = false;
+
+    const categoryName = text(row, 'category')?.trim() || null;
+    let categoryId: string | null = null;
+    if (categoryName !== null) {
+      const found = context.spendCategoryIdByName.get(categoryName);
+      if (!found) {
+        pushError(
+          errors,
+          row,
+          'Category',
+          `Spend category "${categoryName}" does not exist or is deactivated.`,
+        );
+        valid = false;
+      } else {
+        categoryId = found;
+      }
+    }
+
+    const opexBudget = number(row, 'opexBudget');
+    if (opexBudget === null) {
+      pushError(errors, row, 'Opex budget', 'Opex budget is required.');
+      valid = false;
+    } else if (!Number.isSafeInteger(opexBudget) || opexBudget < 0) {
+      pushError(errors, row, 'Opex budget', 'Opex budget must be a whole, non-negative number.');
+      valid = false;
+    }
+    const carryInOpex = number(row, 'carryInOpex') ?? 0;
+    if (!Number.isSafeInteger(carryInOpex) || carryInOpex < 0) {
+      pushError(errors, row, 'Opex carry-in', 'Opex carry-in must be a whole, non-negative number.');
+      valid = false;
+    }
+    const owner = text(row, 'owner');
+    if (owner !== null && owner.length > 160) {
+      pushError(errors, row, 'Owner', 'Owner must be at most 160 characters.');
+      valid = false;
+    }
+    const notes = text(row, 'notes');
+    if (notes !== null && notes.length > 2000) {
+      pushError(errors, row, 'Notes', 'Notes must be at most 2000 characters.');
+      valid = false;
+    }
+
+    const custom = planCustomFields(customFields, row, errors);
+    if (!valid || !code || !name || custom === null) continue;
+
+    seen.add(code);
+    recurringOps.push({
+      values: {
+        annualPlanId: context.annualPlanId,
+        code,
+        name,
+        categoryId,
+        owner,
+        opexBudget: opexBudget ?? 0,
+        carryInOpex,
+        notes,
+      },
+      customFieldValues: custom,
+    });
+  }
+
+  return { plan: { dataSet: 'recurring-ops', recurringOps }, errors };
+}
+
 export function planOpeningLoad(
-  dataSet: 'strategic-initiatives' | 'annual-programs' | 'projects',
+  dataSet: OpeningDataSetId,
   rows: readonly ParsedRow[],
   context: OpeningLoadContext,
   customFields: readonly OpeningCustomField[] = [],
@@ -469,5 +574,8 @@ export function planOpeningLoad(
   if (dataSet === 'annual-programs') {
     return planProgramsLoad(rows, context, customFields);
   }
-  return planProjectsLoad(rows, context, customFields);
+  if (dataSet === 'projects') {
+    return planProjectsLoad(rows, context, customFields);
+  }
+  return planRecurringOpsLoad(rows, context, customFields);
 }

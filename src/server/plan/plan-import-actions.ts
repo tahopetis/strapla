@@ -3,6 +3,7 @@
 import { planImportFormSchema } from '@/domain/inputs';
 import { planImportGuardError, planImportStrategicGuardError } from '@/domain/plan-import';
 import { parseFormResult } from '@/lib/form-state';
+import { MAX_IMPORT_FILE_BYTES } from '@/lib/import/limits';
 import {
   isPlanAnnualImportDataSetId,
   planImportLoadReason,
@@ -39,8 +40,6 @@ import type { PlanImportState } from './plan-import-types';
  * count.
  */
 
-const MAX_FILE_BYTES = 10 * 1024 * 1024;
-
 const DATA_SET_NOUNS: Record<PlanImportDataSetId, { one: string; many: string }> = {
   'strategic-initiatives': { one: 'strategic initiative', many: 'strategic initiatives' },
   'annual-programs': { one: 'annual program', many: 'annual programs' },
@@ -49,6 +48,7 @@ const DATA_SET_NOUNS: Record<PlanImportDataSetId, { one: string; many: string }>
     one: 'project year allocation',
     many: 'project year allocations',
   },
+  'recurring-ops': { one: 'recurring ops item', many: 'recurring ops items' },
 };
 
 function errorState(message: string): PlanImportState {
@@ -121,7 +121,7 @@ export async function planImportAction(
   if (!(file instanceof File) || file.size === 0) {
     return errorState('Choose a CSV or XLSX file to import.');
   }
-  if (file.size > MAX_FILE_BYTES) return errorState('The file is larger than 10 MB.');
+  if (file.size > MAX_IMPORT_FILE_BYTES) return errorState('The file is larger than 10 MB.');
 
   const registry = await listPlanImportRegistryFields(dataSet, fiscalYear);
 

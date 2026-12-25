@@ -19,3 +19,8 @@ overrides:
   "esbuild@<0.25.0": "^0.25.0"
   "unzipper@<0.12.4": "^0.12.5"
   "glob@<14.0.6": "14.0.6"
+  # Advisories published 2026-12-23 (CVE-2026-140097 vite dev-server RCE,
+  # CVE-2026-137201 node-semver ReDoS). vite reaches the tree as vitest's peer.
+  "vite@<8.3.7": "8.4.4"
+  "semver@<6.3.2": "6.3.2"
+  "semver@>=7.0.0 <7.8.6": "7.8.6"

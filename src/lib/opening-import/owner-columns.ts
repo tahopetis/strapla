@@ -31,6 +31,7 @@ import type { OpeningDataSetId, OpeningField } from './field-list.ts';
 export const OWNER_COLUMNS: Record<OpeningDataSetId, readonly OpeningField[]> = {
   'strategic-initiatives': [],
   'annual-programs': [],
+  'recurring-ops': [],
   projects: [
     {
       name: 'procurementMethod',

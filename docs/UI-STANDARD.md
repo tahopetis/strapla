@@ -35,6 +35,14 @@ add per-dialog centring classes: one rule covers all of them.
 A new dialog uses `Modal` or `ConfirmDialog`. There is no hand-rolled dialog markup, no portal and no
 side drawer. Width comes from `Modal`'s `className` on the existing `max-w` scale.
 
+## Forms
+
+Multi-column forms use the shared field components (`TextField`, `MoneyField`, `TextAreaField`,
+`SelectField`, `CheckboxField`, and the custom-field inputs) and the shared grid pattern: a field is
+a two-row subgrid so the inputs in a visual row stay aligned even when one label wraps to a second
+line. Use a field's `className` for a column span; do not wrap a field in an extra `div` or hand-roll
+label markup inside a form grid. `e2e/layout.spec.ts` checks the Add initiative dialog row alignment.
+
 ## Tables
 
 Use `Table`, `Th` and `Td` from `src/components/ui.tsx`. They carry the house header treatment and the

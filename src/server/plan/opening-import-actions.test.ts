@@ -42,7 +42,7 @@ vi.mock('./opening-import-fields', () => ({
 vi.mock('@/lib/opening-import/parse', () => ({ parseOpeningImport: mocks.parseOpeningImport }));
 vi.mock('./carry-ledger', () => ({ receiveCarry: mocks.receiveCarry }));
 
-import { annualPrograms } from '@/db/schema';
+import { annualPrograms, recurringOpsItems } from '@/db/schema';
 import { openingImportAction } from './opening-import-actions';
 
 const PLAN_ID = '11111111-1111-4111-8111-111111111111';
@@ -88,8 +88,10 @@ beforeEach(() => {
       existingInitiativeCodes: new Set<string>(),
       existingProgramCodes: new Set<string>(),
       existingProjectCodes: new Set<string>(),
+      existingRecurringOpsCodes: new Set<string>(),
+      spendCategoryIdByName: new Map<string, string>(),
     },
-    counts: { initiatives: 1, programs: 0, projects: 0 },
+    counts: { initiatives: 1, programs: 0, projects: 0, recurringOps: 0 },
   });
   mocks.listOpeningRegistryFields.mockResolvedValue({ columns: [], fields: [] });
 });
@@ -211,5 +213,106 @@ describe('openingImportAction first-plan gate', () => {
     });
     expect(mocks.getOpeningLoadScene).not.toHaveBeenCalled();
     expect(mocks.getDb).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('openingImportAction recurring ops', () => {
+  it('writes the imported recurring ops item with its category and audit entry', async () => {
+    mocks.getOpeningLoadScene.mockResolvedValue({
+      annualPlan: { id: ANNUAL_PLAN_ID, fiscalYear: 2027, status: 'draft' },
+      context: {
+        planId: PLAN_ID,
+        annualPlanId: ANNUAL_PLAN_ID,
+        annualPlanFiscalYear: 2027,
+        planStartFiscalYear: 2026,
+        planEndFiscalYear: 2030,
+        initiativeIdByCode: new Map(),
+        programIdByCode: new Map(),
+        existingInitiativeCodes: new Set<string>(),
+        existingProgramCodes: new Set<string>(),
+        existingProjectCodes: new Set<string>(),
+        existingRecurringOpsCodes: new Set<string>(),
+        spendCategoryIdByName: new Map([['Connectivity', 'cat-1']]),
+      },
+      counts: { initiatives: 0, programs: 0, projects: 0, recurringOps: 0 },
+    });
+    mocks.parseOpeningImport.mockResolvedValue({
+      ok: true,
+      rows: [
+        {
+          line: 2,
+          values: {
+            code: 'RO-2027-001',
+            name: 'Leased lines 2027',
+            category: 'Connectivity',
+            owner: 'Head of IT',
+            opexBudget: 200_000_000,
+            carryInOpex: 40_000_000,
+            notes: null,
+          },
+        },
+      ],
+    });
+    const insert = vi.fn().mockReturnValue({
+      values: vi.fn().mockReturnValue({
+        returning: vi.fn().mockResolvedValue([
+          {
+            id: 'item-1',
+            annualPlanId: ANNUAL_PLAN_ID,
+            code: 'RO-2027-001',
+            name: 'Leased lines 2027',
+            categoryId: 'cat-1',
+            owner: 'Head of IT',
+            opexBudget: 200_000_000,
+            carryInOpex: 40_000_000,
+            notes: null,
+          },
+        ]),
+      }),
+    });
+    const tx = { insert };
+    const transaction = vi.fn(
+      async (callback: (executor: typeof tx) => Promise<void>) => callback(tx),
+    );
+    mocks.getDb.mockReturnValue({ transaction });
+
+    const form = new FormData();
+    form.set('dataSet', 'recurring-ops');
+    form.set('reference', 'E2E-OPENING-IMPORT');
+    form.set('intent', 'load');
+    form.set('file', new File(['code,name\nRO-2027-001,Leased lines\n'], 'recurring.csv'));
+
+    await expect(openingImportAction({ status: 'idle' }, form)).rejects.toThrow('NEXT_REDIRECT');
+
+    expect(transaction).toHaveBeenCalledTimes(1);
+    expect(insert).toHaveBeenCalledWith(recurringOpsItems);
+    const values = insert.mock.results[0]?.value.values as ReturnType<typeof vi.fn>;
+    expect(values).toHaveBeenCalledWith(
+      expect.objectContaining({
+        annualPlanId: ANNUAL_PLAN_ID,
+        code: 'RO-2027-001',
+        categoryId: 'cat-1',
+        opexBudget: 200_000_000,
+        carryInOpex: 40_000_000,
+        createdBy: 'user-1',
+        updatedBy: 'user-1',
+      }),
+    );
+    expect(mocks.recordAudit).toHaveBeenCalledWith(
+      tx,
+      expect.objectContaining({
+        action: 'create',
+        entityType: 'recurring_ops_item',
+        entityId: 'item-1',
+        after: expect.objectContaining({
+          code: 'RO-2027-001',
+          name: 'Leased lines 2027',
+          categoryId: 'cat-1',
+        }),
+        reason: expect.stringContaining('E2E-OPENING-IMPORT'),
+      }),
+    );
+    expect(mocks.redirect).toHaveBeenCalledWith(expect.stringContaining('/plan/opening-balances'));
   });
 });

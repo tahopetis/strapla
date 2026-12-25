@@ -8,6 +8,14 @@ const nextConfig = {
   // resolved at build time because the SDK is not installed. Loading the
   // package with a native require leaves its dependency graph to Node.
   serverExternalPackages: ['exceljs'],
+  // The import wizards cap a file at 10 MB; a Server Action body is rejected by
+  // Next before the action runs when it exceeds this limit, so leave room for
+  // the multipart envelope above the file itself.
+  experimental: {
+    serverActions: {
+      bodySizeLimit: '12mb',
+    },
+  },
 };
 
 export default nextConfig;

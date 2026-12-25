@@ -148,22 +148,20 @@ export default async function ProjectsPage({
               />
               <TextField label="Owner" name="owner" maxLength={160} />
               <TextField label="External reference" name="externalReference" maxLength={120} />
-              <div className="grid grid-cols-2 gap-4">
-                <TextField
-                  label="Start fiscal year"
-                  name="startFiscalYear"
-                  required
-                  defaultValue={String(activeYear)}
-                  maxLength={4}
-                />
-                <TextField
-                  label="End fiscal year"
-                  name="endFiscalYear"
-                  required
-                  defaultValue={String(activeYear)}
-                  maxLength={4}
-                />
-              </div>
+              <TextField
+                label="Start fiscal year"
+                name="startFiscalYear"
+                required
+                defaultValue={String(activeYear)}
+                maxLength={4}
+              />
+              <TextField
+                label="End fiscal year"
+                name="endFiscalYear"
+                required
+                defaultValue={String(activeYear)}
+                maxLength={4}
+              />
               <MoneyField label="Full-life allocated budget" name="allocatedBudgetFullLife" defaultValue={0} required />
               <MoneyField label="Submitted price" name="submittedPrice" hint="Highest vendor quote." />
               <MoneyField label="Final deal price" name="finalDealPrice" hint="Contract value when known." />

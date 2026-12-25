@@ -277,6 +277,7 @@ export const recurringOpsItems = pgTable(
     annualPlanId: uuid('annual_plan_id')
       .notNull()
       .references(() => annualPlans.id),
+    code: text('code').notNull(),
     name: text('name').notNull(),
     categoryId: uuid('category_id').references(() => spendCategories.id),
     owner: text('owner'),
@@ -290,6 +291,7 @@ export const recurringOpsItems = pgTable(
     ...timestamps,
   },
   (table) => [
+    uniqueIndex('recurring_ops_plan_code_idx').on(table.annualPlanId, table.code),
     index('recurring_ops_plan_idx').on(table.annualPlanId),
     check('recurring_ops_opex_non_negative', sql`${table.opexBudget} >= 0`),
     check('recurring_ops_carry_non_negative', sql`${table.carryInOpex} >= 0`),

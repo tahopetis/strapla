@@ -43,26 +43,28 @@ function CustomFieldInput({
   const defaultValue = value === undefined ? undefined : String(value);
 
   return (
-    <label className={`${labelClass} block`}>
-      {field.name}
-      <input
-        name={name}
-        type={field.type === 'date' ? 'date' : 'text'}
-        inputMode={field.type === 'number' ? 'numeric' : undefined}
-        defaultValue={echo ?? defaultValue}
-        required={field.required}
-        aria-invalid={invalid}
-        aria-describedby={describedBy(true)}
-        className={inputClass}
-      />
-      <span id={hintId} className="mt-1 block text-xs text-slate-500">
-        {field.description} ({customFieldTypeLabel(field.type)})
-      </span>
-      {error ? (
-        <span id={errorId} className="mt-1 block text-xs font-medium text-red-700">
-          {error}
+    <label className={`${labelClass} field block`}>
+      <span className="field-label block">{field.name}</span>
+      <span className="field-control block">
+        <input
+          name={name}
+          type={field.type === 'date' ? 'date' : 'text'}
+          inputMode={field.type === 'number' ? 'numeric' : undefined}
+          defaultValue={echo ?? defaultValue}
+          required={field.required}
+          aria-invalid={invalid}
+          aria-describedby={describedBy(true)}
+          className={inputClass}
+        />
+        <span id={hintId} className="mt-1 block text-xs text-slate-500">
+          {field.description} ({customFieldTypeLabel(field.type)})
         </span>
-      ) : null}
+        {error ? (
+          <span id={errorId} className="mt-1 block text-xs font-medium text-red-700">
+            {error}
+          </span>
+        ) : null}
+      </span>
     </label>
   );
 }

@@ -252,7 +252,7 @@ test('imports a draft fiscal year\'s plan data through the three-step wizard @t2
 
   // ------------------------------------------------- templates (CSV/XLSX)
   let dialog = await openWizard();
-  await expect(dialog.locator('select[name="dataSet"] option')).toHaveCount(3);
+  await expect(dialog.locator('select[name="dataSet"] option')).toHaveCount(4);
   const csvTemplateLink = dialog.getByRole('link', { name: 'CSV template' });
   const xlsxTemplateLink = dialog.getByRole('link', { name: 'XLSX template' });
   const csvHref = await csvTemplateLink.getAttribute('href');
@@ -372,6 +372,32 @@ test('imports a draft fiscal year\'s plan data through the three-step wizard @t2
   // The allocation's program is derived from the project's wiring, not chosen.
   await expect(dialog.getByLabel('Import line 2')).toBeChecked();
   await commitWiring(dialog, 1);
+
+  // ------------------------------- the recurring ops data set (no parent)
+  dialog = await openWizard();
+  await upload(
+    dialog,
+    'recurring-ops',
+    'e2e/fixtures/plan-import/recurring-ops-invalid.csv',
+  );
+  const invalidRecurring = dialog.getByRole('alert');
+  await expect(invalidRecurring).toContainText(/problem\(s\); nothing was written/);
+  await expect(invalidRecurring).toContainText('line 2 · Category');
+  await expect(invalidRecurring).toContainText(
+    'Spend category "Retired category" does not exist or is deactivated.',
+  );
+
+  await upload(dialog, 'recurring-ops', 'e2e/fixtures/plan-import/recurring-ops.csv');
+  await dialog.getByRole('button', { name: 'Continue to wiring' }).click();
+  await expect(dialog.getByLabel('Import line 2')).toBeChecked();
+  await commitWiring(dialog, 1);
+  await page.goto(annualPlanUrl);
+  const importedRecurring = page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: 'RO-2030-001 · Imported recurring line' }) });
+  await expect(importedRecurring).toContainText(rp(125_000_000));
+  await expect(importedRecurring).toContainText(rp(25_000_000));
+  await expect(importedRecurring).toContainText(rp(150_000_000));
 
   // The allocation ties the new project to the imported program in its year.
   await page.goto('/plan/projects');

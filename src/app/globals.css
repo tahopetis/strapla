@@ -78,3 +78,42 @@ dialog:modal {
     content: none !important;
   }
 }
+
+/*
+ * Form grids align the input row even when labels wrap to different line
+ * counts. Each shared field (`.field`) is a two-row subgrid: the label occupies
+ * the first parent row and the control the second, so every control in a
+ * visual row starts at the same track. The parent grid's row gap is replaced by
+ * a matching bottom space on the field (and on any full-width non-field item
+ * between bands), leaving the label-to-control gap to the control's own
+ * margin. Without subgrid support the fields stay ordinary block labels.
+ */
+@supports (grid-template-rows: subgrid) {
+  .grid[class*='grid-cols-']:has(> .field) {
+    --field-band-space: 1rem;
+    row-gap: 0;
+  }
+
+  .grid[class*='grid-cols-']:has(> .field)[class~='gap-3'] {
+    --field-band-space: 0.75rem;
+  }
+
+  .grid[class*='grid-cols-'] > .field {
+    display: grid;
+    grid-template-rows: subgrid;
+    grid-row: span 2;
+    align-content: start;
+    min-width: 0;
+    padding-bottom: var(--field-band-space);
+  }
+
+  .grid[class*='grid-cols-'] > .field > .field-label,
+  .grid[class*='grid-cols-'] > .field > .field-control {
+    display: block;
+    min-width: 0;
+  }
+
+  .grid[class*='grid-cols-']:has(> .field) > :not(.field):not(input):not(:last-child) {
+    margin-bottom: var(--field-band-space);
+  }
+}

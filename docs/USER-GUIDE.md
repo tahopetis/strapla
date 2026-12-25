@@ -388,10 +388,11 @@ On the project page:
 On an annual plan page, use **Add recurring ops item** for running costs such as leased lines,
 existing maintenance and subscriptions:
 
-- Fields: **Name**, **Category**, **Owner**, **Opex budget**, **Opex carry-in**, **Notes**. The
-  carry-in is typed on the item — recurring operations are outside the carry-over ledger and outside
-  the year close — so it is edited in place with the budget, and a closed-year correction can include
-  it (§6.3).
+- Fields: **Code**, **Name**, **Category**, **Owner**, **Opex budget**, **Opex carry-in**, **Notes**.
+  The code is unique within the annual plan (the add form suggests the next `RO-<FY>-<NNN>`); voided
+  items keep their code. The carry-in is typed on the item — recurring operations are outside the
+  carry-over ledger and outside the year close — so it is edited in place with the budget, and a
+  closed-year correction can include it (§6.3).
 - Recurring ops items have **no SI link and no projects**, and are **opex only** (BR-12). The opex
   budget is the item's annual budget.
 - Commitments and spend are recorded on the item's own **Open commitments & spend** page.
@@ -419,13 +420,14 @@ comparison.
 | Project allocation carry-in | The same carry-over ledger: opening-balance import, close, or a reasoned carry-in receipt. It is never typed on the allocation form |
 | Recurring ops carry-in | Recurring ops item form |
 
-**Bulk load.** Open **Plan → Opening balances → Opening import**. The wizard loads three data sets in
-this order, each depending on the one before:
+**Bulk load.** Open **Plan → Opening balances → Opening import**. The wizard loads four data sets;
+the first three depend on the one before, while recurring ops needs only the annual plan:
 
 1. **Strategic initiatives** — code, name, owner, objective, envelope, prior program budget consumed.
 2. **Annual programs** — code, name, SI code, continuation code, capex/opex budgets and carry-in.
 3. **Projects** — code, name, originating program code, years, prices, opening figures and the ijin
    prinsip record.
+4. **Recurring ops** — code, name, category, owner, opex budget, opex carry-in and notes.
 
 For each data set:
 
@@ -446,13 +448,13 @@ For each data set:
    table.
 
 Allocation carry-in is **not** imported: the close writes it into the target-year allocation, and a
-manual grant goes through the carry-over ledger. Plans themselves, recurring ops items, commitments
-and spend are form entry only; a new year's annual programs, projects and project year allocations
+manual grant goes through the carry-over ledger. Plans themselves, commitments and spend are form
+entry only; a new year's annual programs, projects, project year allocations and recurring ops items
 are built with the separate plan-data import (§3.8).
 
 **Recurring import.** The same template/validate/load framework powers the plan-data import for a new
-fiscal year (§3.8): annual programs, new projects and project year allocations, with no opening
-figures and no sign-off. The opening wizard stays the one-time first-year cut-over described here.
+fiscal year (§3.8): annual programs, new projects, project year allocations and recurring ops items,
+with no opening figures and no sign-off. The opening wizard stays the one-time first-year cut-over described here.
 
 **Reconciliation and sign-off.** On **Plan → Opening balances**, enter the ten spreadsheet
 **control totals** (the SI envelope and prior consumption are per component) and click **Save control
@@ -502,14 +504,15 @@ Rules and behaviour:
 
 A new fiscal year's plan records can be built from generated CSV/XLSX templates instead of keying
 every record. The import fills a **draft** annual plan and is separate from the one-time
-opening-balance load (§3.6): it carries no opening figures, no carry-in and no sign-off.
+opening-balance load (§3.6): it carries no opening figures, no ledger-backed carry-in and no
+sign-off (a recurring ops item's own in-place carry-in is a column).
 
 The same popup opens from every plan page, one data set per run:
 
 | Entry point | Data sets offered |
 | --- | --- |
 | **Plan → Strategic plan → Import initiatives** | Strategic initiatives (draft strategic plan only) |
-| **Plan → Annual plans → open a draft annual plan → Import plan data** | Annual programs, projects, project year allocations |
+| **Plan → Annual plans → open a draft annual plan → Import plan data** | Annual programs, projects, project year allocations, recurring ops |
 | **Plan → Projects → Import projects** | Projects, project year allocations (in the draft year) |
 
 **The wizard has three steps.** Download the template and upload the file; validate it (a dry run
@@ -517,8 +520,9 @@ that writes nothing and reports every bad row by physical line); then wire every
 parent and commit. The template carries the **list only** — a program's strategic initiative, a
 project's originating program and an allocation's program are chosen in the third step, never typed
 as data columns. An optional free-text *intended parent* column only pre-selects the dropdown and is
-never validated; a file with no hint column is fine. Unticking a row skips it, so a partial file can
-be imported; whatever is imported is fully wired, and nothing reaches the database without a parent.
+never validated; a file with no hint column is fine. Recurring ops items have no parent and are
+committed as listed. Unticking a row skips it, so a partial file can be imported; whatever is
+imported is fully wired, and nothing reaches the database without its required parent.
 The commit re-posts the file and the server re-parses, re-plans and re-validates every parent id
 before writing.
 
@@ -527,16 +531,17 @@ before writing.
 their code, name, owner, objective and capex/opex five-year envelope; it is loaded once, before the
 annual cycle that wires the programs to it.
 
-**The three annual-plan data sets.** Load them in this dependency order; each depends on the one
-before it:
+**The four annual-plan data sets.** Load the first three in this dependency order; recurring ops
+has no parent and needs only the annual plan:
 
 | Data set | What it creates | Depends on |
 | --- | --- | --- |
 | Annual programs | The year's programs with optional continuation link, capex/opex budget and notes; the SI is wired in step three | The strategic initiatives in the plan |
 | Projects | New projects with full-life figures and their ijin prinsip record; the originating program is wired in step three | The year's annual programs, already imported ("wired") |
 | Project year allocations | One allocation per project and year; the program is derived from the project's originating program | The projects and the year's programs |
+| Recurring ops | The year's opex-only recurring ops items with code, category, owner, opex budget and carry-in; no parent is wired | Nothing beyond the annual plan |
 
-**The year cycle.** Import the three data sets, then close the previous fiscal year — its carry-over
+**The year cycle.** Import the data sets, then close the previous fiscal year — its carry-over
 targets are the continuation programs you imported — and finally activate the target year when its
 budget is settled (§6.2, §3.2). The import refuses the whole surface while:
 
@@ -548,7 +553,8 @@ Each data set is loaded once. After the **annual programs** load the programs se
 already has live annual programs), and after the **project year allocations** load the allocations set
 is refused (the year already has live allocations); the wizard keeps the remaining sets available.
 **Projects** has no occupancy check of its own — it needs the imported programs, and existing project
-codes are refused row by row.
+codes are refused row by row. **Recurring ops** also has no occupancy check: later batches of new
+codes can be imported while the year is a draft.
 
 **Template, validate, wire, commit.** For each data set:
 
@@ -563,15 +569,17 @@ codes are refused row by row.
    rule it broke. One invalid row imports nothing.
 4. Click **Continue to wiring**. The validated rows are listed; tick the rows to import and choose the
    parent of each: the strategic initiative for a program, the target year's annual program for a
-   project. An allocation shows the program it derives from read-only.
+   project. An allocation shows the program it derives from read-only; a recurring ops item shows no
+   parent.
 5. Click **Import**. The same file is re-validated with the wiring and the ticked rows are written in
    **one transaction**, with one audit entry per created record using the load reason. Custom-field
    values are stored on the new record, and the page reports how many records of that data set were
    created.
 
 **Create-only.** The import never updates or deletes. A program code that already exists in the year,
-a project code that exists anywhere, and an allocation the project already has for the year are
-refused with their line and the existing record named. Duplicate keys inside one file fail the whole
+a project code that exists anywhere, a recurring ops code that already exists in the year (voided
+items included), and an allocation the project already has for the year are refused with their line
+and the existing record named. Duplicate keys inside one file fail the whole
 file. Correct a loaded record on its own form while the year is draft, or with a budget revision once
 it is active (§3.9).
 
@@ -590,6 +598,10 @@ it is active (§3.9).
   annual program of the target year shares the project's strategic initiative (zero or several is a
   row error naming the project); the project has no allocation for the year yet; capex and opex are
   whole, non-negative Rupiah.
+- **Recurring ops:** the code is unique in the target year (voided items keep their code) and matches
+  the recurring ops code rule; the name is required; the optional category must name an active spend
+  category exactly (a deactivated or unknown name is a row error); opex budget is whole, non-negative
+  Rupiah and carry-in defaults to 0 when blank.
 - **Custom fields:** the registry's rules apply (a required value must be present, and the type rules
   and form limits), so an imported record is editable afterwards.
 
@@ -661,8 +673,23 @@ figures are not columns: the opening load covers them once, for the first year (
 
 The annual program is not a column: it is derived from the project's originating program, so the
 wizard shows it read-only. Carry-in is not a column either: the year close writes it into the target
-allocation through the ledger. Recurring ops items, commitments and spend entries are not importable,
-and there is no copy-forward from the previous year; those remain form entry.
+allocation through the ledger.
+
+**Recurring ops**
+
+| Column | Required | Notes |
+| --- | --- | --- |
+| Code | Yes | Unique recurring ops code within the target year, for example `RO-2030-001`. |
+| Name | Yes | Recurring ops item name. |
+| Category | No | Exact active spend-category name; unknown or deactivated names fail the row. |
+| Owner | No | |
+| Opex budget (Rp) | Yes | Whole Rupiah. |
+| Opex carry-in (Rp) | No | Typed carry-in; blank means 0. |
+| Notes | No | Free text. |
+| *custom fields* | Per field | The entity's active fields under Administration → Custom fields. |
+
+Commitments and spend entries are not importable, and there is no copy-forward from the previous
+year; those remain form entry.
 
 ### 3.9 Budget revisions (active years)
 
@@ -935,7 +962,7 @@ does not re-open it (ADR-0007).
 | Project year allocation | Capex and opex allocation, notes |
 | Project | Full-life allocated budget, submitted price, final deal price, the project's opening figures (allocated, committed, spent) and its metadata |
 | Ijin prinsip | Document number, date, approved amount, approver, document link, notes |
-| Recurring ops item | Opex budget and its own in-place carry-in, name, category, owner, notes |
+| Recurring ops item | Code, opex budget and its own in-place carry-in, name, category, owner, notes |
 | Commitment entry | Component, amount, commitment date, reference, description |
 
 Any custom fields on those records are corrected with them; they remain metadata and never enter a money
@@ -1329,13 +1356,13 @@ new setting immediately after saving.
 | Project | originating program, name, code, owner, external reference, start/end fiscal year, full-life allocated budget, submitted price, final deal price, description; opening allocated / open commitments / actual spend; status |
 | Ijin prinsip | document number, document date, approved amount, approver, document link, notes |
 | Project year allocation | fiscal year program, capex/opex allocation, capex/opex carry-in, notes |
-| Recurring ops item | name, category, owner, opex budget, opex carry-in, notes |
+| Recurring ops item | code, name, category, owner, opex budget, opex carry-in, notes |
 | Commitment entry | component, amount, commitment date, reference, description |
 | Spend entry | component, amount, spent-on date, category, vendor, invoice/reference, description, settlement classification, settlement splits, post-close treatment |
 | Spend category | name, order, active or inactive; created, renamed, reordered and retired in Administration → Spend categories |
 | Year close | approval reference, typed confirmation, carry amounts and target programs per program, carry amounts per project allocation; in the plan's end year, final-close mode (approval reference and typed confirmation only) |
 | Custom field | field name, type (text, number, date), required flag, description, example value, order, machine key; active or archived |
-| Plan-data import template | annual programs, projects and project year allocations, one data set per template; the columns are listed in §3.8, with the entity's active custom fields appended. Opening figures and carry-in are never columns |
+| Plan-data import template | annual programs, projects, project year allocations and recurring ops, one data set per template; the columns are listed in §3.8, with the entity's active custom fields appended. Opening figures and ledger-backed carry-in are never columns (a recurring ops item's own carry-in is a column) |
 
 ### 10.2 Status transitions
 
@@ -1466,12 +1493,12 @@ snapshot and the carry-over figures do not change. There is no typed confirmatio
 
 **Can I import a spreadsheet?**
 Yes, in two places. **Plan → Opening balances → Opening import** loads the one-time opening balances
-for strategic initiatives, annual programs and projects at go-live, with the reconciliation sign-off. A
-draft annual plan's **Import plan data** popup loads the year's annual programs, new projects and
-project year allocations from generated CSV/XLSX templates, including the active custom fields; the
-strategic plan page imports its initiatives the same way. Both validate the whole file first and write
-nothing on a bad file; the plan-data import is create-only, and recurring ops items, commitments and
-spend entries are not importable (§3.6, §3.8).
+for strategic initiatives, annual programs, projects and recurring ops at go-live, with the
+reconciliation sign-off. A draft annual plan's **Import plan data** popup loads the year's annual
+programs, new projects, project year allocations and recurring ops from generated CSV/XLSX templates,
+including the active custom fields; the strategic plan page imports its initiatives the same way.
+Both validate the whole file first and write nothing on a bad file; the plan-data import is
+create-only, and commitments and spend entries are not importable (§3.6, §3.8).
 
 **Can I attach documents?**
 No. Ijin prinsip documents are referenced by number and link (URL). The only file uploads are the

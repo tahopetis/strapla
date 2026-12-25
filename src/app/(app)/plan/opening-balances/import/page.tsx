@@ -99,7 +99,10 @@ export default async function OpeningImportPage() {
           )}
         </Card>
 
-        <Card title="Load order" description="Each data set depends on the one before it.">
+        <Card
+          title="Load order"
+          description="Each data set depends on the one before it, except recurring ops, which only needs the annual plan."
+        >
           <ol className="list-decimal space-y-2 pl-5 text-sm text-slate-700">
             <li>
               <strong>Strategic initiatives</strong> — creates the initiatives with their capex and opex
@@ -112,6 +115,10 @@ export default async function OpeningImportPage() {
             <li>
               <strong>Projects</strong> — creates the projects, their opening figures and ijin prinsip
               records; each row&apos;s originating program code must already exist.
+            </li>
+            <li>
+              <strong>Recurring ops</strong> — creates the annual plan&apos;s opex-only recurring ops
+              items from their code, name, category, owner, opex budget and carry-in.
             </li>
           </ol>
           <p className="mt-4 text-xs text-slate-500">

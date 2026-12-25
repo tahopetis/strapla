@@ -208,6 +208,7 @@ export default async function OpeningBalancesPage({
                       { dataSet: 'strategic-initiatives', label: 'Strategic initiatives', count: scene.counts.initiatives },
                       { dataSet: 'annual-programs', label: 'Annual programs', count: scene.counts.programs },
                       { dataSet: 'projects', label: 'Projects', count: scene.counts.projects },
+                      { dataSet: 'recurring-ops', label: 'Recurring ops', count: scene.counts.recurringOps },
                     ].map((row) => (
                       <tr key={row.dataSet}>
                         <Td>{row.label}</Td>

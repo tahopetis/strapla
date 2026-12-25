@@ -164,6 +164,8 @@ function buildContext(overrides: Partial<PlanAnnualImportContext> = {}): PlanAnn
     ]),
     projectsByCode,
     occupiedAllocationProjectCodes: new Set(['PRJ-ALLOCATED', 'PRJ-VOIDED-ALLOC']),
+    occupiedRecurringOpsCodes: new Set<string>(),
+    spendCategoryIdByName: new Map<string, string>(),
     ...overrides,
   };
 }
@@ -1363,6 +1365,175 @@ describe('planPlanImport: project year allocations', () => {
     expect(result.errors.map((error) => [error.line, error.column])).toEqual([
       [2, 'Project code'],
       [4, 'Opex allocation'],
+    ]);
+  });
+});
+
+
+// ---------------------------------------------------------------- recurring ops
+
+function recurringOpsValues(overrides: Record<string, string | number | null> = {}) {
+  return {
+    code: 'RO-2028-001',
+    name: 'Leased lines 2028',
+    category: 'Connectivity',
+    owner: 'Head of IT',
+    opexBudget: 200_000_000,
+    carryInOpex: null,
+    notes: null,
+    ...overrides,
+  };
+}
+
+function recurringOpsRow(line = 2, overrides: Record<string, string | number | null> = {}) {
+  return row(line, recurringOpsValues(overrides));
+}
+
+function recurringContext(overrides: Partial<PlanAnnualImportContext> = {}): PlanAnnualImportContext {
+  return buildContext({
+    occupiedRecurringOpsCodes: new Set(['RO-2028-000']),
+    spendCategoryIdByName: new Map([
+      ['Connectivity', 'cat-connectivity'],
+      ['Cloud & Hosting', 'cat-cloud'],
+    ]),
+    ...overrides,
+  });
+}
+
+function recurringOps(result: PlanImportPlanResult) {
+  const plan = planned(result);
+  if (plan.dataSet !== 'recurring-ops') throw new Error(`wrong data set ${plan.dataSet}`);
+  return plan.recurringOps;
+}
+
+describe('planPlanImport: recurring ops', () => {
+  it('plans a recurring ops item with its category and default carry-in', () => {
+    const result = planPlanImport(
+      'recurring-ops',
+      [recurringOpsRow()],
+      recurringContext(),
+      [],
+      loadOptions(),
+    );
+
+    expect(result.errors).toEqual([]);
+    expect(result.rows).toEqual([
+      { line: 2, code: 'RO-2028-001', name: 'Leased lines 2028', intendedParent: null, derivedParent: null },
+    ]);
+    expect(recurringOps(result)).toEqual([
+      {
+        line: 2,
+        values: {
+          annualPlanId: 'annual-2028',
+          code: 'RO-2028-001',
+          name: 'Leased lines 2028',
+          categoryId: 'cat-connectivity',
+          owner: 'Head of IT',
+          opexBudget: 200_000_000,
+          carryInOpex: 0,
+          notes: null,
+        },
+        customFieldValues: {},
+      },
+    ]);
+  });
+
+  it('plans an explicit carry-in and no category', () => {
+    const result = planPlanImport(
+      'recurring-ops',
+      [recurringOpsRow(2, { category: null, carryInOpex: 40_000_000 })],
+      recurringContext(),
+      [],
+      loadOptions(),
+    );
+
+    expect(result.errors).toEqual([]);
+    expect(recurringOps(result)[0]?.values).toMatchObject({
+      categoryId: null,
+      carryInOpex: 40_000_000,
+    });
+  });
+
+  it('is a dry run without a load option: rows are reported and nothing is planned', () => {
+    const result = planPlanImport('recurring-ops', [recurringOpsRow()], recurringContext());
+
+    expect(result.errors).toEqual([]);
+    expect(result.plan).toBeUndefined();
+    expect(result.rows).toHaveLength(1);
+  });
+
+  it('rejects a code already taken in the target year, including voided items', () => {
+    const result = planPlanImport(
+      'recurring-ops',
+      [recurringOpsRow(2, { code: 'RO-2028-000' })],
+      recurringContext(),
+      [],
+      loadOptions(),
+    );
+
+    expect(result.plan).toBeUndefined();
+    expect(result.errors).toEqual([
+      { line: 2, column: 'Code', message: 'Recurring ops code RO-2028-000 already exists in FY2028.' },
+    ]);
+  });
+
+  it('rejects a duplicate code inside the same file', () => {
+    const result = planPlanImport(
+      'recurring-ops',
+      [
+        recurringOpsRow(2, { code: 'RO-2028-001' }),
+        recurringOpsRow(3, { code: 'RO-2028-001' }),
+      ],
+      recurringContext(),
+      [],
+      loadOptions(),
+    );
+
+    expect(result.plan).toBeUndefined();
+    expect(result.errors).toEqual([
+      { line: 3, column: 'Code', message: 'Recurring ops code RO-2028-001 already exists in FY2028.' },
+    ]);
+  });
+
+  it('rejects an unknown or deactivated category by row', () => {
+    const result = planPlanImport(
+      'recurring-ops',
+      [
+        recurringOpsRow(2, { code: 'RO-2028-001', category: 'Connectivity' }),
+        recurringOpsRow(3, { code: 'RO-2028-002', category: 'Retired category' }),
+      ],
+      recurringContext(),
+      [],
+      loadOptions(),
+    );
+
+    expect(result.plan).toBeUndefined();
+    expect(result.errors).toEqual([
+      {
+        line: 3,
+        column: 'Category',
+        message: 'Spend category "Retired category" does not exist or is deactivated.',
+      },
+    ]);
+  });
+
+  it('applies the recurring ops form code rules', () => {
+    const result = planPlanImport(
+      'recurring-ops',
+      [
+        recurringOpsRow(2, { code: 'RO 2028' }),
+        recurringOpsRow(3, { code: '' }),
+      ],
+      recurringContext(),
+    );
+
+    expect(result.errors).toEqual([
+      {
+        line: 2,
+        column: 'Code',
+        message: 'Recurring ops code may only contain letters, digits and hyphens.',
+      },
+      { line: 3, column: 'Code', message: 'Code is required.' },
     ]);
   });
 });

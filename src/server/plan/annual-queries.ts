@@ -86,6 +86,7 @@ export interface AnnualPlanDetail {
   continuationOptions: Array<{ value: string; label: string }>;
   categoryOptions: Array<{ value: string; label: string }>;
   suggestedProgramCode: string;
+  suggestedRecurringOpsCode: string;
   revisions: { count: number; awaitingDecision: number };
 }
 
@@ -126,6 +127,19 @@ export async function getAnnualPlanDetail(id: string): Promise<AnnualPlanDetail 
     .leftJoin(spendCategories, eq(recurringOpsItems.categoryId, spendCategories.id))
     .where(and(eq(recurringOpsItems.annualPlanId, id), isNull(recurringOpsItems.voidedAt)))
     .orderBy(asc(recurringOpsItems.name));
+  const recurringCodeRows = await db
+    .select({ code: recurringOpsItems.code })
+    .from(recurringOpsItems)
+    .where(eq(recurringOpsItems.annualPlanId, id));
+  const recurringCodePrefix = `RO-${header.annualPlan.fiscalYear}-`;
+  let highestRecurringSequence = 0;
+  for (const row of recurringCodeRows) {
+    if (!row.code.startsWith(recurringCodePrefix)) continue;
+    const parsed = Number.parseInt(row.code.slice(recurringCodePrefix.length), 10);
+    if (Number.isSafeInteger(parsed) && parsed > highestRecurringSequence) {
+      highestRecurringSequence = parsed;
+    }
+  }
 
   // Effective allocations: each allocation amount plus its posted de-allocation
   // deltas, summed per program (#112, ADR-0006 §4).
@@ -260,6 +274,11 @@ export async function getAnnualPlanDetail(id: string): Promise<AnnualPlanDetail 
     })),
     categoryOptions: categoryRows.map((row) => ({ value: row.id, label: row.name })),
     suggestedProgramCode: formatEntityCode('program', header.annualPlan.fiscalYear, programRows.length + 1),
+    suggestedRecurringOpsCode: formatEntityCode(
+      'recurringOps',
+      header.annualPlan.fiscalYear,
+      highestRecurringSequence + 1,
+    ),
     revisions: {
       count: revisions.length,
       awaitingDecision: revisions.filter((row) => row.awaitingDecision).length,

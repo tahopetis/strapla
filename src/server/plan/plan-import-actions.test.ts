@@ -79,6 +79,8 @@ const ANNUAL_CONTEXT: PlanAnnualImportContext = {
   existingProjectCodes: new Set<string>(),
   projectsByCode: new Map(),
   occupiedAllocationProjectCodes: new Set<string>(),
+  occupiedRecurringOpsCodes: new Set<string>(),
+  spendCategoryIdByName: new Map<string, string>(),
 };
 
 const STRATEGIC_CONTEXT: PlanStrategicImportContext = {
@@ -554,7 +556,7 @@ describe('planImportAction: form schema', () => {
   it('refuses an unknown data set', async () => {
     const state = await planImportAction(
       { status: 'idle' },
-      importForm({ dataSet: 'recurring-ops' }),
+      importForm({ dataSet: 'allocations' }),
     );
 
     expect(state).toEqual({ status: 'error', message: 'Choose a plan data set.' });

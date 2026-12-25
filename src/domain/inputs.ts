@@ -323,7 +323,18 @@ export type IjinPrinsipSaveInput = z.infer<typeof ijinPrinsipSaveSchema>;
 
 // ---------------------------------------------------------------- recurring ops
 
+const recurringOpsCodeSchema = z
+  .string()
+  .trim()
+  .min(1, 'Recurring ops code is required.')
+  .max(40, 'Recurring ops code must be at most 40 characters.')
+  .regex(
+    /^[A-Za-z0-9-]+$/,
+    'Recurring ops code may only contain letters, digits and hyphens.',
+  );
+
 const recurringOpsFields = z.object({
+  code: recurringOpsCodeSchema,
   name: requiredText('Name', 160),
   categoryId: optionalUuid,
   owner: optionalText(160),

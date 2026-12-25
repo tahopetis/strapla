@@ -461,6 +461,37 @@ describe('parsePlanImport — XLSX', () => {
     }
   });
 
+  it('reads a recurring-ops workbook', async () => {
+    const workbook = new ExcelJS.Workbook();
+    const data = workbook.addWorksheet('Data');
+    data.addRow(['Code', 'Name', 'Category', 'Owner', 'Opex budget', 'Opex carry-in', 'Notes']);
+    data.addRow([
+      'RO-2028-001',
+      'Leased lines 2028',
+      'Connectivity',
+      'Head of IT',
+      200_000_000,
+      40_000_000,
+      'Existing contract.',
+    ]);
+    const result = await parsePlanImport({
+      dataSet: 'recurring-ops',
+      bytes: new Uint8Array(await workbook.xlsx.writeBuffer()),
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.rows[0]?.values).toEqual({
+        code: 'RO-2028-001',
+        name: 'Leased lines 2028',
+        category: 'Connectivity',
+        owner: 'Head of IT',
+        opexBudget: 200_000_000,
+        carryInOpex: 40_000_000,
+        notes: 'Existing contract.',
+      });
+    }
+  });
+
   it('reports a workbook without a Data sheet', async () => {
     const workbook = new ExcelJS.Workbook();
     workbook.addWorksheet('Sheet1').addRow(['Code']);

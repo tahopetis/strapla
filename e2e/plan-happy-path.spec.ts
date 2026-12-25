@@ -1,7 +1,9 @@
+import { randomBytes } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import ExcelJS from 'exceljs';
 import { assertEmptyStates } from './support/empty-states';
 import { withSql } from './support/db';
+import { rp } from './support/money';
 import { openDialog, rowByText, rowCell } from './support/dialogs';
 import { activatePlan } from './support/plan-views';
 
@@ -509,15 +511,28 @@ test('builds and reconciles the FY2027 plan end to end @t1', async ({ page }) =>
   // the first in-app year, which is FY2027 here. The workbook is built with the
   // same declared columns the CSV template carries, so the upload, the Excel
   // parser and the one-transaction load are all exercised.
-  const importXlsx = async (label: string, rows: string[][]): Promise<void> => {
+  const importXlsx = async (
+    label: string,
+    rows: string[][],
+    options: { overOneMegabyte?: boolean } = {},
+  ): Promise<void> => {
     const workbook = new ExcelJS.Workbook();
     const sheet = workbook.addWorksheet('Data');
     for (const row of rows) sheet.addRow(row);
+    if (options.overOneMegabyte) {
+      // The workbook itself must stay tiny; an unrelated sheet carries random
+      // text so the upload is larger than Next's old 1 MB action body limit.
+      const padding = workbook.addWorksheet('Padding');
+      for (let index = 0; index < 60; index += 1) {
+        padding.addRow([randomBytes(24_000).toString('base64')]);
+      }
+    }
     const payload = Buffer.from(await workbook.xlsx.writeBuffer());
+    if (options.overOneMegabyte) expect(payload.length).toBeGreaterThan(1_000_000);
     await page.goto('/plan/opening-balances/import');
     await page.locator('select[name="dataSet"]').selectOption({ label });
     await page.locator('input[name="file"]').setInputFiles({
-      name: 'strategic-initiatives.xlsx',
+      name: `${label.toLowerCase().replace(/\s+/g, '-')}.xlsx`,
       mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       buffer: payload,
     });
@@ -527,6 +542,19 @@ test('builds and reconciles the FY2027 plan end to end @t1', async ({ page }) =>
     await page.getByRole('button', { name: 'Validate and load' }).click();
     await expect(page.getByText(/Imported \d+ .*record\(s\) from/)).toBeVisible();
   };
+
+  // A client-side cap refuses an over-10 MB file inline, before it is posted.
+  await page.goto('/plan/opening-balances/import');
+  await page.locator('select[name="dataSet"]').selectOption({ label: 'Strategic initiatives' });
+  await page.locator('input[name="file"]').setInputFiles({
+    name: 'too-large.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.alloc(10 * 1024 * 1024 + 1),
+  });
+  await expect(
+    page.getByText('The file is larger than 10 MB. Choose a smaller file.'),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Validate file' })).toBeDisabled();
 
   await importXlsx('Strategic initiatives', [
     [
@@ -562,13 +590,33 @@ test('builds and reconciles the FY2027 plan end to end @t1', async ({ page }) =>
       '5000000',
       '',
     ],
-  ]);
+  ], { overOneMegabyte: true });
   await importDataSet('Annual programs', 'e2e/fixtures/opening-import/annual-programs.csv');
 
   // W8a timing: the 25-project workbook validated and loaded end to end.
   const openingImportStartedAt = performance.now();
   await importDataSet('Projects', 'e2e/fixtures/opening-import/projects-25.csv');
   endTiming('opening-import', openingImportStartedAt);
+  await importXlsx('Recurring ops', [
+    ['Code', 'Name', 'Category', 'Owner', 'Opex budget', 'Opex carry-in', 'Notes'],
+    [
+      'RO-2027-901',
+      'Imported leased line',
+      'Connectivity',
+      'Head of Importing',
+      '150000000',
+      '10000000',
+      'Exercise the opening import.',
+    ],
+  ]);
+
+  await page.goto('/plan/annual');
+  await page.locator('tbody tr', { hasText: 'FY2027' }).getByRole('link', { name: 'Open' }).click();
+  const importedRecurring = page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: 'RO-2027-901 · Imported leased line' }) });
+  await expect(importedRecurring).toContainText('Connectivity');
+  await expect(importedRecurring).toContainText(rp(150_000_000));
 
   // W9: the owner-added columns landed on the imported record, in its audit
   // snapshot and in the panel that reads custom_field_values.

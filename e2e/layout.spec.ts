@@ -84,6 +84,39 @@ for (const { width, height } of DESKTOP_VIEWPORTS) {
       await expect(dialog).toBeHidden();
     });
 
+    // Fields in a row share one label track and one control track, so a label
+    // wrapping to a second line cannot push its input below its neighbours.
+    test(`aligns the inputs in each Add initiative row at ${width}x${height}`, async ({ page }) => {
+      await page.goto('/plan/strategic');
+      const dialog = await openDialog(
+        page,
+        page.getByRole('button', { name: 'Add initiative', exact: true }),
+        'Add initiative',
+      );
+      const form = dialog.locator('form');
+
+      const rows = [
+        ['code', 'name', 'owner'],
+        ['envelopeCapex', 'envelopeOpex', 'priorCapex'],
+        ['priorOpex', 'notes'],
+      ];
+      for (const names of rows) {
+        const tops: number[] = [];
+        for (const name of names) {
+          const box = await form.locator(`[name="${name}"]`).boundingBox();
+          expect(box, `${name} has no bounding box`).not.toBeNull();
+          tops.push(box!.y);
+        }
+        expect(
+          Math.max(...tops) - Math.min(...tops),
+          `${names.join(', ')} inputs are not aligned: ${tops.map((top) => Math.round(top)).join(', ')}`,
+        ).toBeLessThanOrEqual(2);
+      }
+
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+    });
+
     test(`does not scroll the page sideways at ${width}x${height}`, async ({ page }) => {
       for (const route of DENSE_ROUTES) {
         await page.goto(route);

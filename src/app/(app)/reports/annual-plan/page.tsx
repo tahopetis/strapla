@@ -258,6 +258,7 @@ export default async function AnnualPlanReportPage({
               <thead>
                 <tr>
                   <th className={th}>FY</th>
+                  <th className={th}>Code</th>
                   <th className={th}>Item</th>
                   <th className={th}>Category</th>
                   <th className={th}>Opex budget</th>
@@ -272,8 +273,9 @@ export default async function AnnualPlanReportPage({
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {recurringRows.map((row) => (
-                  <tr key={`${row.fiscalYear}-${row.name}`}>
+                  <tr key={row.itemId}>
                     <td className="py-3 pr-4 whitespace-nowrap">{row.fiscalYear}</td>
+                    <td className="py-3 pr-4 font-mono text-xs whitespace-nowrap">{row.code}</td>
                     <td className="py-3 pr-4 font-medium">
                       {row.name}
                       {row.corrected ? (
@@ -314,7 +316,7 @@ export default async function AnnualPlanReportPage({
               </tbody>
               <tfoot className="border-t-2 border-slate-300 font-medium">
                 <tr>
-                  <td className="py-3 pr-4" colSpan={3}>
+                  <td className="py-3 pr-4" colSpan={4}>
                     Total
                   </td>
                   <td className="py-3 pr-4 whitespace-nowrap">

@@ -79,7 +79,7 @@ test('the closed FY2027 annual plan keeps its write surface hidden until a corre
   await expect(page.getByText('PRG-2027-001 · Workplace Modernisation 2027')).toBeVisible();
   await expect(page.getByText('Leased lines 2027')).toBeVisible();
   const programRow = rowByText(page, 'PRG-2027-001 · Workplace Modernisation 2027');
-  const itemCard = cardByHeading(page, 'Leased lines 2027');
+  const itemCard = cardByHeading(page, 'RO-2027-001 · Leased lines 2027');
   await expect(programRow.getByRole('button', { name: 'Correct record' })).toBeVisible();
   await expect(itemCard.getByRole('button', { name: 'Correct record' })).toBeVisible();
 
@@ -190,12 +190,14 @@ test('the closed FY2027 recurring ops item is correctable while its execution st
 }) => {
   await openAnnualPlan(page, CLOSED_YEAR);
   await expect(page.getByText(CLOSED_PLAN_NOTICE)).toBeVisible();
-  const itemCard = cardByHeading(page, 'Leased lines 2027');
+  const itemCard = cardByHeading(page, 'RO-2027-001 · Leased lines 2027');
   await expect(itemCard.getByRole('button', { name: 'Correct record' })).toBeVisible();
   await expect(itemCard.locator('form')).toHaveCount(0);
 
   await itemCard.getByRole('link', { name: 'Open commitments & spend' }).click();
-  await expect(page.getByRole('heading', { name: `FY${CLOSED_YEAR} · Leased lines 2027` })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: `FY${CLOSED_YEAR} · RO-2027-001 · Leased lines 2027` }),
+  ).toBeVisible();
 
   await expect(page.locator('main form')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Add commitment' })).toHaveCount(0);
@@ -266,7 +268,7 @@ test('refuses a recurring-ops void in a closed year on the server (#97) @t2', as
 }) => {
   await openAnnualPlan(page, CLOSED_YEAR);
   await expect(page.getByText(CLOSED_PLAN_NOTICE)).toBeVisible();
-  const itemCard = cardByHeading(page, 'Leased lines 2027');
+  const itemCard = cardByHeading(page, 'RO-2027-001 · Leased lines 2027');
   await expect(itemCard.getByRole('button', { name: 'Correct record' })).toBeVisible();
   await expect(itemCard.getByRole('button', { name: 'Void item' })).toHaveCount(0);
   await expect(page.locator('main form')).toHaveCount(0);

@@ -368,6 +368,7 @@ function itemRow(overrides: Record<string, unknown> = {}) {
   return {
     id: ITEM_ID,
     annualPlanId: ANNUAL_PLAN_ID,
+    code: 'RO-2027-001',
     name: 'Leased lines 2027',
     categoryId: null,
     owner: null,
@@ -393,6 +394,7 @@ function itemContext(status: PlanStatus, options: { voidedAt?: Date } = {}) {
 function itemForm(overrides: Record<string, string> = {}): FormData {
   return formData({
     id: ITEM_ID,
+    code: 'RO-2027-001',
     name: 'Leased lines 2027',
     categoryId: '',
     owner: '',
@@ -782,6 +784,7 @@ describe('updateRecurringOpsAction closed-year correction', () => {
     // A recurring ops item's carry-in is an in-place input (ADR-0006 §7), so
     // ADR-0007 §2 corrects it with the opex budget in the same update.
     expect(payload).toMatchObject({
+      code: 'RO-2027-001',
       opexBudget: 250_000_000,
       carryInOpex: 75_000_000,
     });

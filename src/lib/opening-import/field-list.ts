@@ -5,8 +5,9 @@
  * parser: the CSV/XLSX headers, the type of every column, which columns are
  * required, the description shown to the owner, and the example row.
  *
- * The three data sets are the three opening edit surfaces (docs/OPENING-BALANCE-LOAD.md):
- * strategic initiatives, annual programs and projects. Project year allocation
+ * The four data sets are the opening edit surfaces plus the annual plan's recurring ops
+ * items (docs/OPENING-BALANCE-LOAD.md): strategic initiatives, annual programs, projects
+ * and recurring ops. Project year allocation
  * carry-in is deliberately **not** part of the project data set: it is stored per
  * project *per fiscal year* on `project_year_allocations` (ADR-0003 §2), so it is a
  * separate opening figure entered with the allocation. It is not one of these three
@@ -20,9 +21,14 @@
  * app-owned columns and never participate in money, remaining or flags (G1/G2/G5/G6).
  */
 
+import { RECURRING_OPS_FIELDS } from '../import/recurring-ops-fields.ts';
 import { OWNER_COLUMNS } from './owner-columns.ts';
 
-export type OpeningDataSetId = 'strategic-initiatives' | 'annual-programs' | 'projects';
+export type OpeningDataSetId =
+  | 'strategic-initiatives'
+  | 'annual-programs'
+  | 'projects'
+  | 'recurring-ops';
 
 export type OpeningFieldType = 'text' | 'number' | 'date';
 
@@ -418,6 +424,13 @@ export const OPENING_DATA_SETS: Record<OpeningDataSetId, OpeningDataSet> = {
     description:
       'Projects with their full-life procurement figures, opening balances and ijin prinsip record.',
     fields: PROJECT_FIELDS,
+  },
+  'recurring-ops': {
+    id: 'recurring-ops',
+    title: 'Recurring ops',
+    description:
+      'Recurring ops items (opex-only annual budget items) with their code, category, owner, opex budget and carry-in.',
+    fields: RECURRING_OPS_FIELDS,
   },
 };
 

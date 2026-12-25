@@ -31,6 +31,7 @@ describe('plan data sets', () => {
       'annual-programs',
       'projects',
       'project-year-allocations',
+      'recurring-ops',
     ]);
     expect(PLAN_IMPORT_DATA_SETS['strategic-initiatives'].title).toBe('Strategic initiatives');
     expect(PLAN_IMPORT_DATA_SETS['annual-programs'].title).toBe('Annual programs');
@@ -38,11 +39,13 @@ describe('plan data sets', () => {
     expect(PLAN_IMPORT_DATA_SETS['project-year-allocations'].title).toBe(
       'Project year allocations',
     );
+    expect(PLAN_IMPORT_DATA_SETS['recurring-ops'].title).toBe('Recurring ops');
 
     expect(PLAN_IMPORT_DATA_SETS['strategic-initiatives'].scope).toBe('strategic-plan');
     expect(PLAN_IMPORT_DATA_SETS['annual-programs'].scope).toBe('annual-plan');
     expect(PLAN_IMPORT_DATA_SETS.projects.scope).toBe('annual-plan');
     expect(PLAN_IMPORT_DATA_SETS['project-year-allocations'].scope).toBe('annual-plan');
+    expect(PLAN_IMPORT_DATA_SETS['recurring-ops'].scope).toBe('annual-plan');
     expect(planImportScopeFor('strategic-initiatives')).toBe('strategic-plan');
     expect(planImportScopeFor('projects')).toBe('annual-plan');
   });
@@ -56,6 +59,7 @@ describe('plan data sets', () => {
     expect(PLAN_IMPORT_DATA_SETS['project-year-allocations'].parent).toBe(
       'derived-annual-program',
     );
+    expect(PLAN_IMPORT_DATA_SETS['recurring-ops'].parent).toBe('none');
   });
 
   it('keeps the annual plan sets in dependency order', () => {
@@ -63,12 +67,14 @@ describe('plan data sets', () => {
       'annual-programs',
       'projects',
       'project-year-allocations',
+      'recurring-ops',
     ]);
     expect(isPlanImportDataSetId('strategic-initiatives')).toBe(true);
     expect(isPlanImportDataSetId('projects')).toBe(true);
     expect(isPlanImportDataSetId('allocations')).toBe(false);
     expect(isPlanAnnualImportDataSetId('strategic-initiatives')).toBe(false);
     expect(isPlanAnnualImportDataSetId('annual-programs')).toBe(true);
+    expect(isPlanAnnualImportDataSetId('recurring-ops')).toBe(true);
   });
 
   it('labels each parent choice for the wiring table', () => {
@@ -126,6 +132,15 @@ describe('plan data sets', () => {
       'allocationOpex',
       'notes',
     ]);
+    expect(names('recurring-ops')).toEqual([
+      'code',
+      'name',
+      'category',
+      'owner',
+      'opexBudget',
+      'carryInOpex',
+      'notes',
+    ]);
   });
 
   it('requires the identifying, year and budget columns and leaves metadata optional', () => {
@@ -153,6 +168,7 @@ describe('plan data sets', () => {
       'allocationCapex',
       'allocationOpex',
     ]);
+    expect(required(fields('recurring-ops'))).toEqual(['code', 'name', 'opexBudget']);
   });
 
   it('drops the parent-code columns and carries only a free-text hint', () => {
@@ -190,10 +206,13 @@ describe('plan data sets', () => {
       expect(declared).not.toContain('openingCommitted');
       expect(declared).not.toContain('openingSpent');
       expect(declared).not.toContain('carryInCapex');
-      expect(declared).not.toContain('carryInOpex');
+      if (id !== 'recurring-ops') expect(declared).not.toContain('carryInOpex');
       expect(declared).not.toContain('priorCapex');
       expect(declared).not.toContain('priorOpex');
     }
+    // A recurring ops item's carry-in is an in-place input outside the ledger
+    // (ADR-0006 §7), so it is a typed column on the recurring data set.
+    expect(names('recurring-ops')).toContain('carryInOpex');
   });
 
   it('validates fiscal years with the integer rule, never the money rule', () => {
@@ -246,6 +265,7 @@ describe('owner-added columns', () => {
     expect(PLAN_OWNER_COLUMNS['strategic-initiatives']).toEqual([]);
     expect(PLAN_OWNER_COLUMNS['annual-programs']).toEqual([]);
     expect(PLAN_OWNER_COLUMNS['project-year-allocations']).toEqual([]);
+    expect(PLAN_OWNER_COLUMNS['recurring-ops']).toEqual([]);
   });
 
   it('merges a typed owner column into the declared field list', () => {

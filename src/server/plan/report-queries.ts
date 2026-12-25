@@ -298,6 +298,7 @@ export interface AnnualPlanRecurringOpsRow {
   /** Record id, used to attach custom-field values (#46). */
   itemId: string;
   fiscalYear: number;
+  code: string;
   name: string;
   categoryName: string | null;
   /** True when the item was itself corrected after its fiscal year closed (#108). */
@@ -448,6 +449,7 @@ export async function getAnnualPlanReport(planId: string): Promise<AnnualPlanRep
   const recurringRows = await db
     .select({
       fiscalYear: annualPlans.fiscalYear,
+      code: recurringOpsItems.code,
       name: recurringOpsItems.name,
       categoryName: spendCategories.name,
       opexBudget: recurringOpsItems.opexBudget,
@@ -466,6 +468,7 @@ export async function getAnnualPlanReport(planId: string): Promise<AnnualPlanRep
     return {
       itemId: row.itemId,
       fiscalYear: row.fiscalYear,
+      code: row.code,
       name: row.name,
       categoryName: row.categoryName,
       corrected: markers.recurringItems.has(row.itemId),

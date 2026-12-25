@@ -55,17 +55,17 @@ below. The code lives in `src/lib/opening-import/` so the CSV/XLSX file I/O stay
 framework-free `src/domain/` layer; the wizard's server actions live in `src/server/plan/`.
 
 The same framework now powers the recurring **plan-data import** as well: a new draft fiscal year's
-annual programs, new projects and project year allocations are built from generated CSV/XLSX
-templates, validated first and loaded in one transaction with one audit entry per record and the
+annual programs, new projects, project year allocations and recurring ops items are built from
+generated CSV/XLSX templates, validated first and loaded in one transaction with one audit entry per record and the
 entity's active custom-field columns. The shared CSV/XLSX core lives in `src/lib/import/`; the opening
 data sets stay in `src/lib/opening-import/field-list.ts` and the plan data sets in
 `src/lib/plan-import/field-list.ts`. This workplan remains the **one-time first-year cut-over**: it is
 the only import with opening figures, control totals and the sign-off. The recurring import has no
 opening columns and no sign-off; the user guide describes it in §3.8.
 
-### The three data sets
+### The four data sets
 
-The import covers the three opening edit surfaces. The declared field list in
+The import covers the opening edit surfaces plus the annual plan's recurring ops items. The declared field list in
 `src/lib/opening-import/field-list.ts` is the single source of truth for both the template and the
 parser: it declares each column's header, type, required flag and description.
 
@@ -74,14 +74,15 @@ parser: it declares each column's header, type, required flag and description.
 | `strategic-initiatives` | Code, name, owner, objective, capex/opex envelope, notes | Prior program budget consumed — capex, prior program budget consumed — opex |
 | `annual-programs` | Code, name, SI code, continuation link, capex/opex budgets, notes | Capex carry-in, opex carry-in |
 | `projects` | Code, name, originating program, external reference, owner, description, fiscal years, full-life allocated/submitted/final prices, ijin prinsip record | Opening allocated, opening open commitments, opening actual spend |
+| `recurring-ops` | Code, name, category, owner, opex budget, notes | Opex carry-in |
 
 **Allocation carry-in is not part of `projects`; it is a separate opening figure, not one of these
-three data sets.** It is stored per project *per fiscal year* on `project_year_allocations`
+four data sets.** It is stored per project *per fiscal year* on `project_year_allocations`
 (`allocation + carry-in − open commitments − spend`, ADR-0003 §2 and the “Opening balances” table in
 `data-model.md`). A project row is one whole-life
 record, so folding a per-year figure into it would blur the project-versus-annual-money distinction.
 The app enters allocation carry-in when the annual allocation is created (load order step 6), and
-that remains the manual path: the wizard imports the three data sets above and does not add an
+that remains the manual path: the wizard imports the four data sets above and does not add an
 allocation level. The data sets therefore stop at the project columns.
 
 ### Owner-added columns
@@ -89,8 +90,8 @@ allocation level. The data sets therefore stop at the project columns.
 App-owned columns are fixed by the declared field list in
 `src/lib/opening-import/field-list.ts`. Owner-added columns are the administrator-defined
 **custom fields** (Administration → Custom fields, #46): the runtime template and parser read the
-registry's active fields for the data set's entity — strategic initiative, annual program or
-project — and append them after the app-owned columns. The administrator's display name is the
+registry's active fields for the data set's entity — strategic initiative, annual program,
+project or recurring ops item — and append them after the app-owned columns. The administrator's display name is the
 column header (suffixed with ` (custom field)` when it repeats an app-owned header), the registry's
 stable `key` is the parsed value's identifier (suffixed only if it repeats an app-owned field name),
 and the registry id keys the stored value, so renaming a field later never detaches the values

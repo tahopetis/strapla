@@ -14,15 +14,30 @@ const mocks = vi.hoisted(() => ({
   redirect: vi.fn(),
   getDb: vi.fn(),
   recordAudit: vi.fn(),
+  readCustomFieldPayloadState: vi.fn(),
+  readCustomFieldValues: vi.fn(),
+  saveCustomFieldValues: vi.fn(),
 }));
 
 vi.mock('next/navigation', () => ({ redirect: mocks.redirect }));
 vi.mock('@/server/auth/session', () => ({ requireUser: mocks.requireUser }));
 vi.mock('@/db/client', () => ({ getDb: mocks.getDb }));
 vi.mock('@/server/audit', () => ({ recordAudit: mocks.recordAudit }));
+vi.mock('@/server/custom-fields/form', () => ({
+  readCustomFieldPayloadState: mocks.readCustomFieldPayloadState,
+}));
+vi.mock('@/server/custom-fields/data', () => ({
+  readCustomFieldValues: mocks.readCustomFieldValues,
+  saveCustomFieldValues: mocks.saveCustomFieldValues,
+}));
 
+import { recurringOpsItems } from '@/db/schema';
 import type { FormState } from '@/lib/form-state';
-import { voidRecurringOpsAction } from './recurring-actions';
+import {
+  createRecurringOpsAction,
+  updateRecurringOpsAction,
+  voidRecurringOpsAction,
+} from './recurring-actions';
 
 const INITIAL: FormState = { status: 'idle', attempt: 0 };
 const ANNUAL_PLAN_ID = '11111111-1111-4111-8111-111111111111';
@@ -37,6 +52,7 @@ function itemContext(annualPlanStatus: 'active' | 'closed') {
     item: {
       id: ITEM_ID,
       annualPlanId: ANNUAL_PLAN_ID,
+      code: 'RO-2027-001',
       name: 'Leased lines 2027',
       categoryId: null,
       owner: null,
@@ -55,6 +71,7 @@ function voidedItem() {
   return {
     id: ITEM_ID,
     annualPlanId: ANNUAL_PLAN_ID,
+    code: 'RO-2027-001',
     name: 'Leased lines 2027',
     categoryId: null,
     owner: null,
@@ -121,6 +138,9 @@ beforeEach(() => {
     name: 'Owner',
   });
   mocks.recordAudit.mockResolvedValue(undefined);
+  mocks.readCustomFieldPayloadState.mockResolvedValue({ fields: [], values: {}, errors: {} });
+  mocks.readCustomFieldValues.mockResolvedValue({});
+  mocks.saveCustomFieldValues.mockResolvedValue(undefined);
   // A real redirect throws; the action never returns after `finishWith`.
   mocks.redirect.mockImplementation(() => {
     throw new Error('NEXT_REDIRECT');
@@ -175,5 +195,128 @@ describe('voidRecurringOpsAction closed-year guard', () => {
     expect(mocks.redirect).toHaveBeenCalledWith(
       expect.stringContaining(`/plan/annual/${ANNUAL_PLAN_ID}`),
     );
+  });
+});
+
+
+function createForm(overrides: Record<string, string> = {}): FormData {
+  const values: Record<string, string> = {
+    annualPlanId: ANNUAL_PLAN_ID,
+    code: 'RO-2027-002',
+    name: 'Leased lines 2027',
+    categoryId: '',
+    owner: '',
+    opexBudget: '250000000',
+    carryInOpex: '',
+    notes: '',
+    ...overrides,
+  };
+  const form = new FormData();
+  for (const [key, value] of Object.entries(values)) form.set(key, value);
+  return form;
+}
+
+function updateForm(overrides: Record<string, string> = {}): FormData {
+  const values: Record<string, string> = {
+    id: ITEM_ID,
+    code: 'RO-2027-001',
+    name: 'Leased lines 2027 (revised)',
+    categoryId: '',
+    owner: '',
+    opexBudget: '250000000',
+    carryInOpex: '0',
+    notes: '',
+    reason: 'Correct the code.',
+    ...overrides,
+  };
+  const form = new FormData();
+  for (const [key, value] of Object.entries(values)) form.set(key, value);
+  return form;
+}
+
+function activePlanContext() {
+  return {
+    annualPlan: { id: ANNUAL_PLAN_ID, fiscalYear: FISCAL_YEAR, status: 'active' },
+    strategicPlan: { status: 'active' },
+  };
+}
+
+describe('recurring ops code uniqueness', () => {
+  it('refuses creating an item whose code is already used in the annual plan', async () => {
+    const db = database([activePlanContext()]);
+    const tx = { select: vi.fn().mockReturnValue(queryChain([{ id: 'other-item' }])) };
+    db.transaction.mockImplementation(
+      async (callback: (executor: typeof tx) => Promise<void>) => callback(tx),
+    );
+    mocks.getDb.mockReturnValue(db);
+
+    const state = await createRecurringOpsAction(INITIAL, createForm());
+
+    expect(state.status).toBe('error');
+    expect(state.message).toBe(
+      `Recurring ops code RO-2027-002 is already used in FY${FISCAL_YEAR}.`,
+    );
+    expect(tx).not.toHaveProperty('insert');
+    expect(mocks.redirect).not.toHaveBeenCalled();
+  });
+
+  it('creates the item with its code and records the code in the audit snapshot', async () => {
+    const db = database([activePlanContext()]);
+    const insert = vi.fn().mockReturnValue({
+      values: vi.fn().mockReturnValue({
+        returning: vi.fn().mockResolvedValue([
+          {
+            ...itemContext('active').item,
+            code: 'RO-2027-002',
+            name: 'New leased line',
+            opexBudget: 250_000_000,
+            carryInOpex: 0,
+          },
+        ]),
+      }),
+    });
+    const tx = {
+      select: vi.fn().mockReturnValue(queryChain([])),
+      insert,
+    };
+    db.transaction.mockImplementation(
+      async (callback: (executor: typeof tx) => Promise<void>) => callback(tx),
+    );
+    mocks.getDb.mockReturnValue(db);
+
+    await expect(
+      createRecurringOpsAction(INITIAL, createForm({ code: 'RO-2027-002', name: 'New leased line' })),
+    ).rejects.toThrow('NEXT_REDIRECT');
+
+    expect(insert).toHaveBeenCalledWith(recurringOpsItems);
+    expect(insert.mock.results[0]?.value.values).toHaveBeenCalledWith(
+      expect.objectContaining({ code: 'RO-2027-002', createdBy: 'user-1', updatedBy: 'user-1' }),
+    );
+    expect(mocks.recordAudit).toHaveBeenCalledWith(
+      tx,
+      expect.objectContaining({
+        action: 'create',
+        entityType: 'recurring_ops_item',
+        after: expect.objectContaining({ code: 'RO-2027-002', name: 'New leased line' }),
+      }),
+    );
+  });
+
+  it('refuses updating an item to a code used by another item in the plan', async () => {
+    const db = database([itemContext('active')]);
+    const tx = { select: vi.fn().mockReturnValue(queryChain([{ id: 'other-item' }])) };
+    db.transaction.mockImplementation(
+      async (callback: (executor: typeof tx) => Promise<void>) => callback(tx),
+    );
+    mocks.getDb.mockReturnValue(db);
+
+    const state = await updateRecurringOpsAction(INITIAL, updateForm({ code: 'RO-2027-002' }));
+
+    expect(state.status).toBe('error');
+    expect(state.message).toBe(
+      `Recurring ops code RO-2027-002 is already used in FY${FISCAL_YEAR}.`,
+    );
+    expect(tx).not.toHaveProperty('update');
+    expect(mocks.redirect).not.toHaveBeenCalled();
   });
 });
