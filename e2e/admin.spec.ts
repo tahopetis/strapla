@@ -363,6 +363,8 @@ test('administers the spend-category list through create, rename, reorder, deact
   expect(pickerOrder.indexOf(TRAVEL)).toBeGreaterThan(pickerOrder.indexOf(MEALS));
 
   // A record that references the category is what the usage line counts below.
+  const suggestedCode = await recurringForm.locator('input[name="code"]').inputValue();
+  expect(suggestedCode).toMatch(/^RO-2028-\d{3}$/);
   await recurringForm.locator('input[name="name"]').fill('E2E category item');
   await recurringForm.locator('select[name="categoryId"]').selectOption({ label: TRAVEL });
   await recurringForm.locator('input[name="opexBudget"]').fill('1000000');
@@ -370,7 +372,9 @@ test('administers the spend-category list through create, rename, reorder, deact
   await expect(page.getByRole('status')).toContainText(
     'Recurring ops item “E2E category item” created.',
   );
-  await expect(page.getByRole('heading', { name: 'E2E category item', exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: `${suggestedCode} · E2E category item`, exact: true }),
+  ).toBeVisible();
 
   // --------------------------------- usage, deactivation, hidden from the picker
   await page.goto('/admin/spend-categories');
