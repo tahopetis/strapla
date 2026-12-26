@@ -178,6 +178,8 @@ test('audits the three correction types as corrections, never as updates @t2', a
     .getByRole('link', { name: 'Open' })
     .click();
   await expect(
-    cardByHeading(page, RECURRING_ITEM).getByText(CORRECTED_AFTER_CLOSE, { exact: true }),
+    cardByHeading(page, `RO-2027-001 · ${RECURRING_ITEM}`).getByText(CORRECTED_AFTER_CLOSE, {
+      exact: true,
+    }),
   ).toBeVisible();
 });
