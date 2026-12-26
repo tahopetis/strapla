@@ -56,5 +56,9 @@ jobs:
           build-args: |
             STRAPLA_VERSION=${{ github.ref_type == 'tag' && github.ref_name || 'main' }}
             STRAPLA_COMMIT=${{ github.sha }}
+          # Rebuild the base stage on every build: its apk upgrade layer must
+          # resolve Alpine's current packages instead of reusing a cached layer
+          # that can still ship an old busybox flagged by the image scan.
+          no-cache-filters: base
           cache-from: type=gha
           cache-to: type=gha,mode=max

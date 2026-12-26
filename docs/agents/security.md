@@ -103,6 +103,11 @@ it is fixed — a waiver silences the gate, never the record. (The file is delib
 Trivy stops honouring an entry after `expired_at`, so the gate returns by itself. No wildcard ids, no
 broad ignore files, and never `ignore-unfixed: true` as a way to go green.
 
+The `docker` and `image-scan` workflows rebuild the Dockerfile `base` stage without cache
+(`no-cache-filters: base`), so its `apk upgrade` resolves Alpine's current packages on every build
+instead of reusing a cached layer that still carries an old busybox. Without that, a newly published
+Alpine advisory fails the post-merge scan of an image built from a stale layer.
+
 The gate is proven, not assumed: a manual run with
 `image_ref=ghcr.io/tahopetis/strapla:sha-fadc98d` (a deliberately pre-fix image) fails on its 6 HIGH
 findings, while the current image passes.

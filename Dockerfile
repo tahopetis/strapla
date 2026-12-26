@@ -17,7 +17,9 @@ FROM node:26-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6
 # name, so the change is auditable and becomes a no-op once the base catches up.
 # Named, not version-pinned: Alpine drops superseded releases from the branch
 # repository, so an exact-version pin would fail the next build; the image scan
-# re-verifies the resolved versions on every PR and publish.
+# re-verifies the resolved versions on every PR and publish. The docker and
+# image-scan workflows rebuild this stage without cache (`no-cache-filters:
+# base`), otherwise a cached layer keeps shipping the old package versions.
 RUN apk upgrade --no-cache libcrypto3 libssl3 zlib busybox busybox-binsh ssl_client \
  && apk add --no-cache libc6-compat
 WORKDIR /app
