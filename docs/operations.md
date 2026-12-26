@@ -1,10 +1,10 @@
 # Operations
 
-How Strapla is deployed, upgraded, backed up and restored. Keep this file current as the host decision is made. The release go-live sequence is in [GO-LIVE-CHECKLIST.md](GO-LIVE-CHECKLIST.md), the current release is described in [RELEASE-NOTES-0.8.1.md](RELEASE-NOTES-0.8.1.md), and the version/tag policy is in [VERSIONING.md](VERSIONING.md).
+How Strapla is deployed, upgraded, backed up and restored. Keep this file current as the host decision is made. The release go-live sequence is in [GO-LIVE-CHECKLIST.md](GO-LIVE-CHECKLIST.md), the current release is described in [RELEASE-NOTES-0.9.0.md](RELEASE-NOTES-0.9.0.md), and the version/tag policy is in [VERSIONING.md](VERSIONING.md).
 
 ## Images, versions and updates
 
-- Strapla follows [Semantic Versioning](https://semver.org/): releases are tagged `vMAJOR.MINOR.PATCH`, and the current release is **v0.5.0** (beta).
+- Strapla follows [Semantic Versioning](https://semver.org/): releases are tagged `vMAJOR.MINOR.PATCH`, and the current release is **v0.9.0** (beta).
 - GitHub Actions publishes `ghcr.io/tahopetis/strapla` on every push to `main`: `latest`, `sha-<commit>`.
 - Release tags `v*` publish the SemVer image tags: `v0.5.0` → `0.5.0` and `0.5`. The legacy calendar tag `v2026.12.0` is still available as `2026.12.0` / `2026.12`.
 - `latest` follows the `main` branch, so it is not necessarily the newest release. Pin `STRAPLA_TAG` to a release or `sha-` tag in production.
@@ -17,7 +17,7 @@ docker compose up -d --force-recreate app
 docker compose ps            # app should become healthy
 ```
 
-- Pin a release with `STRAPLA_TAG=0.5.0` in `.env` (default is `latest`).
+- Pin a release with `STRAPLA_TAG=0.9.0` in `.env` (default is `latest`).
 - Pulling needs no credentials: the GHCR package is public (`ghcr.io/tahopetis/strapla`).
 - `docker compose build app` remains available for local development; it tags the local image with
   `STRAPLA_TAG` and bakes `STRAPLA_VERSION`/`STRAPLA_COMMIT` from the build args.
@@ -39,8 +39,8 @@ Multi-arch images are published to public GHCR by the `docker` workflow:
 
 ```
 ghcr.io/tahopetis/strapla:latest            # latest main
-ghcr.io/tahopetis/strapla:0.5.0             # the v0.5.0 release
-ghcr.io/tahopetis/strapla:0.5               # the v0.5.x line
+ghcr.io/tahopetis/strapla:0.9.0             # the v0.9.0 release
+ghcr.io/tahopetis/strapla:0.9               # the v0.9.x line
 ghcr.io/tahopetis/strapla:sha-<shortsha>    # immutable per commit
 ```
 
@@ -98,6 +98,15 @@ The backup/restore procedure was drilled on 2026-10-25 and the evidence is recor
 3. Verify `/healthz` and sign in; the header shows the new version.
 
 Migrations are forward-only; take a backup before each upgrade.
+
+### Upgrading to v0.9.0: recurring ops codes
+
+Migration `0016_married_saracen` adds the required `code` column to `recurring_ops_items`, backfills
+existing rows deterministically as `RO-<FY>-<NNN>` in creation order, and adds the unique
+`(annual_plan_id, code)` index. It runs automatically on container start and needs no manual SQL.
+Take a backup first, as with every upgrade. Existing recurring ops items remain editable and keep
+their ids, commitments and spend; voided items keep their code. The new **Recurring ops** data set
+is available in both import wizards, and its template columns are listed in §3.8 of the user guide.
 
 ### Upgrading from v0.5.0: the per-component SI envelope
 

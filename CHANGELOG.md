@@ -13,7 +13,7 @@ releases. `2026.12.0` is the baseline for this file; no 0.1.0 was ever released,
 kept for it. **0.6.0 was never released:** the 0.5.0 successor took the 0.7.0 number, and no 0.6.0
 build or tag was ever published.
 
-## [Unreleased]
+## [0.9.0] - 2026-12-26
 
 ### Added
 
@@ -50,6 +50,32 @@ build or tag was ever published.
   10 MB instead of submitting it.
 - The foundation E2E uploads a valid XLSX larger than 1 MB through the production build and checks
   the over-10 MB inline refusal.
+
+### Changed
+
+**Dependencies refreshed** (#154, #159)
+
+- `next` and `eslint-config-next` 16.5.0 → 16.5.3, `postgres` 4.2.0 → 4.3.0,
+  `@playwright/test` 1.65.2 → 1.66.0, `@types/node` 26.6.11 → 26.6.12, `@types/react`
+  19.3.3 → 19.3.4 and `postcss` 8.5.34 → 8.5.35. The full regression was run against this tree.
+- `vite` (vitest's peer) is pinned to 8.4.4 and `semver` to 6.3.2 / 7.8.6 through
+  `pnpm-workspace.yaml` overrides, clearing CVE-2026-140097 and CVE-2026-137201 from the lockfile.
+
+### Security
+
+**Container base packages are refreshed on every build** (#161)
+
+- The published image reused a cached `apk upgrade` layer that still carried busybox 1.37.0-r32
+  (CVE-2026-124747, CVE-2026-38754). The docker and image-scan workflows now rebuild the `base`
+  stage without cache (`no-cache-filters: base`), so the post-publish image scan resolves the
+  current Alpine packages and passes.
+
+### Tests
+
+**Regression selector cleanup** (#160)
+
+- Two E2E heading assertions were updated to the recurring-ops code prefix; the full regression
+  (`tier=all`) is green again.
 
 ## [0.8.1] - 2026-12-14
 
