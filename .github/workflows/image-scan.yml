@@ -97,6 +97,9 @@ jobs:
           push: false
           # Same value the scan resolves: one place names the tag.
           tags: ${{ steps.image.outputs.ref }}
+          # Rebuild the base stage so the apk upgrade layer resolves current
+          # Alpine packages instead of a stale cached layer.
+          no-cache-filters: base
           # Its own cache scope: the docker workflow builds the same Dockerfile
           # on every pull request, and two writers in one scope fight.
           cache-from: type=gha,scope=image-scan
