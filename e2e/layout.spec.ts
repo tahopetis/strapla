@@ -28,7 +28,13 @@ const DESKTOP_VIEWPORTS = [
  * detail page. Between them they carry every grid, table and card pattern the
  * shell has to survive.
  */
-const DENSE_ROUTES = ['/dashboard', '/plan', '/plan/projects', '/plan/strategic'];
+const DENSE_ROUTES = [
+  '/dashboard',
+  '/plan',
+  '/plan/projects',
+  '/plan/strategic',
+  '/reports/division',
+];
 
 /** Asserts a dialog's centre matches the viewport's centre on both axes. */
 async function expectCentred(page: Page, dialog: Locator): Promise<void> {

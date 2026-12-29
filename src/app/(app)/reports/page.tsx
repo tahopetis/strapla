@@ -29,6 +29,12 @@ const reports = [
     description:
       'Program-level budget versus allocated, committed and spent money, with prior-year settlement and prior-year opening lines from the execution module.',
   },
+  {
+    href: '/reports/division',
+    title: 'Division budget and spend',
+    description:
+      'Budget owned by annual program and recurring ops owners, and projects run by project owners, grouped by owner and fiscal year with capex and opex kept separate.',
+  },
 ];
 
 const linkClass = 'text-slate-700 underline decoration-slate-300 underline-offset-2 hover:text-slate-900';
@@ -43,7 +49,12 @@ export default function ReportsPage() {
 
       <div className="grid gap-6 lg:grid-cols-2">
         {reports.map((report) => (
-          <Card key={report.href} title={report.title} actions={<Badge tone="success">live</Badge>}>
+          <Card
+            key={report.href}
+            title={report.title}
+            actions={<Badge tone="success">live</Badge>}
+            className={report.href === '/reports/division' ? 'lg:col-span-2' : undefined}
+          >
             <p className="text-sm text-slate-700">{report.description}</p>
             <p className="mt-4 text-sm">
               <Link href={report.href} className={linkClass}>

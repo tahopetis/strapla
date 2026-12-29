@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import type { StrategicInitiative } from '@/db/schema';
 import type { CustomFieldDefinition, CustomFieldValues } from '@/domain/custom-fields';
 import type { ExportTable } from '@/lib/report-export';
-import type { ReportCustomFieldGroup } from './report-custom-fields';
+import { REPORT_CUSTOM_FIELD_ENTITIES, type ReportCustomFieldGroup } from './report-custom-fields';
 import {
   EXECUTION_NOTE,
   REPORT_CORRECTION_NOTE,
+  REPORT_TITLES,
   applyCorrectionMarkers,
   applyCustomFieldGroup,
   documentNote,
@@ -523,5 +524,12 @@ describe('documentNote (#108)', () => {
     expect(REPORT_CORRECTION_NOTE).toBe(
       'Rows marked corrected after close rest on a record corrected after the year closed. The figures shown are the live corrected figures; the close snapshot remains the historical record.',
     );
+  });
+});
+
+describe('division report catalog (#167)', () => {
+  it('registers the division report key, title and no custom-field tables', () => {
+    expect(REPORT_TITLES.division).toBe('Division budget and spend');
+    expect(REPORT_CUSTOM_FIELD_ENTITIES.division).toEqual([]);
   });
 });

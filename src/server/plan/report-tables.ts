@@ -2,6 +2,15 @@ import { CORRECTED_AFTER_CLOSE_LABEL, CORRECTION_FOOTNOTE } from '@/domain/corre
 import type { ExportColumn, ExportDocument, ExportTable } from '@/lib/report-export';
 import type { ReportCustomFieldGroup } from './report-custom-fields';
 import {
+  getDivisionReport,
+  type DivisionBudgetOwnedRow,
+  type DivisionProgramComponent,
+  type DivisionProjectComponent,
+  type DivisionProjectsRunRow,
+  type DivisionRecurringOpsAmounts,
+  type DivisionReport,
+} from './division-report-queries';
+import {
   getAnnualPlanReport,
   getBudgetVsActualReport,
   getProjectRegisterReport,
@@ -13,13 +22,19 @@ import {
 
 /** Builds the export document for a report key; shared by CSV and XLSX downloads. */
 
-export type ReportKey = 'si-five-year' | 'annual-plan' | 'project-register' | 'budget-vs-actual';
+export type ReportKey =
+  | 'si-five-year'
+  | 'annual-plan'
+  | 'project-register'
+  | 'budget-vs-actual'
+  | 'division';
 
 export const REPORT_TITLES: Record<ReportKey, string> = {
   'si-five-year': 'SI five-year view',
   'annual-plan': 'Annual plan by SI and program',
   'project-register': 'Project register',
   'budget-vs-actual': 'Budget versus actual',
+  division: 'Division budget and spend',
 };
 
 export const EXECUTION_NOTE =
@@ -265,6 +280,154 @@ function siComponentCells(
   };
 }
 
+/**
+ * The division report's export tables (#167). Table 1 ("Budget owned") is one
+ * row per owner and fiscal year with annual-program capex/opex and recurring
+ * opex side by side; Table 2 ("Projects run") is one row per project owner and
+ * allocation fiscal year with capex/opex allocations, commitments and spend.
+ * Each row table is followed by its own totals table, which is never passed to
+ * applyCorrectionMarkers so a marker can never move or mark a total.
+ */
+export function divisionExportTables(data: DivisionReport): ExportTable[] {
+  const programColumns = (component: 'Capex' | 'Opex'): ExportColumn[] => {
+    const key = component.toLowerCase();
+    return [
+      { key: `${key}EffectiveBudget`, header: `${component} effective budget`, kind: 'money' },
+      { key: `${key}CarryIn`, header: `${component} carry-in`, kind: 'money' },
+      { key: `${key}Available`, header: `${component} available`, kind: 'money' },
+      { key: `${key}Allocated`, header: `${component} allocated to projects`, kind: 'money' },
+      { key: `${key}Unallocated`, header: `${component} unallocated`, kind: 'money' },
+      { key: `${key}Committed`, header: `${component} committed`, kind: 'money' },
+      { key: `${key}Spent`, header: `${component} spent`, kind: 'money' },
+      { key: `${key}Remaining`, header: `${component} program remaining`, kind: 'money' },
+    ];
+  };
+  const recurringColumns: ExportColumn[] = [
+    { key: 'recurringOpexBudget', header: 'Recurring opex budget', kind: 'money' },
+    { key: 'recurringOpexCarryIn', header: 'Recurring opex carry-in', kind: 'money' },
+    { key: 'recurringOpexCommitted', header: 'Recurring opex committed', kind: 'money' },
+    { key: 'recurringOpexSpent', header: 'Recurring opex spent', kind: 'money' },
+    { key: 'recurringOpexRemaining', header: 'Recurring opex remaining', kind: 'money' },
+  ];
+  const projectColumns = (component: 'Capex' | 'Opex'): ExportColumn[] => {
+    const key = component.toLowerCase();
+    return [
+      { key: `${key}Allocated`, header: `${component} allocated`, kind: 'money' },
+      { key: `${key}Committed`, header: `${component} committed`, kind: 'money' },
+      { key: `${key}Spent`, header: `${component} spent`, kind: 'money' },
+    ];
+  };
+
+  const budgetOwnedId = (row: DivisionBudgetOwnedRow): string =>
+    `budget-owned:${row.ownerKey}:${row.fiscalYear}`;
+  const projectsRunId = (row: DivisionProjectsRunRow): string =>
+    `projects-run:${row.ownerKey}:${row.fiscalYear}`;
+
+  const programCells = (
+    component: 'Capex' | 'Opex',
+    values: DivisionProgramComponent,
+  ): Record<string, number> => {
+    const key = component.toLowerCase();
+    return {
+      [`${key}EffectiveBudget`]: values.effectiveBudget,
+      [`${key}CarryIn`]: values.carryIn,
+      [`${key}Available`]: values.available,
+      [`${key}Allocated`]: values.allocated,
+      [`${key}Unallocated`]: values.unallocated,
+      [`${key}Committed`]: values.committed,
+      [`${key}Spent`]: values.spent,
+      [`${key}Remaining`]: values.remaining,
+    };
+  };
+  const recurringCells = (values: DivisionRecurringOpsAmounts): Record<string, number> => ({
+    recurringOpexBudget: values.budget,
+    recurringOpexCarryIn: values.carryIn,
+    recurringOpexCommitted: values.committed,
+    recurringOpexSpent: values.spent,
+    recurringOpexRemaining: values.remaining,
+  });
+  const projectCells = (
+    component: 'Capex' | 'Opex',
+    values: DivisionProjectComponent,
+  ): Record<string, number> => {
+    const key = component.toLowerCase();
+    return {
+      [`${key}Allocated`]: values.allocated,
+      [`${key}Committed`]: values.committed,
+      [`${key}Spent`]: values.spent,
+    };
+  };
+
+  const budgetColumns = [
+    { key: 'owner', header: 'Owner' },
+    { key: 'fiscalYear', header: 'Fiscal year', kind: 'number' as const },
+    ...programColumns('Capex'),
+    ...programColumns('Opex'),
+    ...recurringColumns,
+  ];
+  const budgetOwned = table('Budget owned', budgetColumns);
+  budgetOwned.rows = data.budgetOwned.map((row) => ({
+    id: budgetOwnedId(row),
+    owner: row.owner,
+    fiscalYear: row.fiscalYear,
+    ...programCells('Capex', row.programs.capex),
+    ...programCells('Opex', row.programs.opex),
+    ...recurringCells(row.recurringOps),
+  }));
+  const markedBudgetOwned = applyCorrectionMarkers(
+    budgetOwned,
+    new Set(data.budgetOwned.filter((row) => row.corrected).map(budgetOwnedId)),
+  );
+
+  const budgetTotal = table('Budget owned totals', [
+    { key: 'label', header: 'Total' },
+    ...programColumns('Capex'),
+    ...programColumns('Opex'),
+    ...recurringColumns,
+  ]);
+  budgetTotal.rows = [
+    {
+      label: 'All owners',
+      ...programCells('Capex', data.totals.budgetOwned.programs.capex),
+      ...programCells('Opex', data.totals.budgetOwned.programs.opex),
+      ...recurringCells(data.totals.budgetOwned.recurringOps),
+    },
+  ];
+
+  const projectsRun = table('Projects run', [
+    { key: 'owner', header: 'Owner' },
+    { key: 'fiscalYear', header: 'Fiscal year', kind: 'number' },
+    ...projectColumns('Capex'),
+    ...projectColumns('Opex'),
+  ]);
+  projectsRun.rows = data.projectsRun.map((row) => ({
+    id: projectsRunId(row),
+    owner: row.owner,
+    fiscalYear: row.fiscalYear,
+    ...projectCells('Capex', row.capex),
+    ...projectCells('Opex', row.opex),
+  }));
+  const markedProjectsRun = applyCorrectionMarkers(
+    projectsRun,
+    new Set(data.projectsRun.filter((row) => row.corrected).map(projectsRunId)),
+  );
+
+  const projectsTotal = table('Projects run totals', [
+    { key: 'label', header: 'Total' },
+    ...projectColumns('Capex'),
+    ...projectColumns('Opex'),
+  ]);
+  projectsTotal.rows = [
+    {
+      label: 'All projects',
+      ...projectCells('Capex', data.totals.projectsRun.capex),
+      ...projectCells('Opex', data.totals.projectsRun.opex),
+    },
+  ];
+
+  return [markedBudgetOwned, budgetTotal, markedProjectsRun, projectsTotal];
+}
+
 export async function buildReportDocument(
   report: ReportKey,
   planId: string,
@@ -473,6 +636,18 @@ export async function buildReportDocument(
       ],
       groups,
     );
+    return {
+      title: REPORT_TITLES[report],
+      subtitle: planName,
+      generatedAt,
+      note: documentNote(tables),
+      tables,
+    };
+  }
+
+  if (report === 'division') {
+    const data = await getDivisionReport(planId);
+    const tables = divisionExportTables(data);
     return {
       title: REPORT_TITLES[report],
       subtitle: planName,
