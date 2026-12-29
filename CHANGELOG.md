@@ -13,6 +13,19 @@ releases. `2026.12.0` is the baseline for this file; no 0.1.0 was ever released,
 kept for it. **0.6.0 was never released:** the 0.5.0 successor took the 0.7.0 number, and no 0.6.0
 build or tag was ever published.
 
+## [Unreleased]
+
+### Fixed
+
+**Plan import: Continue to wiring no longer commits immediately** (#163)
+
+- In the three-step plan-data import popup, the action row reused one `<button>` node across step 2
+  and step 3 and React mutated its type from `button` to `submit` during the click. **Continue to
+  wiring** therefore submitted the form as a commit before rows could be unticked or parents wired
+  manually. The two buttons now keep distinct React keys, so continuing opens the wiring table and
+  the commit happens only on **Import N row(s)**. The import E2E asserts that step 3 stays editable
+  after continuing and that the intended parent is prefilled.
+
 ## [0.9.0] - 2026-12-26
 
 ### Added

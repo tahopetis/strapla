@@ -226,9 +226,8 @@ test('imports a draft fiscal year\'s plan data through the three-step wizard @t2
     // gate flags non-literal regular expressions). Playwright treats a string
     // name as a case-insensitive substring match.
     const commit = wizard.getByRole('button', { name: `Import ${rows} row(s)` });
-    // The commit redirects and unmounts the dialog, and the synthetic click that
-    // mounts the wiring table can already have dispatched it. Wait for either
-    // outcome, click only while the dialog is open, then wait for it to close.
+    // The commit redirects and unmounts the dialog. Wait for the enabled commit
+    // button, click only while the dialog is open, then wait for it to close.
     // A refused commit keeps the dialog (and its alert) open, so this cannot
     // silently pass; the caller verifies the created records on the next page.
     await expect
@@ -300,6 +299,16 @@ test('imports a draft fiscal year\'s plan data through the three-step wizard @t2
   await upload(dialog, 'annual-programs', 'e2e/fixtures/plan-import/programs.csv');
   await expect(dialog.getByRole('button', { name: 'Continue to wiring' })).toBeVisible();
   await dialog.getByRole('button', { name: 'Continue to wiring' }).click();
+  // Continuing reveals the wiring table and must not commit by itself: the
+  // rows stay ticked and editable, the parent select is prefilled, and
+  // unticking a row changes the commit count.
+  const secondProgramRow = dialog.getByLabel('Import line 3');
+  await expect(secondProgramRow).toBeChecked();
+  await expect(dialog.getByLabel('Strategic initiative for line 3')).not.toHaveValue('');
+  await secondProgramRow.uncheck();
+  await expect(dialog.getByRole('button', { name: 'Import 1 row(s)' })).toBeVisible();
+  await secondProgramRow.check();
+  await expect(dialog.getByRole('button', { name: 'Import 2 row(s)' })).toBeVisible();
   await commitWiring(dialog, 2);
 
   // The two programs are on the year they were loaded into; the first one also
@@ -325,6 +334,12 @@ test('imports a draft fiscal year\'s plan data through the three-step wizard @t2
   await dialog.locator('select[name="dataSet"]').selectOption('projects');
   await upload(dialog, 'projects', 'e2e/fixtures/plan-import/projects.csv');
   await dialog.getByRole('button', { name: 'Continue to wiring' }).click();
+  // The intended program is matched into the parent select, and the row waits
+  // for the explicit commit instead of submitting on the continue click.
+  await expect(dialog.getByLabel('Import line 2')).toBeChecked();
+  await expect(
+    dialog.getByLabel('Originating annual program for line 2'),
+  ).not.toHaveValue('');
   await commitWiring(dialog, 1);
 
   // The project is created with its ijin prinsip record and its custom-field

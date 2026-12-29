@@ -515,8 +515,13 @@ function PlanImportWizardBody({
           ) : null}
 
           <div className="mt-4 flex flex-wrap items-center gap-3">
+            {/* Distinct keys keep React from reusing this button across the
+                switch and mutating its type to submit mid-click; without them
+                the browser's default action commits the form as soon as the
+                wiring table mounts. */}
             {wiringStarted ? (
               <button
+                key="commit-import"
                 type="submit"
                 name="intent"
                 value="load"
@@ -526,7 +531,12 @@ function PlanImportWizardBody({
                 Import {tickedRows.length} row(s)
               </button>
             ) : (
-              <button type="button" onClick={beginWiring} className={primaryButtonClass}>
+              <button
+                key="continue-wiring"
+                type="button"
+                onClick={beginWiring}
+                className={primaryButtonClass}
+              >
                 Continue to wiring
               </button>
             )}
