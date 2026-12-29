@@ -6,6 +6,7 @@ import {
 } from './custom-fields';
 import { isPlanImportDataSetId, type PlanImportDataSetId } from '@/lib/plan-import/field-list';
 import { parseRupiah, type Rupiah } from './money';
+import { OWNER_MAX_LENGTH } from './owner';
 
 /**
  * Zod schemas for form input (ADR-0001: Zod is shared by forms and the domain
@@ -169,7 +170,7 @@ export type PlanStatusInput = z.infer<typeof planStatusSchema>;
 const initiativeFields = z.object({
   code: siCodeSchema,
   name: requiredText('Initiative name', 160),
-  owner: optionalText(160),
+  owner: optionalText(OWNER_MAX_LENGTH),
   objective: optionalText(),
   /**
    * The SI envelope and the prior-consumed opening figure are held per
@@ -233,7 +234,7 @@ const optionalUuid = z
 const programFields = z.object({
   code: programCodeSchema,
   name: requiredText('Program name', 160),
-  owner: optionalText(160),
+  owner: optionalText(OWNER_MAX_LENGTH),
   siId: idSchema,
   prevProgramId: optionalUuid,
   capexBudget: requiredRupiah('Capex budget'),
@@ -288,7 +289,7 @@ const optionalProjectCode = z
 const projectFields = z.object({
   name: requiredText('Project name', 160),
   externalReference: optionalText(120),
-  owner: optionalText(160),
+  owner: optionalText(OWNER_MAX_LENGTH),
   description: optionalText(),
   startFiscalYear: year('Start fiscal year'),
   endFiscalYear: year('End fiscal year'),
@@ -338,7 +339,7 @@ const recurringOpsFields = z.object({
   code: recurringOpsCodeSchema,
   name: requiredText('Name', 160),
   categoryId: optionalUuid,
-  owner: optionalText(160),
+  owner: optionalText(OWNER_MAX_LENGTH),
   opexBudget: requiredRupiah('Opex budget'),
   carryInOpex: optionalRupiah('Opex carry-in').transform((value) => value ?? 0),
   notes: optionalText(),

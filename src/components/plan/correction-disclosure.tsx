@@ -2,6 +2,7 @@
 
 import { useId, useState, type ReactNode } from 'react';
 import { secondaryButtonClass } from '@/components/ui';
+import { CORRECTION_BANNER } from '@/domain/corrections';
 
 /**
  * The closed-year correction affordance (ADR-0007 §7, issue #108).
@@ -37,7 +38,7 @@ export function CorrectionDisclosure({
         <>
           <div className="flex flex-wrap items-start justify-between gap-3 rounded border border-amber-200 bg-amber-50 px-3 py-2">
             <p className="max-w-prose text-sm text-amber-900">
-              This fiscal year is closed. Saving is recorded as a correction after close, and the close snapshot does not change.
+              {CORRECTION_BANNER}
             </p>
             <button
               type="button"

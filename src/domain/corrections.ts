@@ -26,6 +26,10 @@ export const CORRECTION_ACTION = 'correction' as const;
 /** The label a corrected record, report row and export column carry. */
 export const CORRECTED_AFTER_CLOSE_LABEL = 'Corrected after close';
 
+/** The closed-year banner shown above an in-place correction form. */
+export const CORRECTION_BANNER =
+  'This fiscal year is closed. Saving is recorded as a correction after close, and the close snapshot does not change.';
+
 /**
  * The footnote a report carries when one of its rows rests on a corrected
  * record (ADR-0007 §8). It keeps the two truths apart: the figures are the live

@@ -172,6 +172,7 @@ export function TextField({
   autoComplete,
   maxLength,
   minLength,
+  suggestions,
   className,
 }: {
   label: string;
@@ -184,9 +185,12 @@ export function TextField({
   autoComplete?: string;
   maxLength?: number;
   minLength?: number;
+  suggestions?: readonly string[];
   className?: string;
 }) {
   const { error, echo, errorId, hintId, describedBy, invalid } = useFieldState(name);
+  const suggestionListId = useId();
+  const hasSuggestions = suggestions !== undefined && suggestions.length > 0;
   // A password is never echoed back into the DOM.
   const value = type === 'password' ? undefined : (echo ?? defaultValue ?? undefined);
 
@@ -203,10 +207,18 @@ export function TextField({
           autoComplete={autoComplete}
           maxLength={maxLength}
           minLength={minLength}
+          list={hasSuggestions ? suggestionListId : undefined}
           aria-invalid={invalid}
           aria-describedby={describedBy(Boolean(hint))}
           className={inputClass}
         />
+        {hasSuggestions ? (
+          <datalist id={suggestionListId}>
+            {suggestions.map((suggestion) => (
+              <option key={suggestion} value={suggestion} />
+            ))}
+          </datalist>
+        ) : null}
         {hint ? <FieldHint id={hintId}>{hint}</FieldHint> : null}
         <FieldErrorText id={errorId} error={error} />
       </span>
@@ -222,55 +234,23 @@ export function TextField({
  * The suggestions are advisory only; any value is still accepted and saved.
  */
 export function OwnerField({
-  label = 'Owner',
-  name = 'owner',
   defaultValue,
   suggestions = [],
-  maxLength = OWNER_MAX_LENGTH,
-  required,
   hint = 'Optional: choose an owner used in this plan or type a new one.',
-  placeholder,
-  className,
 }: {
-  label?: string;
-  name?: string;
   defaultValue?: string | null;
   suggestions?: readonly string[];
-  maxLength?: number;
-  required?: boolean;
   hint?: ReactNode;
-  placeholder?: string;
-  className?: string;
 }) {
-  const { error, echo, errorId, hintId, describedBy, invalid } = useFieldState(name);
-  const listId = `${useId()}-owners`;
-  const value = echo ?? defaultValue ?? undefined;
-
   return (
-    <label className={`${labelClass} field block${className ? ` ${className}` : ''}`}>
-      <span className="field-label block">{label}</span>
-      <span className="field-control block">
-        <input
-          name={name}
-          type="text"
-          defaultValue={value}
-          required={required}
-          placeholder={placeholder}
-          list={listId}
-          maxLength={maxLength}
-          aria-invalid={invalid}
-          aria-describedby={describedBy(Boolean(hint))}
-          className={inputClass}
-        />
-        <datalist id={listId}>
-          {suggestions.map((suggestion) => (
-            <option key={suggestion} value={suggestion} />
-          ))}
-        </datalist>
-        {hint ? <FieldHint id={hintId}>{hint}</FieldHint> : null}
-        <FieldErrorText id={errorId} error={error} />
-      </span>
-    </label>
+    <TextField
+      label="Owner"
+      name="owner"
+      defaultValue={defaultValue}
+      maxLength={OWNER_MAX_LENGTH}
+      suggestions={suggestions}
+      hint={hint}
+    />
   );
 }
 

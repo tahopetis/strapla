@@ -211,6 +211,8 @@ test('edits a recurring ops item in the open fiscal year @t2', async ({ page }) 
     'Add recurring ops item',
   );
   const createForm = createDialog.locator('form');
+  // #165: the recurring ops Owner input shares the plan's Owner suggestion list.
+  await expect(createForm.locator('datalist option[value="Head of IT"]')).toHaveCount(1);
   const code = await createForm.locator('input[name="code"]').inputValue();
   expect(code).toMatch(/^RO-2028-\d{3}$/);
   await createForm.locator('input[name="name"]').fill('Edits leased line');
@@ -224,7 +226,7 @@ test('edits a recurring ops item in the open fiscal year @t2', async ({ page }) 
   let row = rowByText(page, `${code} · Edits leased line`);
   await expect(row).toBeVisible();
   await expect(rowCell(row, 1)).toHaveText('Connectivity');
-  await expect(rowCell(row, 2)).toHaveText('—');
+  await expect(rowCell(row, 2)).toHaveText('Unassigned');
   await expect(rowCell(row, 3)).toHaveText(rp(24000000));
   await expect(rowCell(row, 4)).toHaveText(rp(0));
   await expect(rowCell(row, 5)).toHaveText(rp(24000000));
@@ -240,6 +242,7 @@ test('edits a recurring ops item in the open fiscal year @t2', async ({ page }) 
   await expect(row.locator('form')).toHaveCount(0);
   const editDialog = await openRowDialog(page, row, 'Edit item', 'Edit item');
   const editForm = editDialog.locator('form');
+  await expect(editForm.locator('datalist option[value="Head of IT"]')).toHaveCount(1);
   await expect(editForm.getByLabel(CUSTOM_FIELD)).toHaveValue('24x7');
   await editForm.locator('input[name="name"]').fill('Edits leased line (revised)');
   await editForm.locator('input[name="opexBudget"]').fill('30000000');

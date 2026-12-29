@@ -2,13 +2,13 @@ import type { Metadata } from 'next';
 import { ReportNote, ReportShell } from '@/components/report-shell';
 import { Card, Money, Table, Td, Th } from '@/components/ui';
 import {
-  getDivisionReport,
   type DivisionBudgetOwnedRow,
   type DivisionProgramComponent,
   type DivisionProjectComponent,
   type DivisionProjectsRunRow,
   type DivisionRecurringOpsAmounts,
-} from '@/server/plan/division-report-queries';
+} from '@/domain/division-report';
+import { getDivisionReport } from '@/server/plan/division-report-queries';
 import { getCurrentStrategicPlan } from '@/server/plan/queries';
 import { CorrectionBadge, CorrectionNote } from '../correction-marker';
 

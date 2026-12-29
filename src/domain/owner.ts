@@ -19,6 +19,25 @@ export function ownerDisplayName(owner: string | null | undefined): string {
   return trimmed ? trimmed : UNASSIGNED_OWNER_LABEL;
 }
 
+/** The trimmed, case-folded grouping key of an Owner; blank is the empty key. */
+export function ownerGroupKey(owner: string | null | undefined): string {
+  const trimmed = (owner ?? '').trim();
+  return trimmed === '' ? '' : trimmed.toLowerCase();
+}
+
+/**
+ * The trimmed owner value for storage, or null when blank. The caller reports
+ * an over-long value through the returned flag with the Owner vocabulary.
+ */
+export function normaliseOwnerValue(owner: string | null | undefined): {
+  value: string | null;
+  tooLong: boolean;
+} {
+  const trimmed = (owner ?? '').trim();
+  if (!trimmed) return { value: null, tooLong: false };
+  return { value: trimmed, tooLong: trimmed.length > OWNER_MAX_LENGTH };
+}
+
 const ownerCollator = new Intl.Collator('en', { sensitivity: 'base' });
 
 /**
@@ -31,24 +50,48 @@ function compareOwners(left: string, right: string): number {
 }
 
 /**
- * The shared Owner suggestion list: non-blank values, trimmed, deduplicated
- * case-insensitively and sorted deterministically. When two records use the
- * same spelling with different casing, the lexicographically smaller original
- * is kept so the result never depends on query row order.
+ * One canonical display spelling per Owner group, chosen deterministically:
+ * the most frequent spelling, ties broken by deterministic case-insensitive
+ * order. Blank owners have no spelling and are absent from the map. Shared by
+ * suggestions and the division report so the two never pick different casing.
  */
-export function normaliseOwnerSuggestions(
+export function canonicalOwnerSpellings(
   owners: Iterable<string | null | undefined>,
-): string[] {
-  const byKey = new Map<string, string>();
+): Map<string, string> {
+  const countsByKey = new Map<string, Map<string, number>>();
   for (const raw of owners) {
     if (typeof raw !== 'string') continue;
     const trimmed = raw.trim();
     if (!trimmed) continue;
     const key = trimmed.toLowerCase();
-    const existing = byKey.get(key);
-    if (existing === undefined || compareOwners(trimmed, existing) < 0) {
-      byKey.set(key, trimmed);
-    }
+    const counts = countsByKey.get(key) ?? new Map<string, number>();
+    counts.set(trimmed, (counts.get(trimmed) ?? 0) + 1);
+    countsByKey.set(key, counts);
   }
-  return [...byKey.values()].sort(compareOwners);
+  const canonical = new Map<string, string>();
+  for (const [key, counts] of countsByKey) {
+    let bestSpelling = '';
+    let bestCount = -1;
+    for (const [spelling, count] of counts) {
+      if (
+        count > bestCount ||
+        (count === bestCount && compareOwners(spelling, bestSpelling) < 0)
+      ) {
+        bestSpelling = spelling;
+        bestCount = count;
+      }
+    }
+    canonical.set(key, bestSpelling);
+  }
+  return canonical;
+}
+
+/**
+ * The shared Owner suggestion list: non-blank values, trimmed, deduplicated
+ * case-insensitively and sorted deterministically.
+ */
+export function normaliseOwnerSuggestions(
+  owners: Iterable<string | null | undefined>,
+): string[] {
+  return [...canonicalOwnerSpellings(owners).values()].sort(compareOwners);
 }

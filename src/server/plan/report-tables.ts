@@ -3,14 +3,14 @@ import { ownerDisplayName } from '@/domain/owner';
 import type { ExportColumn, ExportDocument, ExportTable } from '@/lib/report-export';
 import type { ReportCustomFieldGroup } from './report-custom-fields';
 import {
-  getDivisionReport,
   type DivisionBudgetOwnedRow,
   type DivisionProgramComponent,
   type DivisionProjectComponent,
   type DivisionProjectsRunRow,
   type DivisionRecurringOpsAmounts,
   type DivisionReport,
-} from './division-report-queries';
+} from '@/domain/division-report';
+import { getDivisionReport } from './division-report-queries';
 import {
   getAnnualPlanReport,
   getBudgetVsActualReport,

@@ -16,9 +16,10 @@ import {
 } from '@/components/form';
 import { Modal, ModalCloseButton } from '@/components/modal';
 import { Badge, Card, EmptyState, Money, Table, Td, Th, primaryButtonClass } from '@/components/ui';
-import { CORRECTED_AFTER_CLOSE_LABEL } from '@/domain/corrections';
+import { CORRECTION_BANNER, CORRECTED_AFTER_CLOSE_LABEL } from '@/domain/corrections';
 import type { CustomFieldDefinition, CustomFieldValues } from '@/domain/custom-fields';
 import { spendCategoryOptionsForEdit } from '@/domain/spend-categories';
+import { ownerDisplayName } from '@/domain/owner';
 import type { AnnualPlanDetail, RecurringOpsRow } from '@/server/plan/annual-queries';
 import {
   createRecurringOpsAction,
@@ -28,9 +29,6 @@ import {
 
 /** One header per column in the recurring-ops register below. */
 const RECURRING_OPS_COLUMNS = 7;
-/** The closed-year correction ceremony, kept identical to the other record edits. */
-const CORRECTION_BANNER =
-  'This fiscal year is closed. Saving is recorded as a correction after close, and the close snapshot does not change.';
 
 export function RecurringOpsSection({
   detail,
@@ -40,7 +38,7 @@ export function RecurringOpsSection({
   customFields,
   customValues,
   timeZone = DEFAULT_INSTANCE_SETTINGS.timeZone,
-  ownerSuggestions = [],
+  ownerSuggestions,
 }: {
   detail: AnnualPlanDetail;
   editable: boolean;
@@ -51,11 +49,8 @@ export function RecurringOpsSection({
   customValues: Map<string, CustomFieldValues>;
   /** Time zone of the instance, for date-valued custom fields. */
   timeZone?: string;
-  /**
-   * Owner-name suggestions for the shared owner input (#165). Reserved so the
-   * lead can wire the shared component without changing this section's props.
-   */
-  ownerSuggestions?: readonly string[];
+  /** Owner-name suggestions for the shared owner input (#165). */
+  ownerSuggestions: readonly string[];
 }) {
   return (
     <Card
@@ -199,7 +194,7 @@ function RecurringOpsRegisterRow({
           ) : null}
         </Td>
         <Td>{row.categoryName ?? '—'}</Td>
-        <Td>{item.owner ?? '—'}</Td>
+        <Td>{ownerDisplayName(item.owner)}</Td>
         <Td className="whitespace-nowrap">
           <Money value={item.opexBudget} />
         </Td>

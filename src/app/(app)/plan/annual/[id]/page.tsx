@@ -35,7 +35,7 @@ import {
   primaryButtonClass,
 } from '@/components/ui';
 import type { CustomFieldDefinition, CustomFieldValues } from '@/domain/custom-fields';
-import { CORRECTED_AFTER_CLOSE_LABEL } from '@/domain/corrections';
+import { CORRECTION_BANNER, CORRECTED_AFTER_CLOSE_LABEL } from '@/domain/corrections';
 import { ownerDisplayName } from '@/domain/owner';
 import { formatDate } from '@/lib/format';
 import { PLAN_IMPORT_DATA_SET_ORDER } from '@/lib/plan-import/field-list';
@@ -61,9 +61,6 @@ export const metadata: Metadata = { title: 'Annual plan' };
 const linkClass = 'text-slate-700 underline decoration-slate-300 underline-offset-2 hover:text-slate-900';
 /** One header per column in the programs register below. */
 const PROGRAM_COLUMNS = 10;
-/** The closed-year correction ceremony, kept identical to the other record edits. */
-const CORRECTION_BANNER =
-  'This fiscal year is closed. Saving is recorded as a correction after close, and the close snapshot does not change.';
 
 
 export default async function AnnualPlanPage({

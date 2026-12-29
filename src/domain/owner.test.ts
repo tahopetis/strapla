@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  canonicalOwnerSpellings,
   normaliseOwnerSuggestions,
+  normaliseOwnerValue,
   ownerDisplayName,
+  ownerGroupKey,
   UNASSIGNED_OWNER_LABEL,
 } from './owner';
 
@@ -41,5 +44,26 @@ describe('normaliseOwnerSuggestions', () => {
   it('returns an empty list when no owner is recorded', () => {
     expect(normaliseOwnerSuggestions([])).toEqual([]);
     expect(normaliseOwnerSuggestions([null, ' ', undefined])).toEqual([]);
+  });
+});
+
+describe('ownerGroupKey and canonicalOwnerSpellings', () => {
+  it('groups trimmed owners case-insensitively and picks the most frequent spelling deterministically', () => {
+    expect(ownerGroupKey('  Head of IT ')).toBe('head of it');
+    expect(ownerGroupKey('   ')).toBe('');
+    expect(ownerGroupKey(null)).toBe('');
+    const canonical = canonicalOwnerSpellings(['head of it', 'Head of IT', 'Head of IT']);
+    expect(canonical.get('head of it')).toBe('Head of IT');
+  });
+});
+
+describe('normaliseOwnerValue', () => {
+  it('trims to null for blank and flags a value over 160 characters', () => {
+    expect(normaliseOwnerValue('  Division A  ')).toEqual({ value: 'Division A', tooLong: false });
+    expect(normaliseOwnerValue('   ')).toEqual({ value: null, tooLong: false });
+    expect(normaliseOwnerValue('x'.repeat(161))).toEqual({
+      value: 'x'.repeat(161),
+      tooLong: true,
+    });
   });
 });

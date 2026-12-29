@@ -2,14 +2,14 @@ import { describe, expect, it } from 'vitest';
 import type { ComponentAmounts } from '@/domain/revisions';
 import {
   buildDivisionReport,
-  UNASSIGNED_OWNER,
   type DivisionAllocationRecord,
   type DivisionProjectRecord,
   type DivisionProgramRecord,
   type DivisionRecurringRecord,
   type DivisionReport,
   type DivisionReportInput,
-} from './division-report-queries';
+} from '@/domain/division-report';
+import { UNASSIGNED_OWNER_LABEL } from '@/domain/owner';
 import { emptyExecutionTotals, type ExecutionTotals } from './execution-aggregates';
 import {
   divisionExportTables,
@@ -42,8 +42,12 @@ function program(
   };
 }
 
-function project(id: string, owner: string | null): DivisionProjectRecord {
-  return { id, owner };
+function project(
+  id: string,
+  owner: string | null,
+  status: 'active' | 'cancelled' = 'active',
+): DivisionProjectRecord {
+  return { id, owner, status };
 }
 
 function allocation(
@@ -144,13 +148,13 @@ describe('buildDivisionReport grouping', () => {
       ['Finance', 2028],
       ['Ops', 2027],
       ['Ops', 2028],
-      [UNASSIGNED_OWNER, 2027],
-      [UNASSIGNED_OWNER, 2028],
+      [UNASSIGNED_OWNER_LABEL, 2027],
+      [UNASSIGNED_OWNER_LABEL, 2028],
     ]);
     expect(report.projectsRun.map((row) => [row.owner, row.fiscalYear])).toEqual([
       ['Finance', 2027],
       ['Ops', 2027],
-      [UNASSIGNED_OWNER, 2027],
+      [UNASSIGNED_OWNER_LABEL, 2027],
     ]);
 
     const finance2027 = report.budgetOwned[0]!;
@@ -176,7 +180,7 @@ describe('buildDivisionReport grouping', () => {
     });
 
     const unassigned2027 = report.budgetOwned.find(
-      (row) => row.owner === UNASSIGNED_OWNER && row.fiscalYear === 2027,
+      (row) => row.owner === UNASSIGNED_OWNER_LABEL && row.fiscalYear === 2027,
     )!;
     expect(unassigned2027.programs.capex.effectiveBudget).toBe(50);
     expect(unassigned2027.recurringOps.budget).toBe(60);
@@ -441,6 +445,125 @@ describe('buildDivisionReport component arithmetic', () => {
       committed: 0,
       spent: 0,
     });
+  });
+});
+
+describe('buildDivisionReport cancelled projects', () => {
+  it('excludes a cancelled project and its allocations from both tables and program consumption', () => {
+    const report = buildDivisionReport(
+      reportInput({
+        programs: [
+          program({
+            id: 'p1',
+            fiscalYear: 2027,
+            owner: 'Alpha',
+            capexBudget: 1_000,
+            opexBudget: 500,
+          }),
+        ],
+        projects: [
+          project('pr1', 'Runner', 'active'),
+          project('pr2', 'Cancelled Runner', 'cancelled'),
+        ],
+        allocations: [
+          allocation({
+            id: 'a1',
+            projectId: 'pr1',
+            programId: 'p1',
+            fiscalYear: 2027,
+            allocationCapex: 100,
+            allocationOpex: 20,
+          }),
+          allocation({
+            id: 'a2',
+            projectId: 'pr2',
+            programId: 'p1',
+            fiscalYear: 2027,
+            allocationCapex: 200,
+            allocationOpex: 80,
+          }),
+        ],
+        execution: {
+          byProgram: new Map([
+            [
+              'p1',
+              execution({
+                commitmentCapex: 40,
+                openCommitmentCapex: 25,
+                spendCapex: 30,
+                currentSpendCapex: 15,
+                commitmentOpex: 20,
+                openCommitmentOpex: 10,
+                spendOpex: 12,
+                currentSpendOpex: 8,
+              }),
+            ],
+          ]),
+          byAllocation: new Map([
+            [
+              'a1',
+              execution({
+                commitmentCapex: 15,
+                openCommitmentCapex: 10,
+                spendCapex: 10,
+                currentSpendCapex: 5,
+                commitmentOpex: 5,
+                openCommitmentOpex: 2,
+                spendOpex: 4,
+                currentSpendOpex: 2,
+              }),
+            ],
+            [
+              'a2',
+              execution({
+                commitmentCapex: 25,
+                openCommitmentCapex: 15,
+                spendCapex: 20,
+                currentSpendCapex: 10,
+                commitmentOpex: 15,
+                openCommitmentOpex: 8,
+                spendOpex: 8,
+                currentSpendOpex: 6,
+              }),
+            ],
+          ]),
+          byRecurringItem: new Map(),
+        },
+      }),
+    );
+
+    // Only the active allocation counts in both tables.
+    expect(report.budgetOwned).toHaveLength(1);
+    expect(report.budgetOwned[0]!.owner).toBe('Alpha');
+    expect(report.budgetOwned[0]!.programs.capex).toMatchObject({
+      allocated: 100,
+      unallocated: 900,
+      committed: 15,
+      spent: 10,
+      remaining: 985,
+    });
+    expect(report.budgetOwned[0]!.programs.opex).toMatchObject({
+      allocated: 20,
+      unallocated: 480,
+      committed: 5,
+      spent: 4,
+      remaining: 496,
+    });
+    expect(report.projectsRun.map((row) => [row.owner, row.fiscalYear])).toEqual([
+      ['Runner', 2027],
+    ]);
+    expect(report.projectsRun[0]!.capex).toEqual({
+      allocated: 100,
+      committed: 15,
+      spent: 10,
+    });
+    expect(report.projectsRun[0]!.opex).toEqual({
+      allocated: 20,
+      committed: 5,
+      spent: 4,
+    });
+    // The cancelled owner's spelling does not become a row or canonical group.
+    expect(report.totals.projectsRun.capex.allocated).toBe(100);
   });
 });
 
