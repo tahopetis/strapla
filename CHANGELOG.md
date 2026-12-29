@@ -13,7 +13,7 @@ releases. `2026.12.0` is the baseline for this file; no 0.1.0 was ever released,
 kept for it. **0.6.0 was never released:** the 0.5.0 successor took the 0.7.0 number, and no 0.6.0
 build or tag was ever published.
 
-## [Unreleased]
+## [0.10.0] - 2026-12-29
 
 ### Added
 
