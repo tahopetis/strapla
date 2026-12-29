@@ -6,6 +6,7 @@ import {
   Form,
   HiddenField,
   MoneyField,
+  OwnerField,
   ReasonField,
   SubmitButton,
   TextAreaField,
@@ -39,6 +40,7 @@ import {
   listInitiativeEnvelopeRows,
 } from '@/server/plan/queries';
 import { listCustomFieldDefinitions, readCustomFieldValuesMap } from '@/server/custom-fields/data';
+import { listOwnerSuggestions } from '@/server/plan/owner-queries';
 import {
   activatePlanAction,
   archivePlanAction,
@@ -74,12 +76,13 @@ export default async function StrategicPlanPage({
   const successorStartYear =
     plan?.status === 'archived' ? (archivedEnd ?? plan.endFiscalYear) + 1 : null;
   const settings = await getInstanceSettings();
-  const [initiativeFields, initiativeValues] = await Promise.all([
+  const [initiativeFields, initiativeValues, ownerSuggestions] = await Promise.all([
     listCustomFieldDefinitions('strategic_initiative'),
     readCustomFieldValuesMap(
       'strategic_initiative',
       rows.map((row) => row.initiative.id),
     ),
+    plan ? listOwnerSuggestions(plan.id) : Promise.resolve([]),
   ]);
 
   return (
@@ -139,6 +142,7 @@ export default async function StrategicPlanPage({
             editable={editable}
             customFields={initiativeFields}
             customValues={initiativeValues}
+            ownerSuggestions={ownerSuggestions}
             timeZone={settings.timeZone}
             activation={
               plan.status === 'draft'
@@ -280,6 +284,7 @@ function InitiativesSection({
   editable,
   customFields,
   customValues,
+  ownerSuggestions,
   activation,
   timeZone,
 }: {
@@ -288,6 +293,7 @@ function InitiativesSection({
   editable: boolean;
   customFields: readonly CustomFieldDefinition[];
   customValues: Map<string, CustomFieldValues>;
+  ownerSuggestions: readonly string[];
   activation?: PlanActivation;
   timeZone: string;
 }) {
@@ -317,7 +323,7 @@ function InitiativesSection({
                 <HiddenField name="planId" value={plan.id} />
                 <TextField label="Code" name="code" required placeholder="SI-01" maxLength={20} />
                 <TextField label="Name" name="name" required maxLength={160} />
-                <TextField label="Owner" name="owner" maxLength={160} />
+                <OwnerField suggestions={ownerSuggestions} />
                 <MoneyField label="Capex envelope" name="envelopeCapex" required />
                 <MoneyField label="Opex envelope" name="envelopeOpex" required />
                 <MoneyField
@@ -375,6 +381,7 @@ function InitiativesSection({
                   editable={editable}
                   customFields={customFields}
                   customValues={customValues.get(row.initiative.id)}
+                  ownerSuggestions={ownerSuggestions}
                   timeZone={timeZone}
                 />
               ))}
@@ -407,12 +414,14 @@ function InitiativeRow({
   editable,
   customFields,
   customValues,
+  ownerSuggestions,
   timeZone,
 }: {
   row: InitiativeEnvelopeRow;
   editable: boolean;
   customFields: readonly CustomFieldDefinition[];
   customValues?: CustomFieldValues;
+  ownerSuggestions: readonly string[];
   timeZone: string;
 }) {
   const { initiative, programCapex, programOpex, check } = row;
@@ -468,7 +477,7 @@ function InitiativeRow({
                     required
                     maxLength={160}
                   />
-                  <TextField label="Owner" name="owner" defaultValue={initiative.owner} maxLength={160} />
+                  <OwnerField defaultValue={initiative.owner} suggestions={ownerSuggestions} />
                   <MoneyField
                     label="Capex envelope"
                     name="envelopeCapex"

@@ -11,6 +11,7 @@ import {
 import { useFormStatus } from 'react-dom';
 import { initialFormState, type FormAction, type FormState } from '@/lib/form-state';
 import { currencySymbol, moneyFieldHint } from '@/domain/instance-settings';
+import { OWNER_MAX_LENGTH } from '@/domain/owner';
 import { useInstanceSettings } from './settings-provider';
 import {
   dangerButtonClass,
@@ -206,6 +207,66 @@ export function TextField({
           aria-describedby={describedBy(Boolean(hint))}
           className={inputClass}
         />
+        {hint ? <FieldHint id={hintId}>{hint}</FieldHint> : null}
+        <FieldErrorText id={errorId} error={error} />
+      </span>
+    </label>
+  );
+}
+
+/**
+ * The shared Owner input (issue #165): a trimmed free-text owner with an
+ * optional suggestion list. Every Owner surface — strategic initiative, annual
+ * program, project and recurring ops item — uses this component so the
+ * datalist behaves the same and the typed value is echoed on a refused save.
+ * The suggestions are advisory only; any value is still accepted and saved.
+ */
+export function OwnerField({
+  label = 'Owner',
+  name = 'owner',
+  defaultValue,
+  suggestions = [],
+  maxLength = OWNER_MAX_LENGTH,
+  required,
+  hint = 'Optional: choose an owner used in this plan or type a new one.',
+  placeholder,
+  className,
+}: {
+  label?: string;
+  name?: string;
+  defaultValue?: string | null;
+  suggestions?: readonly string[];
+  maxLength?: number;
+  required?: boolean;
+  hint?: ReactNode;
+  placeholder?: string;
+  className?: string;
+}) {
+  const { error, echo, errorId, hintId, describedBy, invalid } = useFieldState(name);
+  const listId = `${useId()}-owners`;
+  const value = echo ?? defaultValue ?? undefined;
+
+  return (
+    <label className={`${labelClass} field block${className ? ` ${className}` : ''}`}>
+      <span className="field-label block">{label}</span>
+      <span className="field-control block">
+        <input
+          name={name}
+          type="text"
+          defaultValue={value}
+          required={required}
+          placeholder={placeholder}
+          list={listId}
+          maxLength={maxLength}
+          aria-invalid={invalid}
+          aria-describedby={describedBy(Boolean(hint))}
+          className={inputClass}
+        />
+        <datalist id={listId}>
+          {suggestions.map((suggestion) => (
+            <option key={suggestion} value={suggestion} />
+          ))}
+        </datalist>
         {hint ? <FieldHint id={hintId}>{hint}</FieldHint> : null}
         <FieldErrorText id={errorId} error={error} />
       </span>

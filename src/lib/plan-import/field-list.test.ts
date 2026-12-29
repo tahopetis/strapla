@@ -101,6 +101,7 @@ describe('plan data sets', () => {
     expect(names('annual-programs')).toEqual([
       'code',
       'name',
+      'owner',
       'intendedSiCode',
       'continuationProgramCode',
       'capexBudget',
@@ -156,6 +157,12 @@ describe('plan data sets', () => {
       'capexBudget',
       'opexBudget',
     ]);
+    const programOwner = fields('annual-programs').find((field) => field.name === 'owner');
+    expect(programOwner).toMatchObject({
+      label: 'Owner',
+      type: 'text',
+      required: false,
+    });
     expect(required(fields('projects'))).toEqual([
       'code',
       'name',

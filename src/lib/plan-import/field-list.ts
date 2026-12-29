@@ -161,6 +161,14 @@ const ANNUAL_PROGRAM_FIELDS: readonly ImportField[] = [
     example: 'Platform modernisation',
   },
   {
+    name: 'owner',
+    label: 'Owner',
+    type: TEXT,
+    required: false,
+    description: 'Accountable owner or division label.',
+    example: 'Head of IT',
+  },
+  {
     name: 'intendedSiCode',
     label: 'Intended strategic initiative code',
     type: TEXT,
@@ -404,7 +412,7 @@ export const PLAN_IMPORT_DATA_SETS: Record<PlanImportDataSetId, PlanImportDataSe
     id: 'annual-programs',
     title: 'Annual programs',
     description:
-      'Annual programs for the target fiscal year with their continuation link and capex/opex budgets. The list only: each program is wired to its strategic initiative in the wizard’s third step.',
+      'Annual programs for the target fiscal year with their owner, continuation link and capex/opex budgets. The list only: each program is wired to its strategic initiative in the wizard’s third step.',
     scope: 'annual-plan',
     parent: 'strategic-initiative',
     fields: ANNUAL_PROGRAM_FIELDS,

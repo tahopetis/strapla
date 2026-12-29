@@ -109,6 +109,7 @@ function sceneWithProgramCarry() {
         values: {
           code: 'PRG-90',
           name: 'Program PRG-90',
+          owner: 'Head of Program',
           siCode: 'SI-01',
           prevProgramCode: null,
           capexBudget: 500,
@@ -128,6 +129,7 @@ function sceneWithProgramCarry() {
           annualPlanId: ANNUAL_PLAN_ID,
           code: 'PRG-90',
           name: 'Program PRG-90',
+          owner: 'Head of Program',
           capexBudget: 500,
           opexBudget: 200,
           carryInCapex: 0,
@@ -195,7 +197,11 @@ describe('openingImportAction carry receipts', () => {
     );
     expect(mocks.recordAudit).toHaveBeenCalledWith(
       tx,
-      expect.objectContaining({ action: 'create', entityType: 'annual_program' }),
+      expect.objectContaining({
+        action: 'create',
+        entityType: 'annual_program',
+        after: expect.objectContaining({ owner: 'Head of Program' }),
+      }),
     );
     expect(mocks.redirect).toHaveBeenCalledWith(expect.stringContaining('/plan/opening-balances'));
   });

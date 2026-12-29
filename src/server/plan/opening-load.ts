@@ -257,12 +257,18 @@ export function planProgramsLoad(
     const code = text(row, 'code');
     const name = text(row, 'name');
     const siCode = text(row, 'siCode');
+    let owner = text(row, 'owner')?.trim() ?? null;
+    if (owner === '') owner = null;
     let valid = validCode(code, 40, row, 'Code', errors);
     if (code !== null && valid && seen.has(code)) {
       pushError(errors, row, 'Code', `Program code ${code} already exists in this plan.`);
       valid = false;
     }
     if (!validName(name, row, errors)) valid = false;
+    if (owner !== null && owner.length > 160) {
+      pushError(errors, row, 'Owner', 'Owner must be at most 160 characters.');
+      valid = false;
+    }
 
     const siId = siCode ? context.initiativeIdByCode.get(siCode) : undefined;
     if (!siCode) {
@@ -299,6 +305,7 @@ export function planProgramsLoad(
         prevProgramId: prevCode ? (context.programIdByCode.get(prevCode) ?? null) : null,
         code,
         name,
+        owner,
         capexBudget: number(row, 'capexBudget') ?? 0,
         opexBudget: number(row, 'opexBudget') ?? 0,
         notes: text(row, 'notes'),

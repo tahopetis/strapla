@@ -144,6 +144,7 @@ test('renders all five reports with the live portfolio figures @t2', async ({ pa
   ).toBeVisible();
   await expect(page.getByRole('columnheader', { name: 'FY', exact: true }).first()).toBeVisible();
   await expect(page.getByRole('columnheader', { name: 'SI / program', exact: true }).first()).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: 'Owner', exact: true }).first()).toBeVisible();
   await expect(page.getByRole('columnheader', { name: 'Capex available', exact: true })).toBeVisible();
   await expect(page.getByRole('columnheader', { name: 'Committed', exact: true }).first()).toBeVisible();
   // The recurring-ops table keeps its own headers under the program table.
@@ -158,6 +159,7 @@ test('renders all five reports with the live portfolio figures @t2', async ({ pa
     recurringTable.locator('tbody tr').filter({ hasText: 'RO-2027-001' }),
   ).toContainText('Leased lines 2027');
   const programRow = page.locator('tbody tr').filter({ hasText: 'SI-01 · PRG-2027-001' });
+  await expect(programRow).toContainText('Head of IT');
   await expect(programRow).toContainText(rp(1_200_000_000));
   await expect(programRow).toContainText(rp(500_000_000));
   await expect(programRow).toContainText(rp(60_000_000));
@@ -193,6 +195,7 @@ test('renders all five reports with the live portfolio figures @t2', async ({ pa
   // ------------------------------------------------ Budget versus actual
   await page.goto('/reports/budget-vs-actual');
   await expect(page.getByRole('heading', { level: 1, name: 'Budget versus actual' })).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: 'Owner', exact: true }).first()).toBeVisible();
   await expect(
     page.getByRole('columnheader', { name: 'Prior-year settlements', exact: true }),
   ).toBeVisible();
@@ -206,6 +209,7 @@ test('renders all five reports with the live portfolio figures @t2', async ({ pa
   ).toBeVisible();
   await expect(page.getByText(/outside the locked close snapshot/)).toBeVisible();
   const actualRow = page.locator('tbody tr').filter({ hasText: 'SI-01 · PRG-2027-001' });
+  await expect(actualRow).toContainText('Head of IT');
   await expect(actualRow).toContainText(rp(1_200_000_000));
   await expect(actualRow).toContainText(rp(500_000_000));
   await expect(actualRow).toContainText(rp(100_000_000));
@@ -270,10 +274,10 @@ test('exports every report as CSV and XLSX with the live rows @t2', async ({ pag
 
   const annualCsv = await fetchCsv(page.request, '/reports/export/annual-plan?format=csv');
   expect(annualCsv).toContain(
-    'Fiscal year,Plan status,SI,Program,Program name,Capex initial budget,Capex revisions,Capex effective budget',
+    'Fiscal year,Plan status,SI,Program,Program name,Owner,Capex initial budget,Capex revisions,Capex effective budget',
   );
   expect(annualCsv).toContain(
-    '2027,closed,SI-01,PRG-2027-001,Workplace Modernisation 2027,1200000000,0,1200000000,0,1200000000',
+    '2027,closed,SI-01,PRG-2027-001,Workplace Modernisation 2027,Head of IT,1200000000,0,1200000000,0,1200000000',
   );
 
   const registerCsv = await fetchCsv(page.request, '/reports/export/project-register?format=csv');
@@ -289,14 +293,16 @@ test('exports every report as CSV and XLSX with the live rows @t2', async ({ pag
 
   const actualCsv = await fetchCsv(page.request, '/reports/export/budget-vs-actual?format=csv');
   expect(actualCsv).toContain(
-    'Fiscal year,SI,Program,Capex budget available,Capex carry-in (included above),Opex budget available,Opex carry-in (included above),Capex allocated',
+    'Fiscal year,SI,Program,Owner,Capex budget available,Capex carry-in (included above),Opex budget available,Opex carry-in (included above),Capex allocated',
   );
-  expect(actualCsv).toContain('2027,SI-01,PRG-2027-001 · Workplace Modernisation 2027,1200000000');
+  expect(actualCsv).toContain(
+    '2027,SI-01,PRG-2027-001 · Workplace Modernisation 2027,Head of IT,1200000000',
+  );
 
   // #98: the post-close adjustments are their own export table, not extra columns
   expect(actualCsv).toContain('Post-close adjustments');
   expect(actualCsv).toContain(
-    'Commitment fiscal year,SI,Program,Program name,Capex reserve,Opex reserve,Total reserve',
+    'Commitment fiscal year,SI,Program,Program name,Owner,Capex reserve,Opex reserve,Total reserve',
   );
 
   // #167: the division report exports both owner tables and their totals.
@@ -343,11 +349,12 @@ test('exports every report as CSV and XLSX with the live rows @t2', async ({ pag
     'FY2027 PRG-2027-001',
   );
   expect(annualRow[4]).toBe('Workplace Modernisation 2027');
-  expect(annualRow[5]).toBe(1_200_000_000);
-  expect(annualRow[6]).toBe(0);
-  expect(annualRow[7]).toBe(1_200_000_000);
-  expect(annualRow[12]).toBe(300_000_000);
-  expect(annualRow[14]).toBe(300_000_000);
+  expect(annualRow[5]).toBe('Head of IT');
+  expect(annualRow[6]).toBe(1_200_000_000);
+  expect(annualRow[7]).toBe(0);
+  expect(annualRow[8]).toBe(1_200_000_000);
+  expect(annualRow[13]).toBe(300_000_000);
+  expect(annualRow[15]).toBe(300_000_000);
 
   const registerWorkbook = await fetchWorkbook(
     page.request,
@@ -382,8 +389,9 @@ test('exports every report as CSV and XLSX with the live rows @t2', async ({ pag
     ),
     'budget-versus-actual program',
   );
-  expect(actualXlsxRow[3]).toBe(1_200_000_000);
-  expect(actualXlsxRow[5]).toBe(300_000_000);
+  expect(actualXlsxRow[3]).toBe('Head of IT');
+  expect(actualXlsxRow[4]).toBe(1_200_000_000);
+  expect(actualXlsxRow[6]).toBe(300_000_000);
 
   const divisionWorkbook = await fetchWorkbook(page.request, '/reports/export/division?format=xlsx');
   expect(divisionWorkbook.worksheets.map((sheet) => sheet.name)).toEqual(
@@ -488,6 +496,8 @@ test('adds the custom fields and values that the report filters match @t2', asyn
     'Add initiative',
   );
   const initiativeForm = initiativeAddDialog.locator('form');
+  // #165: the initiative Owner input shares the plan-wide suggestion list.
+  await expect(initiativeForm.locator('datalist option[value="Head of IT"]')).toHaveCount(1);
   await initiativeForm.locator('input[name="code"]').fill('SI-8801');
   await initiativeForm.locator('input[name="name"]').fill('Report filter initiative');
   await initiativeForm.locator('input[name="owner"]').fill('E2E Reports Owner');

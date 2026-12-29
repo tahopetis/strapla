@@ -7,6 +7,7 @@ import {
   Form,
   HiddenField,
   MoneyField,
+  OwnerField,
   ReasonField,
   SubmitButton,
   TextAreaField,
@@ -27,6 +28,7 @@ import { listAllocationProgramOptions, listProjectAllocations } from '@/server/p
 import { loadCorrectionMarkers } from '@/server/plan/correction-queries';
 import { listEntityHistory } from '@/server/admin/queries';
 import { listCustomFieldDefinitions, readCustomFieldValues, readCustomFieldValuesMap } from '@/server/custom-fields/data';
+import { listOwnerSuggestions } from '@/server/plan/owner-queries';
 import {
   cancelProjectAction,
   saveIjinPrinsipAction,
@@ -74,7 +76,7 @@ export default async function ProjectPage({
       : null;
   const correctedRecords = correctionMarkers?.corrected ?? new Set<string>();
 
-  const [allocations, allocationOptions, history, projectFields, projectValues, ijinFields, ijinValues] = await Promise.all([
+  const [allocations, allocationOptions, history, projectFields, projectValues, ijinFields, ijinValues, ownerSuggestions] = await Promise.all([
     listProjectAllocations(detail.project.id),
     listAllocationProgramOptions(detail.project.id),
     listEntityHistory('project', detail.project.id, 10),
@@ -84,6 +86,7 @@ export default async function ProjectPage({
     detail.ijin
       ? readCustomFieldValues('ijin_prinsip', detail.ijin.id)
       : Promise.resolve<CustomFieldValues>({}),
+    listOwnerSuggestions(detail.strategicPlan.id),
   ]);
 
   const [allocationFields, allocationValues] = await Promise.all([
@@ -174,6 +177,7 @@ export default async function ProjectPage({
           corrected={correctedRecords.has(detail.project.id)}
           customFields={projectFields}
           customValues={projectValues}
+          ownerSuggestions={ownerSuggestions}
         />
         <IjinPrinsipCard
           detail={detail}
@@ -225,6 +229,7 @@ function PricingCard({
   corrected,
   customFields,
   customValues,
+  ownerSuggestions,
 }: {
   detail: ProjectDetail;
   editable: boolean;
@@ -232,6 +237,7 @@ function PricingCard({
   corrected: boolean;
   customFields: readonly CustomFieldDefinition[];
   customValues?: CustomFieldValues;
+  ownerSuggestions: readonly string[];
 }) {
   const { project } = detail;
   const approved = detail.ijin?.approvedAmount ?? null;
@@ -326,6 +332,7 @@ function PricingCard({
             project={project}
             customFields={customFields}
             customValues={customValues}
+            ownerSuggestions={ownerSuggestions}
           />
         </details>
       ) : correctable ? (
@@ -336,6 +343,7 @@ function PricingCard({
             project={project}
             customFields={customFields}
             customValues={customValues}
+            ownerSuggestions={ownerSuggestions}
           />
         </CorrectionDisclosure>
       ) : null}
@@ -351,17 +359,19 @@ function ProjectEditForm({
   project,
   customFields,
   customValues,
+  ownerSuggestions,
 }: {
   project: ProjectDetail['project'];
   customFields: readonly CustomFieldDefinition[];
   customValues?: CustomFieldValues;
+  ownerSuggestions: readonly string[];
 }) {
   return (
     <Form action={updateProjectAction} className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       <HiddenField name="id" value={project.id} />
       <TextField label="Code" name="code" defaultValue={project.code} required maxLength={40} />
       <TextField label="Name" name="name" defaultValue={project.name} required maxLength={160} />
-      <TextField label="Owner" name="owner" defaultValue={project.owner} maxLength={160} />
+      <OwnerField defaultValue={project.owner} suggestions={ownerSuggestions} />
       <TextField
         label="External reference"
         name="externalReference"

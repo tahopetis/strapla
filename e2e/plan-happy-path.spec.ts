@@ -145,8 +145,14 @@ test('builds and reconciles the FY2027 plan end to end @t1', async ({ page }) =>
     'Add program',
   );
   const programForm = programDialog.locator('form');
+  // #165: every Owner input offers the Owner values already used in the plan
+  // (SI-01 carries Head of IT), while free text stays allowed.
+  await expect(
+    programForm.locator('datalist option[value="Head of IT"]'),
+  ).toHaveCount(1);
   await programForm.locator('input[name="code"]').fill('PRG-2027-001');
   await programForm.locator('input[name="name"]').fill('Workplace Modernisation 2027');
+  await programForm.locator('input[name="owner"]').fill('Head of IT');
   await programForm
     .locator('select[name="siId"]')
     .selectOption({ label: 'SI-01 · Digital Workplace' });
@@ -155,9 +161,12 @@ test('builds and reconciles the FY2027 plan end to end @t1', async ({ page }) =>
   await programForm.getByRole('button', { name: 'Add program' }).click();
   await expect(page.getByText(/Annual program PRG-2027-001 created\./)).toBeVisible();
   // Programs are register rows: identity comes from the row text, not a heading.
-  await expect(
-    rowByText(page, 'PRG-2027-001 · Workplace Modernisation 2027'),
-  ).toBeVisible();
+  const createdProgramRow = rowByText(
+    page,
+    'PRG-2027-001 · Workplace Modernisation 2027',
+  );
+  await expect(createdProgramRow).toBeVisible();
+  await expect(createdProgramRow).toContainText('Owner: Head of IT');
 
   // The post-close settlement fixture needs its own FY2027 program. It is also
   // created while the plan is a draft: activation freezes program budgets, so a
@@ -181,6 +190,10 @@ test('builds and reconciles the FY2027 plan end to end @t1', async ({ page }) =>
   await postCloseProgramForm.locator('input[name="opexBudget"]').fill('0');
   await postCloseProgramForm.getByRole('button', { name: 'Add program' }).click();
   await expect(page.getByText(/Annual program POST-CLOSE-PRG-27 created\./)).toBeVisible();
+  // #165: a blank Owner still displays as Unassigned in the register.
+  await expect(
+    rowByText(page, 'POST-CLOSE-PRG-27 · Post-close settlement programme'),
+  ).toContainText('Owner: Unassigned');
 
   // W1a: the annual plan activation is in the strip below its programs register.
   await activateDraftPlan('Activate annual plan', 'FY2027 budget approved.');
@@ -203,6 +216,8 @@ test('builds and reconciles the FY2027 plan end to end @t1', async ({ page }) =>
       name: 'PRG-2027-001 · Workplace Modernisation 2027',
     }),
   ).toBeVisible();
+  // #165: the program thread page shows the program owner.
+  await expect(page.getByText('Owner: Head of IT')).toBeVisible();
   const programFiscalYear = page.getByRole('link', {
     name: 'FY2027 annual plan',
     exact: true,
@@ -218,6 +233,8 @@ test('builds and reconciles the FY2027 plan end to end @t1', async ({ page }) =>
     'Create project',
   );
   const projectForm = projectDialog.locator('form');
+  // #165: the project Owner input shares the same suggestion list.
+  await expect(projectForm.locator('datalist option[value="Head of IT"]')).toHaveCount(1);
   await projectForm
     .locator('select[name="originatingProgramId"]')
     .selectOption({ label: 'PRG-2027-001 · Workplace Modernisation 2027 (FY2027, SI-01)' });
@@ -623,6 +640,10 @@ test('builds and reconciles the FY2027 plan end to end @t1', async ({ page }) =>
   await expect(rowCell(importedRecurring, 4)).toHaveText(rp(10_000_000));
   await expect(rowCell(importedRecurring, 5)).toHaveText(rp(160_000_000));
   await expect(importedRecurring).toContainText('Exercise the opening import.');
+  // #165: the opening import's optional Owner column landed on the program.
+  await expect(
+    rowByText(page, 'PRG-2027-901 · Imported program one'),
+  ).toContainText('Owner: Head of Importing');
 
   // W9: the owner-added columns landed on the imported record, in its audit
   // snapshot and in the panel that reads custom_field_values.

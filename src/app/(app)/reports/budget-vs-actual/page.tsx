@@ -7,6 +7,7 @@ import {
 import { ReportNote, ReportShell } from '@/components/report-shell';
 import { Badge, Card, Money } from '@/components/ui';
 import { matchesAllCustomFieldFilters, resolveCustomFieldFilters } from '@/domain/custom-fields';
+import { ownerDisplayName } from '@/domain/owner';
 import { getBudgetVsActualReport } from '@/server/plan/report-queries';
 import {
   loadReportCustomFieldGroups,
@@ -96,6 +97,7 @@ export default async function BudgetVsActualPage({
               <tr>
                 <th className={th}>FY</th>
                 <th className={th}>SI / program</th>
+                <th className={th}>Owner</th>
                 <th className={th}>Capex available</th>
                 <th className={th}>Capex carry-in (included)</th>
                 <th className={th}>Capex allocated</th>
@@ -127,6 +129,7 @@ export default async function BudgetVsActualPage({
                       </div>
                     ) : null}
                   </td>
+                  <td className="py-3 pr-4">{ownerDisplayName(row.programOwner)}</td>
                   <td className="py-3 pr-4 whitespace-nowrap">
                     <Money value={row.capexAvailable} />
                   </td>
@@ -180,7 +183,7 @@ export default async function BudgetVsActualPage({
             </tbody>
             <tfoot className="border-t-2 border-slate-300 font-medium">
               <tr>
-                <td className="py-3 pr-4" colSpan={2}>
+                <td className="py-3 pr-4" colSpan={3}>
                   Total
                 </td>
                 <td className="py-3 pr-4 whitespace-nowrap">
@@ -248,6 +251,7 @@ export default async function BudgetVsActualPage({
                 <tr>
                   <th className={th}>Commitment FY</th>
                   <th className={th}>SI / program</th>
+                  <th className={th}>Owner</th>
                   <th className={th}>Capex reserve</th>
                   <th className={th}>Opex reserve</th>
                   <th className={th}>Total reserve</th>
@@ -263,6 +267,7 @@ export default async function BudgetVsActualPage({
                       </p>
                       <p className="text-slate-600">{row.programName}</p>
                     </td>
+                    <td className="py-3 pr-4">{ownerDisplayName(row.programOwner)}</td>
                     <td className="py-3 pr-4 whitespace-nowrap">
                       <Money value={row.postCloseReserveCapex} />
                     </td>

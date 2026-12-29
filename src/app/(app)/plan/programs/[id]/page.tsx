@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { PlanNav } from '@/components/plan-nav';
 import { programMoneyLine } from '@/domain/program-money-line';
+import { ownerDisplayName } from '@/domain/owner';
 import { listRevisionLines } from '@/server/plan/revision-lines';
 import { AnnualPlanBadge, Badge, Card, Money, PageHeader, StatusBadge } from '@/components/ui';
 import { NO_DELTAS } from '@/domain/revisions';
@@ -122,6 +123,7 @@ export default async function ProgramThreadPage({ params }: { params: Promise<{ 
                 <tr>
                   <th className={th}>Fiscal year</th>
                   <th className={th}>Program</th>
+                  <th className={th}>Owner</th>
                   <th className={th}>Plan status</th>
                   <th className={th}>Effective budget (capex / opex)</th>
                   <th className={th}>Revisions (capex / opex)</th>
@@ -152,6 +154,7 @@ export default async function ProgramThreadPage({ params }: { params: Promise<{ 
                         )}
                         {isCurrent ? <Badge tone="info">current</Badge> : null}
                       </td>
+                      <td className="py-3 pr-3">{ownerDisplayName(entry.program.owner)}</td>
                       <td className="py-3 pr-3">
                         <StatusBadge status={entry.annualPlan.status} />
                       </td>
@@ -243,7 +246,7 @@ export default async function ProgramThreadPage({ params }: { params: Promise<{ 
 
         <Card
           title="Current program"
-          description={`FY${current.annualPlan.fiscalYear} · ${current.si.code} · ${current.si.name}`}
+          description={`FY${current.annualPlan.fiscalYear} · ${current.si.code} · ${current.si.name} · Owner: ${ownerDisplayName(current.program.owner)}`}
           actions={
             <AnnualPlanBadge annualPlanId={current.annualPlan.id} tone="info">
               FY{current.annualPlan.fiscalYear}

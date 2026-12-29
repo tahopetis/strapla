@@ -267,6 +267,7 @@ test('imports a draft fiscal year\'s plan data through the three-step wizard @t2
   // The generated template is the fixture contract: the declared money headers
   // and the load-reason convention every created record's audit entry carries.
   expect(programsTemplate).toContain('Capex budget');
+  expect(programsTemplate).toContain('Owner');
   expect(programsTemplate).toContain(`Plan data — FY${REVISION_YEAR} import / <reference>`);
 
   const xlsxResponse = await page.request.get(new URL(xlsxHref, page.url()).toString());
@@ -315,10 +316,19 @@ test('imports a draft fiscal year\'s plan data through the three-step wizard @t2
   // carries the continuation link its template column named, validated against
   // the earlier-year program of the same initiative.
   await page.goto(annualPlanUrl);
-  await expect(rowByText(page, `${IMPORTED_PROGRAM.code} · ${IMPORTED_PROGRAM.name}`)).toBeVisible();
-  await expect(
-    rowByText(page, `${IMPORTED_SECOND_PROGRAM.code} · ${IMPORTED_SECOND_PROGRAM.name}`),
-  ).toBeVisible();
+  const importedProgramRow = rowByText(
+    page,
+    `${IMPORTED_PROGRAM.code} · ${IMPORTED_PROGRAM.name}`,
+  );
+  await expect(importedProgramRow).toBeVisible();
+  // #165: the plan-data import's optional Owner column landed on the program.
+  await expect(importedProgramRow).toContainText('Owner: Head of Importing');
+  const importedSecondProgramRow = rowByText(
+    page,
+    `${IMPORTED_SECOND_PROGRAM.code} · ${IMPORTED_SECOND_PROGRAM.name}`,
+  );
+  await expect(importedSecondProgramRow).toBeVisible();
+  await expect(importedSecondProgramRow).toContainText('Owner: Unassigned');
   await expect(page.getByText(IMPORT_CONTINUATION_LABEL)).toBeVisible();
 
   // The programs data set is spent: the wizard says so and the server guard

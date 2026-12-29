@@ -7,6 +7,7 @@ import {
   Form,
   HiddenField,
   MoneyField,
+  OwnerField,
   ReasonField,
   SelectField,
   SubmitButton,
@@ -39,6 +40,7 @@ export function RecurringOpsSection({
   customFields,
   customValues,
   timeZone = DEFAULT_INSTANCE_SETTINGS.timeZone,
+  ownerSuggestions = [],
 }: {
   detail: AnnualPlanDetail;
   editable: boolean;
@@ -70,7 +72,11 @@ export function RecurringOpsSection({
               description="The annual opex budget is the ceiling; carry-in comes from an opening balance or a prior-year carry-over."
               className="max-w-3xl"
             >
-              <RecurringOpsCreateForm detail={detail} customFields={customFields} />
+              <RecurringOpsCreateForm
+                detail={detail}
+                customFields={customFields}
+                ownerSuggestions={ownerSuggestions}
+              />
             </Modal>
           ) : null}
         </div>
@@ -103,6 +109,7 @@ export function RecurringOpsSection({
                 customFields={customFields}
                 customValues={customValues.get(row.item.id)}
                 timeZone={timeZone}
+                ownerSuggestions={ownerSuggestions}
               />
             ))}
           </tbody>
@@ -115,9 +122,11 @@ export function RecurringOpsSection({
 function RecurringOpsCreateForm({
   detail,
   customFields,
+  ownerSuggestions,
 }: {
   detail: AnnualPlanDetail;
   customFields: readonly CustomFieldDefinition[];
+  ownerSuggestions: readonly string[];
 }) {
   return (
     <Form action={createRecurringOpsAction} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -136,7 +145,7 @@ function RecurringOpsCreateForm({
         placeholder="No category"
         options={detail.categoryOptions}
       />
-      <TextField label="Owner" name="owner" maxLength={160} />
+      <OwnerField suggestions={ownerSuggestions} />
       <MoneyField label="Opex budget" name="opexBudget" defaultValue={0} required />
       <MoneyField label="Opex carry-in" name="carryInOpex" defaultValue={0} />
       <div className="sm:col-span-2 lg:col-span-3">
@@ -160,6 +169,7 @@ function RecurringOpsRegisterRow({
   customFields,
   customValues,
   timeZone,
+  ownerSuggestions,
 }: {
   row: RecurringOpsRow;
   detail: AnnualPlanDetail;
@@ -169,6 +179,7 @@ function RecurringOpsRegisterRow({
   customFields: readonly CustomFieldDefinition[];
   customValues?: CustomFieldValues;
   timeZone: string;
+  ownerSuggestions: readonly string[];
 }) {
   const { item } = row;
   const hasCustomValues = customFields.some((field) => customValues?.[field.id] !== undefined);
@@ -215,6 +226,7 @@ function RecurringOpsRegisterRow({
                     categoryName={row.categoryName}
                     customFields={customFields}
                     customValues={customValues}
+                    ownerSuggestions={ownerSuggestions}
                   />
                 </Modal>
                 <ConfirmDialog
@@ -244,6 +256,7 @@ function RecurringOpsRegisterRow({
                   categoryName={row.categoryName}
                   customFields={customFields}
                   customValues={customValues}
+                  ownerSuggestions={ownerSuggestions}
                 />
               </Modal>
             ) : null}
@@ -272,6 +285,7 @@ function RecurringOpsEditForm({
   categoryName,
   customFields,
   customValues,
+  ownerSuggestions,
 }: {
   detail: AnnualPlanDetail;
   item: RecurringOpsRow['item'];
@@ -279,6 +293,7 @@ function RecurringOpsEditForm({
   categoryName: string | null;
   customFields: readonly CustomFieldDefinition[];
   customValues?: CustomFieldValues;
+  ownerSuggestions: readonly string[];
 }) {
   return (
     <Form action={updateRecurringOpsAction} className="grid gap-3 sm:grid-cols-2">
@@ -295,7 +310,7 @@ function RecurringOpsEditForm({
         })}
         defaultValue={item.categoryId ?? ''}
       />
-      <TextField label="Owner" name="owner" defaultValue={item.owner} maxLength={160} />
+      <OwnerField defaultValue={item.owner} suggestions={ownerSuggestions} />
       <MoneyField label="Opex budget" name="opexBudget" defaultValue={item.opexBudget} required />
       <MoneyField label="Opex carry-in" name="carryInOpex" defaultValue={item.carryInOpex} />
       <div className="sm:col-span-2">

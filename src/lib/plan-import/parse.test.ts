@@ -39,6 +39,7 @@ describe('parsePlanImport — a good CSV file', () => {
       values: {
         code: 'PRG-2028-001',
         name: 'Platform modernisation',
+        owner: null,
         intendedSiCode: 'SI-01',
         continuationProgramCode: 'PRG-2027-001',
         capexBudget: 1_500_000_000,
@@ -51,6 +52,7 @@ describe('parsePlanImport — a good CSV file', () => {
       values: {
         code: 'PRG-2028-002',
         name: 'Service catalogue, tier 2',
+        owner: null,
         intendedSiCode: 'SI-02',
         continuationProgramCode: null,
         capexBudget: 1_000_000,
@@ -150,12 +152,25 @@ describe('parsePlanImport — a good CSV file', () => {
     expect(result.rows[0]?.values).toEqual({
       code: 'PRG-2028-001',
       name: 'Platform',
+      owner: null,
       intendedSiCode: 'SI-01',
       continuationProgramCode: null,
       capexBudget: 1000,
       opexBudget: 250,
       notes: null,
     });
+  });
+
+  it('maps the optional Owner column of an annual program row', async () => {
+    const result = await parseCsv(
+      [
+        'Code,Name,Owner,Intended strategic initiative code,Capex budget,Opex budget',
+        'PRG-2028-001,Platform,Head of IT,SI-01,1000,250',
+      ].join('\r\n'),
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.rows[0]?.values.owner).toBe('Head of IT');
   });
 
   it('ignores comment and blank lines, preserving physical line numbers', async () => {
@@ -549,7 +564,7 @@ describe('parsePlanImport — owner-added columns, template round trip', () => {
   });
 
   it('rejects an owner column that is not part of the declared field list', async () => {
-    // Annual programs has no owner column, so the sample column is undeclared.
+    // The Procurement method custom column is not a committed column on annual programs, so it is undeclared.
     const template = buildPlanCsvTemplate({
       dataSet: 'annual-programs',
       fiscalYear: 2028,

@@ -181,6 +181,14 @@ const ANNUAL_PROGRAM_FIELDS: readonly OpeningField[] = [
     example: 'Platform modernisation',
   },
   {
+    name: 'owner',
+    label: 'Owner',
+    type: TEXT,
+    required: false,
+    description: 'Accountable owner or division label.',
+    example: 'Head of IT',
+  },
+  {
     name: 'siCode',
     label: 'Strategic initiative code',
     type: TEXT,
@@ -415,7 +423,7 @@ export const OPENING_DATA_SETS: Record<OpeningDataSetId, OpeningDataSet> = {
     id: 'annual-programs',
     title: 'Annual programs',
     description:
-      'Annual programs with capex/opex budgets and the carry-in opening figures for the target annual plan.',
+      'Annual programs with their owner, capex/opex budgets and the carry-in opening figures for the target annual plan.',
     fields: ANNUAL_PROGRAM_FIELDS,
   },
   projects: {
