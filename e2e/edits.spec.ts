@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { openRowDialog, rowByText } from './support/dialogs';
+import { openDialog, openRowDialog, rowByText, rowCell } from './support/dialogs';
 import { rp } from './support/money';
 import { createProgramFixture } from './support/programs';
 import { createProject } from './support/projects';
@@ -54,6 +54,26 @@ const createProgram = async (
 /** The label the project create form uses for an annual-program option. */
 const programOptionLabel = (program: ProgramRef): string =>
   `${program.code} · ${program.name} (FY${FY}, SI-01)`;
+
+/** Registers one active text custom field on the recurring-ops entity. */
+async function addRecurringCustomField(
+  page: Page,
+  input: { name: string; description: string },
+): Promise<void> {
+  await page.goto('/admin/custom-fields');
+  const card = page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: 'Recurring Ops Item', exact: true }) });
+  await card.getByText('Add a field').click();
+  const form = card
+    .locator('form')
+    .filter({ has: page.getByRole('button', { name: 'Add field' }) });
+  await form.locator('input[name="name"]').fill(input.name);
+  await form.locator('select[name="type"]').selectOption('text');
+  await form.locator('textarea[name="description"]').fill(input.description);
+  await card.getByRole('button', { name: 'Add field' }).click();
+  await expect(page.getByText(`Custom field “${input.name}” added.`)).toBeVisible();
+}
 
 const openProject = async (page: Page, project: ProjectRef): Promise<void> => {
   await page.goto('/plan/projects');
@@ -149,48 +169,102 @@ test('edits a program in the open fiscal year @t2', async ({ page }) => {
   // Activation freezes the budget inputs; a budget change is a revision now.
   await expect(form.locator('input[name="capexBudget"]:not([type="hidden"])')).toHaveCount(0);
   await expect(dialog.getByText(/Budgets are frozen while the plan is active/)).toBeVisible();
+  // #165: the Owner input suggests the Owners already used in this plan.
+  await expect(form.locator('datalist option[value="Head of IT"]')).toHaveCount(1);
   await form.locator('input[name="name"]').fill('Edits program (revised)');
-  await form.locator('textarea[name="reason"]').fill('Name corrected by the edit test.');
+  await form.locator('input[name="owner"]').fill('Network Manager');
+  await form.locator('textarea[name="reason"]').fill('Name and owner corrected by the edit test.');
   await form.getByRole('button', { name: 'Save changes' }).click();
 
   await expect(page.getByText('Annual program EDITS-PRG-1 updated.')).toBeVisible();
   // the new name is the row's first cell; the budget is unchanged because it is frozen
   const revisedRow = rowByText(page, 'EDITS-PRG-1 · Edits program (revised)');
   await expect(revisedRow).toBeVisible();
+  await expect(revisedRow).toContainText('Owner: Network Manager');
   await expect(revisedRow.getByRole('cell').nth(1)).toHaveText(rp(20000000));
 });
 
 test('edits a recurring ops item in the open fiscal year @t2', async ({ page }) => {
+  const CUSTOM_FIELD = 'Edits service window';
+  await addRecurringCustomField(page, {
+    name: CUSTOM_FIELD,
+    description: 'Support window recorded for the edit test.',
+  });
+
   await openAnnualPlan(page);
-  const createForm = page
-    .locator('form')
-    .filter({ has: page.getByRole('button', { name: 'Add recurring ops item' }) });
+  const recurringCard = page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: 'Recurring operations', exact: true }) });
+  // The recurring ops register is a table: Item | Category | Owner | Opex budget
+  // | Carry-in | Available | actions, mirroring the annual programs register.
+  for (const header of ['Item', 'Category', 'Owner', 'Opex budget', 'Carry-in', 'Available']) {
+    await expect(
+      recurringCard.getByRole('columnheader', { name: header, exact: true }),
+    ).toBeVisible();
+  }
+
+  // The add form lives in the shared modal: it is not in the DOM until the
+  // section header's trigger is pressed, and the suggested code is prefilled.
+  const createDialog = await openDialog(
+    page,
+    page.getByRole('button', { name: 'Add recurring ops item', exact: true }),
+    'Add recurring ops item',
+  );
+  const createForm = createDialog.locator('form');
+  // #165: the recurring ops Owner input shares the plan's Owner suggestion list.
+  await expect(createForm.locator('datalist option[value="Head of IT"]')).toHaveCount(1);
+  const code = await createForm.locator('input[name="code"]').inputValue();
+  expect(code).toMatch(/^RO-2028-\d{3}$/);
   await createForm.locator('input[name="name"]').fill('Edits leased line');
   await createForm.locator('select[name="categoryId"]').selectOption({ label: 'Connectivity' });
   await createForm.locator('input[name="opexBudget"]').fill('24000000');
-  await page.getByRole('button', { name: 'Add recurring ops item' }).click();
+  await createForm.locator('textarea[name="notes"]').fill('Leased line notes.');
+  await createForm.getByLabel(CUSTOM_FIELD).fill('24x7');
+  await createForm.getByRole('button', { name: 'Add recurring ops item' }).click();
   await expect(page.getByText('Recurring ops item “Edits leased line” created.')).toBeVisible();
 
-  const card = page.locator('section').filter({ hasText: 'Edits leased line' });
-  await card.locator('summary', { hasText: 'Edit item' }).click();
-  const form = card
-    .locator('form')
-    .filter({ has: page.getByRole('button', { name: 'Save changes' }) });
-  await form.locator('input[name="name"]').fill('Edits leased line (revised)');
-  await form.locator('input[name="opexBudget"]').fill('30000000');
-  await form.locator('input[name="owner"]').fill('Connectivity Lead');
-  await form.locator('textarea[name="reason"]').fill('Revised by the edit test.');
-  await form.getByRole('button', { name: 'Save changes' }).click();
+  let row = rowByText(page, `${code} · Edits leased line`);
+  await expect(row).toBeVisible();
+  await expect(rowCell(row, 1)).toHaveText('Connectivity');
+  await expect(rowCell(row, 2)).toHaveText('Unassigned');
+  await expect(rowCell(row, 3)).toHaveText(rp(24000000));
+  await expect(rowCell(row, 4)).toHaveText(rp(0));
+  await expect(rowCell(row, 5)).toHaveText(rp(24000000));
+  await expect(row).toContainText('Leased line notes.');
+  // Custom-field values render in a sub-row beneath the item, like the program
+  // register's Additional fields panel.
+  await expect(recurringCard.getByText('Additional fields')).toBeVisible();
+  await expect(recurringCard.locator('dt', { hasText: CUSTOM_FIELD })).toBeVisible();
+  await expect(recurringCard.locator('dd', { hasText: '24x7' })).toBeVisible();
+
+  // The edit form lives in the shared modal: it is not in the DOM until the
+  // row's trigger is pressed.
+  await expect(row.locator('form')).toHaveCount(0);
+  const editDialog = await openRowDialog(page, row, 'Edit item', 'Edit item');
+  const editForm = editDialog.locator('form');
+  await expect(editForm.locator('datalist option[value="Head of IT"]')).toHaveCount(1);
+  await expect(editForm.getByLabel(CUSTOM_FIELD)).toHaveValue('24x7');
+  await editForm.locator('input[name="name"]').fill('Edits leased line (revised)');
+  await editForm.locator('input[name="opexBudget"]').fill('30000000');
+  await editForm.locator('input[name="owner"]').fill('Connectivity Lead');
+  await editForm.locator('textarea[name="notes"]').fill('Revised leased line notes.');
+  await editForm.getByLabel(CUSTOM_FIELD).fill('24x7 support');
+  await editForm.locator('textarea[name="reason"]').fill('Revised by the edit test.');
+  await editForm.getByRole('button', { name: 'Save changes' }).click();
 
   await expect(
     page.getByText('Recurring ops item “Edits leased line (revised)” updated.'),
   ).toBeVisible();
-  await expect(
-    page.getByRole('heading', { name: /Edits leased line \(revised\)$/ }),
-  ).toBeVisible();
+  row = rowByText(page, `${code} · Edits leased line (revised)`);
+  await expect(row).toBeVisible();
+  await expect(rowCell(row, 1)).toHaveText('Connectivity');
+  await expect(rowCell(row, 2)).toHaveText('Connectivity Lead');
   // Available = opex budget + carry-in (0 here)
-  await expect(cardValue(page, 'Edits leased line (revised)', 'Available')).toHaveText(rp(30000000));
-  await expect(page.getByText('Owner: Connectivity Lead')).toBeVisible();
+  await expect(rowCell(row, 3)).toHaveText(rp(30000000));
+  await expect(rowCell(row, 4)).toHaveText(rp(0));
+  await expect(rowCell(row, 5)).toHaveText(rp(30000000));
+  await expect(row).toContainText('Revised leased line notes.');
+  await expect(recurringCard.locator('dd', { hasText: '24x7 support' })).toBeVisible();
 });
 
 test('updates a year allocation and reflects it on the project and execution summary @t2', async ({

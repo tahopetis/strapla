@@ -59,6 +59,7 @@ function programContext(status: 'draft' | 'active' | 'closed') {
       prevProgramId: null,
       code: 'PRG-2027-01',
       name: 'Network renewal',
+      owner: 'Head of IT',
       capexBudget: 1_000_000_000,
       opexBudget: 200_000_000,
       carryInCapex: 0,
@@ -111,6 +112,7 @@ function updateForm(overrides: Record<string, string> = {}): FormData {
     id: PROGRAM_ID,
     code: 'PRG-2027-01',
     name: 'Network renewal',
+    owner: 'Head of IT',
     siId: SI_ID,
     prevProgramId: '',
     capexBudget: '1000000000',
@@ -131,6 +133,7 @@ function createForm(overrides: Record<string, string> = {}): FormData {
     annualPlanId: PLAN_ID,
     code: 'PRG-2027-09',
     name: 'New workstream',
+    owner: 'Head of IT',
     siId: SI_ID,
     prevProgramId: '',
     capexBudget: '0',
@@ -207,6 +210,48 @@ describe('updateProgramAction activation freeze', () => {
     );
   });
 
+  it('lets the owner change on an active plan and records it in the audit snapshots', async () => {
+    const db = database(
+      [programContext('active')],
+      [
+        {
+          annualPlan: { id: PLAN_ID, fiscalYear: FISCAL_YEAR, status: 'active' },
+          strategicPlan: { id: 'sp-1', status: 'active' },
+        },
+      ],
+      [{ id: SI_ID, planId: 'sp-1', voidedAt: null }],
+    );
+    const write = updateChain([
+      { ...programContext('active').program, owner: 'Network Manager' },
+    ]);
+    const tx = { update: vi.fn().mockReturnValue(write) };
+    db.transaction.mockImplementation(
+      async (callback: (executor: typeof tx) => Promise<void>) => callback(tx),
+    );
+    mocks.getDb.mockReturnValue(db);
+
+    await expect(
+      updateProgramAction(INITIAL, updateForm({ owner: '  Network Manager  ' })),
+    ).rejects.toThrow('NEXT_REDIRECT');
+
+    expect(write.set).toHaveBeenCalledWith(
+      expect.objectContaining({
+        owner: 'Network Manager',
+        capexBudget: 1_000_000_000,
+      }),
+    );
+    expect(mocks.recordAudit).toHaveBeenCalledWith(
+      tx,
+      expect.objectContaining({
+        action: 'update',
+        entityType: 'annual_program',
+        reason: 'Scope clarified',
+        before: expect.objectContaining({ owner: 'Head of IT' }),
+        after: expect.objectContaining({ owner: 'Network Manager' }),
+      }),
+    );
+  });
+
   it('keeps budget edits while the plan is a draft', async () => {
     const db = database(
       [programContext('draft')],
@@ -265,6 +310,51 @@ describe('createProgramAction activation freeze', () => {
     expect(state.status).toBe('error');
     expect(state.message).toMatch(/zero budget/i);
     expect(db.transaction).not.toHaveBeenCalled();
+  });
+
+  it('creates a program with its trimmed owner and audits the owner snapshot', async () => {
+    const db = database([programContext('active')], [{ id: SI_ID, planId: 'sp-1', voidedAt: null }]);
+    const duplicateCheck = queryChain([]);
+    const inserted = {
+      ...programContext('active').program,
+      id: '44444444-4444-4444-8444-444444444444',
+      code: 'PRG-2027-09',
+      name: 'New workstream',
+      owner: 'Network Manager',
+      capexBudget: 0,
+      opexBudget: 0,
+      notes: null,
+      voidedAt: null,
+    };
+    const insert = {
+      values: vi.fn().mockReturnValue({
+        returning: vi.fn().mockResolvedValue([inserted]),
+      }),
+    };
+    const tx = {
+      select: vi.fn().mockReturnValue(duplicateCheck),
+      insert: vi.fn().mockReturnValue(insert),
+    };
+    db.transaction.mockImplementation(
+      async (callback: (executor: typeof tx) => Promise<void>) => callback(tx),
+    );
+    mocks.getDb.mockReturnValue(db);
+
+    await expect(
+      createProgramAction(INITIAL, createForm({ owner: '  Network Manager  ' })),
+    ).rejects.toThrow('NEXT_REDIRECT');
+
+    expect(insert.values).toHaveBeenCalledWith(
+      expect.objectContaining({ owner: 'Network Manager' }),
+    );
+    expect(mocks.recordAudit).toHaveBeenCalledWith(
+      tx,
+      expect.objectContaining({
+        action: 'create',
+        entityType: 'annual_program',
+        after: expect.objectContaining({ owner: 'Network Manager' }),
+      }),
+    );
   });
 
   it('accepts a new program starting at zero and funds it by revision later', async () => {

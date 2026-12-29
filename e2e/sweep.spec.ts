@@ -124,6 +124,14 @@ test('sweeps reports, administration and help routes @t3', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Reports', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Exports and print views' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Open report' }).first()).toBeVisible();
+  const divisionCard = page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: 'Division budget and spend', exact: true }) });
+  await expect(divisionCard).toBeVisible();
+  await expect(divisionCard.getByRole('link', { name: 'Open report' })).toHaveAttribute(
+    'href',
+    '/reports/division',
+  );
 
   await page.goto('/reports/si-five-year');
   await expect(page.getByRole('heading', { name: 'SI five-year view', exact: true })).toBeVisible();
@@ -146,6 +154,16 @@ test('sweeps reports, administration and help routes @t3', async ({ page }) => {
   await page.goto('/reports/budget-vs-actual');
   await expect(page.getByRole('heading', { name: 'Budget versus actual' })).toBeVisible();
   await expect(page.getByText('SI-01 · PRG-2027-001')).toBeVisible();
+  await expect(exportControl(page, 'CSV').first()).toBeVisible();
+  await expect(exportControl(page, 'XLSX').first()).toBeVisible();
+
+  await page.goto('/reports/division');
+  await expect(
+    page.getByRole('heading', { name: 'Division budget and spend', exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Budget owned', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Projects run', exact: true })).toBeVisible();
+  await expect(page.getByText('Unassigned').first()).toBeVisible();
   await expect(exportControl(page, 'CSV').first()).toBeVisible();
   await expect(exportControl(page, 'XLSX').first()).toBeVisible();
 

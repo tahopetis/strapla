@@ -54,8 +54,12 @@ describe('opening data sets', () => {
     expect(initiativeFields).not.toContain('priorProgramBudgetUsed');
 
     const programFields = names('annual-programs');
+    expect(programFields).toContain('owner');
     expect(programFields).toContain('carryInCapex');
     expect(programFields).toContain('carryInOpex');
+    expect(
+      openingFieldList('annual-programs').find((field) => field.name === 'owner'),
+    ).toMatchObject({ label: 'Owner', type: 'text', required: false });
 
     const projectFields = names('projects');
     expect(projectFields).toContain('openingAllocated');

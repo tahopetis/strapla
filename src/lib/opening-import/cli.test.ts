@@ -61,11 +61,11 @@ describe('opening-import CLI', () => {
     expect(stdout).toContain('Opening balance — FY2026 close / <reference>');
 
     const template = await readFile(templatePath, 'utf8');
-    expect(template).toContain('Code,Name,Strategic initiative code');
+    expect(template).toContain('Code,Name,Owner,Strategic initiative code');
     const filledPath = join(directory, 'annual-programs-filled.csv');
     await writeFile(
       filledPath,
-      `${template}PRG-09,Service catalogue,SI-01,PRG-09-2026,1000000,2000000,,,,`,
+      `${template}PRG-09,Service catalogue,Head of IT,SI-01,PRG-09-2026,1000000,2000000,,,,`,
       'utf8',
     );
 

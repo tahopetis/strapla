@@ -59,6 +59,7 @@ function programAfter(row: AnnualProgram): Record<string, unknown> {
   return {
     code: row.code,
     name: row.name,
+    owner: row.owner,
     capexBudget: row.capexBudget,
     opexBudget: row.opexBudget,
     prevProgramId: row.prevProgramId,

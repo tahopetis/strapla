@@ -11,6 +11,7 @@ import {
   Form,
   HiddenField,
   MoneyField,
+  OwnerField,
   ReasonField,
   SelectField,
   SubmitButton,
@@ -34,7 +35,8 @@ import {
   primaryButtonClass,
 } from '@/components/ui';
 import type { CustomFieldDefinition, CustomFieldValues } from '@/domain/custom-fields';
-import { CORRECTED_AFTER_CLOSE_LABEL } from '@/domain/corrections';
+import { CORRECTION_BANNER, CORRECTED_AFTER_CLOSE_LABEL } from '@/domain/corrections';
+import { ownerDisplayName } from '@/domain/owner';
 import { formatDate } from '@/lib/format';
 import { PLAN_IMPORT_DATA_SET_ORDER } from '@/lib/plan-import/field-list';
 import { isRecordId } from '@/lib/record-id';
@@ -43,6 +45,7 @@ import { getAnnualPlanDetail } from '@/server/plan/annual-queries';
 import { listCarryTargetOptions } from '@/server/plan/carry-queries';
 import { getPlanImportScene } from '@/server/plan/plan-import-queries';
 import { listPlanCorrections, type PlanCorrection } from '@/server/plan/correction-queries';
+import { listOwnerSuggestions } from '@/server/plan/owner-queries';
 import { listCustomFieldDefinitions, readCustomFieldValuesMap } from '@/server/custom-fields/data';
 import {
   activateAnnualPlanAction,
@@ -58,9 +61,6 @@ export const metadata: Metadata = { title: 'Annual plan' };
 const linkClass = 'text-slate-700 underline decoration-slate-300 underline-offset-2 hover:text-slate-900';
 /** One header per column in the programs register below. */
 const PROGRAM_COLUMNS = 10;
-/** The closed-year correction ceremony, kept identical to the other record edits. */
-const CORRECTION_BANNER =
-  'This fiscal year is closed. Saving is recorded as a correction after close, and the close snapshot does not change.';
 
 
 export default async function AnnualPlanPage({
@@ -100,8 +100,14 @@ export default async function AnnualPlanPage({
   const canActivate =
     editable && detail.annualPlan.status === 'draft' && detail.strategicPlan.status === 'active';
 
-  const [programFields, programValues, recurringFields, recurringValues, carryTargets] =
-    await Promise.all([
+  const [
+    programFields,
+    programValues,
+    recurringFields,
+    recurringValues,
+    carryTargets,
+    ownerSuggestions,
+  ] = await Promise.all([
     listCustomFieldDefinitions('annual_program'),
     readCustomFieldValuesMap(
       'annual_program',
@@ -113,6 +119,7 @@ export default async function AnnualPlanPage({
       detail.recurringOps.map((row) => row.item.id),
     ),
     listCarryTargetOptions(detail.annualPlan.id),
+    listOwnerSuggestions(detail.strategicPlan.id),
   ]);
 
   // The corrections recorded against this fiscal year (ADR-0007 §6, §8). Only a
@@ -277,6 +284,7 @@ export default async function AnnualPlanPage({
           correctedRecords={correctedRecords}
           customFields={programFields}
           customValues={programValues}
+          ownerSuggestions={ownerSuggestions}
           timeZone={settings.timeZone}
           activation={
             canActivate
@@ -298,6 +306,7 @@ export default async function AnnualPlanPage({
           correctedRecords={correctedRecords}
           customFields={recurringFields}
           customValues={recurringValues}
+          ownerSuggestions={ownerSuggestions}
         />
       </div>
     </div>
@@ -312,6 +321,7 @@ function ProgramsSection({
   correctedRecords,
   customFields,
   customValues,
+  ownerSuggestions,
   activation,
   timeZone,
 }: {
@@ -322,6 +332,7 @@ function ProgramsSection({
   correctedRecords: ReadonlySet<string>;
   customFields: readonly CustomFieldDefinition[];
   customValues: Map<string, CustomFieldValues>;
+  ownerSuggestions: readonly string[];
   activation?: PlanActivation;
   timeZone: string;
 }) {
@@ -352,6 +363,7 @@ function ProgramsSection({
                   maxLength={40}
                 />
                 <TextField label="Name" name="name" required maxLength={160} />
+                <OwnerField suggestions={ownerSuggestions} />
                 <SelectField
                   label="Strategic initiative"
                   name="siId"
@@ -448,6 +460,7 @@ function ProgramsSection({
                     corrected={correctedRecords.has(row.program.id)}
                     customFields={customFields}
                     customValues={customValues.get(row.program.id)}
+                    ownerSuggestions={ownerSuggestions}
                     timeZone={timeZone}
                   />
                 ))}
@@ -473,6 +486,7 @@ function ProgramRegisterRow({
   corrected,
   customFields,
   customValues,
+  ownerSuggestions,
   timeZone,
 }: {
   row: ProgramRow;
@@ -483,6 +497,7 @@ function ProgramRegisterRow({
   corrected: boolean;
   customFields: readonly CustomFieldDefinition[];
   customValues?: CustomFieldValues;
+  ownerSuggestions: readonly string[];
   timeZone: string;
 }) {
   const { program, availability, allocatedCapex, allocatedOpex, position } = row;
@@ -498,6 +513,7 @@ function ProgramRegisterRow({
           <p className="text-slate-600">
             {row.siCode} · {row.siName}
           </p>
+          <p className="text-slate-600">Owner: {ownerDisplayName(program.owner)}</p>
           {row.continuationLabel ? (
             <p className="text-slate-600">Continues program {row.continuationLabel}.</p>
           ) : null}
@@ -569,6 +585,7 @@ function ProgramRegisterRow({
                     budgetEditable={budgetEditable}
                     customFields={customFields}
                     customValues={customValues}
+                    ownerSuggestions={ownerSuggestions}
                   />
                 </Modal>
                 <ConfirmDialog
@@ -598,6 +615,7 @@ function ProgramRegisterRow({
                   budgetEditable={budgetEditable}
                   customFields={customFields}
                   customValues={customValues}
+                  ownerSuggestions={ownerSuggestions}
                 />
               </Modal>
             ) : null}
@@ -626,18 +644,21 @@ function ProgramEditForm({
   budgetEditable,
   customFields,
   customValues,
+  ownerSuggestions,
 }: {
   program: ProgramRow['program'];
   detail: AnnualPlanDetail;
   budgetEditable: boolean;
   customFields: readonly CustomFieldDefinition[];
   customValues?: CustomFieldValues;
+  ownerSuggestions: readonly string[];
 }) {
   return (
     <Form action={updateProgramAction} className="grid gap-3 sm:grid-cols-2">
       <HiddenField name="id" value={program.id} />
       <TextField label="Code" name="code" defaultValue={program.code} required maxLength={40} />
       <TextField label="Name" name="name" defaultValue={program.name} required maxLength={160} />
+      <OwnerField defaultValue={program.owner} suggestions={ownerSuggestions} />
       <SelectField
         label="Strategic initiative"
         name="siId"
@@ -672,7 +693,7 @@ function ProgramEditForm({
           <HiddenField name="capexBudget" value={String(program.capexBudget)} />
           <HiddenField name="opexBudget" value={String(program.opexBudget)} />
           <p className="sm:col-span-2 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
-            Budgets are frozen while the plan is active. Name, notes and the strategic
+            Budgets are frozen while the plan is active. Name, owner, notes and the strategic
             initiative stay editable; a budget change is{' '}
             <Link
               href={`/plan/annual/${detail.annualPlan.id}/revisions`}

@@ -52,6 +52,7 @@ describe('sample workbooks', () => {
     expect(result.rows).toHaveLength(3);
     expect(result.rows[1]?.values).toMatchObject({
       code: 'PRG-02',
+      owner: null,
       prevProgramCode: null,
       carryInCapex: null,
     });

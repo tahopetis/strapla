@@ -11,6 +11,7 @@ import {
 import { useFormStatus } from 'react-dom';
 import { initialFormState, type FormAction, type FormState } from '@/lib/form-state';
 import { currencySymbol, moneyFieldHint } from '@/domain/instance-settings';
+import { OWNER_MAX_LENGTH } from '@/domain/owner';
 import { useInstanceSettings } from './settings-provider';
 import {
   dangerButtonClass,
@@ -171,6 +172,7 @@ export function TextField({
   autoComplete,
   maxLength,
   minLength,
+  suggestions,
   className,
 }: {
   label: string;
@@ -183,9 +185,12 @@ export function TextField({
   autoComplete?: string;
   maxLength?: number;
   minLength?: number;
+  suggestions?: readonly string[];
   className?: string;
 }) {
   const { error, echo, errorId, hintId, describedBy, invalid } = useFieldState(name);
+  const suggestionListId = useId();
+  const hasSuggestions = suggestions !== undefined && suggestions.length > 0;
   // A password is never echoed back into the DOM.
   const value = type === 'password' ? undefined : (echo ?? defaultValue ?? undefined);
 
@@ -202,14 +207,50 @@ export function TextField({
           autoComplete={autoComplete}
           maxLength={maxLength}
           minLength={minLength}
+          list={hasSuggestions ? suggestionListId : undefined}
           aria-invalid={invalid}
           aria-describedby={describedBy(Boolean(hint))}
           className={inputClass}
         />
+        {hasSuggestions ? (
+          <datalist id={suggestionListId}>
+            {suggestions.map((suggestion) => (
+              <option key={suggestion} value={suggestion} />
+            ))}
+          </datalist>
+        ) : null}
         {hint ? <FieldHint id={hintId}>{hint}</FieldHint> : null}
         <FieldErrorText id={errorId} error={error} />
       </span>
     </label>
+  );
+}
+
+/**
+ * The shared Owner input (issue #165): a trimmed free-text owner with an
+ * optional suggestion list. Every Owner surface — strategic initiative, annual
+ * program, project and recurring ops item — uses this component so the
+ * datalist behaves the same and the typed value is echoed on a refused save.
+ * The suggestions are advisory only; any value is still accepted and saved.
+ */
+export function OwnerField({
+  defaultValue,
+  suggestions = [],
+  hint = 'Optional: choose an owner used in this plan or type a new one.',
+}: {
+  defaultValue?: string | null;
+  suggestions?: readonly string[];
+  hint?: ReactNode;
+}) {
+  return (
+    <TextField
+      label="Owner"
+      name="owner"
+      defaultValue={defaultValue}
+      maxLength={OWNER_MAX_LENGTH}
+      suggestions={suggestions}
+      hint={hint}
+    />
   );
 }
 

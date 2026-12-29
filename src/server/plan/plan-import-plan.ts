@@ -218,6 +218,7 @@ const FORM_TEXT = {
   initiativeNotes: initiativeCreateSchema.shape.notes,
   programCode: programCreateSchema.shape.code,
   programName: programCreateSchema.shape.name,
+  programOwner: programCreateSchema.shape.owner,
   programNotes: programCreateSchema.shape.notes,
   projectCode: projectUpdateSchema.shape.code,
   projectName: projectCreateSchema.shape.name,
@@ -585,6 +586,13 @@ function planPrograms(
       labelFor(dataSet, 'name'),
       errors,
     );
+    const ownerResult = formText(
+      FORM_TEXT.programOwner,
+      text(row, 'owner'),
+      row,
+      labelFor(dataSet, 'owner'),
+      errors,
+    );
     const notesResult = formText(
       FORM_TEXT.programNotes,
       text(row, 'notes'),
@@ -594,7 +602,7 @@ function planPrograms(
     );
     const code = codeResult.ok ? codeResult.value : null;
     const name = nameResult.ok ? nameResult.value : null;
-    let valid = codeResult.ok && nameResult.ok && notesResult.ok;
+    let valid = codeResult.ok && nameResult.ok && ownerResult.ok && notesResult.ok;
 
     if (code !== null && seen.has(code)) {
       pushError(
@@ -700,6 +708,7 @@ function planPrograms(
         siId,
         code,
         name,
+        owner: ownerResult.ok ? ownerResult.value : null,
         capexBudget: capexBudget ?? 0,
         opexBudget: opexBudget ?? 0,
         prevProgramId,

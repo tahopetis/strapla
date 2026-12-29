@@ -7,6 +7,7 @@ import {
 import { ReportNote, ReportShell } from '@/components/report-shell';
 import { Badge, Card, Money } from '@/components/ui';
 import { matchesAllCustomFieldFilters, resolveCustomFieldFilters } from '@/domain/custom-fields';
+import { ownerDisplayName } from '@/domain/owner';
 import { getAnnualPlanReport } from '@/server/plan/report-queries';
 import {
   loadReportCustomFieldGroups,
@@ -110,6 +111,7 @@ export default async function AnnualPlanReportPage({
               <tr>
                 <th className={th}>FY</th>
                 <th className={th}>SI / program</th>
+                <th className={th}>Owner</th>
                 <th className={th}>Capex effective budget</th>
                 <th className={th}>Capex carry-in</th>
                 <th className={th}>Capex available</th>
@@ -141,6 +143,7 @@ export default async function AnnualPlanReportPage({
                       </div>
                     ) : null}
                   </td>
+                  <td className="py-3 pr-4">{ownerDisplayName(row.programOwner)}</td>
                   <td className="py-3 pr-4 whitespace-nowrap">
                     <Money value={row.effectiveCapexBudget} />
                   </td>
@@ -194,7 +197,7 @@ export default async function AnnualPlanReportPage({
             </tbody>
             <tfoot className="border-t-2 border-slate-300 font-medium">
               <tr>
-                <td className="py-3 pr-4" colSpan={2}>
+                <td className="py-3 pr-4" colSpan={3}>
                   Total
                 </td>
                 <td className="py-3 pr-4 whitespace-nowrap">

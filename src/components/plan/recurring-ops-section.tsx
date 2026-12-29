@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import Link from 'next/link';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { CustomFieldInputs, CustomFieldsPanel } from '@/components/custom-fields';
@@ -6,17 +7,19 @@ import {
   Form,
   HiddenField,
   MoneyField,
+  OwnerField,
   ReasonField,
   SelectField,
   SubmitButton,
   TextAreaField,
   TextField,
 } from '@/components/form';
-import { CorrectionDisclosure } from '@/components/plan/correction-disclosure';
-import { Badge, Card, EmptyState, Money } from '@/components/ui';
-import { CORRECTED_AFTER_CLOSE_LABEL } from '@/domain/corrections';
+import { Modal, ModalCloseButton } from '@/components/modal';
+import { Badge, Card, EmptyState, Money, Table, Td, Th, primaryButtonClass } from '@/components/ui';
+import { CORRECTION_BANNER, CORRECTED_AFTER_CLOSE_LABEL } from '@/domain/corrections';
 import type { CustomFieldDefinition, CustomFieldValues } from '@/domain/custom-fields';
 import { spendCategoryOptionsForEdit } from '@/domain/spend-categories';
+import { ownerDisplayName } from '@/domain/owner';
 import type { AnnualPlanDetail, RecurringOpsRow } from '@/server/plan/annual-queries';
 import {
   createRecurringOpsAction,
@@ -24,7 +27,8 @@ import {
   voidRecurringOpsAction,
 } from '@/server/plan/recurring-actions';
 
-const summaryClass = 'cursor-pointer text-sm font-medium text-slate-700';
+/** One header per column in the recurring-ops register below. */
+const RECURRING_OPS_COLUMNS = 7;
 
 export function RecurringOpsSection({
   detail,
@@ -34,6 +38,7 @@ export function RecurringOpsSection({
   customFields,
   customValues,
   timeZone = DEFAULT_INSTANCE_SETTINGS.timeZone,
+  ownerSuggestions,
 }: {
   detail: AnnualPlanDetail;
   editable: boolean;
@@ -44,77 +49,113 @@ export function RecurringOpsSection({
   customValues: Map<string, CustomFieldValues>;
   /** Time zone of the instance, for date-valued custom fields. */
   timeZone?: string;
+  /** Owner-name suggestions for the shared owner input (#165). */
+  ownerSuggestions: readonly string[];
 }) {
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold tracking-tight">Recurring operations</h2>
-        <Badge>{detail.recurringOps.length}</Badge>
-      </div>
-      <p className="text-sm text-slate-600">
-        Opex-only annual budget items such as leased lines, existing maintenance and subscriptions. They
-        are not linked to an SI and have no projects; commitments and spend are managed on the item page.
-      </p>
-
-      {editable ? (
-        <Card
-          title="Add recurring ops item"
-          description="The annual opex budget is the ceiling; carry-in comes from an opening balance or a prior-year carry-over."
-        >
-          <Form action={createRecurringOpsAction} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <HiddenField name="annualPlanId" value={detail.annualPlan.id} />
-            <TextField
-              label="Code"
-              name="code"
-              defaultValue={detail.suggestedRecurringOpsCode}
-              required
-              maxLength={40}
-            />
-            <TextField label="Name" name="name" required maxLength={160} />
-            <SelectField
-              label="Category"
-              name="categoryId"
-              placeholder="No category"
-              options={detail.categoryOptions}
-            />
-            <TextField label="Owner" name="owner" maxLength={160} />
-            <MoneyField label="Opex budget" name="opexBudget" defaultValue={0} required />
-            <MoneyField label="Opex carry-in" name="carryInOpex" defaultValue={0} />
-            <div className="sm:col-span-2 lg:col-span-3">
-              <TextAreaField label="Notes" name="notes" rows={2} />
-            </div>
-            <CustomFieldInputs fields={customFields} />
-            <div className="sm:col-span-2 lg:col-span-3">
-              <SubmitButton>Add recurring ops item</SubmitButton>
-            </div>
-          </Form>
-        </Card>
-      ) : null}
-
+    <Card
+      title="Recurring operations"
+      description="Opex-only annual budget items such as leased lines, existing maintenance and subscriptions. They are not linked to an SI and have no projects; commitments and spend are managed on the item page."
+      actions={
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge>{detail.recurringOps.length}</Badge>
+          {editable ? (
+            <Modal
+              triggerLabel="Add recurring ops item"
+              triggerClassName={primaryButtonClass}
+              title="Add recurring ops item"
+              description="The annual opex budget is the ceiling; carry-in comes from an opening balance or a prior-year carry-over."
+              className="max-w-3xl"
+            >
+              <RecurringOpsCreateForm
+                detail={detail}
+                customFields={customFields}
+                ownerSuggestions={ownerSuggestions}
+              />
+            </Modal>
+          ) : null}
+        </div>
+      }
+    >
       {detail.recurringOps.length === 0 ? (
         <EmptyState>No recurring ops items in this annual plan yet.</EmptyState>
       ) : (
-        <div className="space-y-4">
-          {detail.recurringOps.map((row) => (
-            <RecurringOpsCard
-              key={row.item.id}
-              row={row}
-              detail={detail}
-              editable={editable}
-              correctable={correctable}
-              corrected={correctedRecords.has(row.item.id)}
-              customFields={customFields}
-              customValues={customValues.get(row.item.id)}
-              timeZone={timeZone}
-            />
-          ))}
-        </div>
+        <Table>
+          <thead>
+            <tr>
+              <Th>Item</Th>
+              <Th>Category</Th>
+              <Th>Owner</Th>
+              <Th>Opex budget</Th>
+              <Th>Carry-in</Th>
+              <Th>Available</Th>
+              <Th />
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {detail.recurringOps.map((row) => (
+              <RecurringOpsRegisterRow
+                key={row.item.id}
+                row={row}
+                detail={detail}
+                editable={editable}
+                correctable={correctable}
+                corrected={correctedRecords.has(row.item.id)}
+                customFields={customFields}
+                customValues={customValues.get(row.item.id)}
+                timeZone={timeZone}
+                ownerSuggestions={ownerSuggestions}
+              />
+            ))}
+          </tbody>
+        </Table>
       )}
-    </div>
+    </Card>
   );
 }
 
-function RecurringOpsCard({
+function RecurringOpsCreateForm({
+  detail,
+  customFields,
+  ownerSuggestions,
+}: {
+  detail: AnnualPlanDetail;
+  customFields: readonly CustomFieldDefinition[];
+  ownerSuggestions: readonly string[];
+}) {
+  return (
+    <Form action={createRecurringOpsAction} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <HiddenField name="annualPlanId" value={detail.annualPlan.id} />
+      <TextField
+        label="Code"
+        name="code"
+        defaultValue={detail.suggestedRecurringOpsCode}
+        required
+        maxLength={40}
+      />
+      <TextField label="Name" name="name" required maxLength={160} />
+      <SelectField
+        label="Category"
+        name="categoryId"
+        placeholder="No category"
+        options={detail.categoryOptions}
+      />
+      <OwnerField suggestions={ownerSuggestions} />
+      <MoneyField label="Opex budget" name="opexBudget" defaultValue={0} required />
+      <MoneyField label="Opex carry-in" name="carryInOpex" defaultValue={0} />
+      <div className="sm:col-span-2 lg:col-span-3">
+        <TextAreaField label="Notes" name="notes" rows={2} />
+      </div>
+      <CustomFieldInputs fields={customFields} />
+      <div className="flex justify-end gap-2 sm:col-span-2 lg:col-span-3">
+        <ModalCloseButton />
+        <SubmitButton>Add recurring ops item</SubmitButton>
+      </div>
+    </Form>
+  );
+}
+
+function RecurringOpsRegisterRow({
   row,
   detail,
   editable,
@@ -123,6 +164,7 @@ function RecurringOpsCard({
   customFields,
   customValues,
   timeZone,
+  ownerSuggestions,
 }: {
   row: RecurringOpsRow;
   detail: AnnualPlanDetail;
@@ -131,101 +173,106 @@ function RecurringOpsCard({
   corrected: boolean;
   customFields: readonly CustomFieldDefinition[];
   customValues?: CustomFieldValues;
-  timeZone?: string;
+  timeZone: string;
+  ownerSuggestions: readonly string[];
 }) {
   const { item } = row;
+  const hasCustomValues = customFields.some((field) => customValues?.[field.id] !== undefined);
+
   return (
-    <Card
-      title={`${item.code} · ${item.name}`}
-      description={row.categoryName ? `Category: ${row.categoryName}` : undefined}
-      actions={
-        <div className="flex flex-wrap items-center gap-1">
-          {corrected ? <Badge tone="warning">{CORRECTED_AFTER_CLOSE_LABEL}</Badge> : null}
-          <Badge tone="info">Opex only</Badge>
-        </div>
-      }
-    >
-      <dl className="grid gap-4 text-sm sm:grid-cols-3">
-        <div>
-          <dt className="text-slate-500">Opex budget</dt>
-          <dd className="mt-1 font-medium">
-            <Money value={item.opexBudget} />
-          </dd>
-        </div>
-        <div>
-          <dt className="text-slate-500">Opex carry-in</dt>
-          <dd className="mt-1 font-medium">
-            <Money value={item.carryInOpex} />
-          </dd>
-        </div>
-        <div>
-          <dt className="text-slate-500">Available</dt>
-          <dd className="mt-1 font-medium">
-            <Money value={row.available} />
-          </dd>
-        </div>
-      </dl>
-
-      <p className="mt-3 text-sm">
-        <Link
-          href={`/plan/annual/${detail.annualPlan.id}/recurring-ops/${item.id}`}
-          className="text-slate-700 underline decoration-slate-300 underline-offset-2 hover:text-slate-900"
-        >
-          Open commitments &amp; spend
-        </Link>
-      </p>
-
-      {item.owner ? <p className="mt-3 text-sm text-slate-600">Owner: {item.owner}</p> : null}
-      {item.notes ? <p className="mt-1 text-sm text-slate-600">{item.notes}</p> : null}
-
-      <CustomFieldsPanel fields={customFields} values={customValues} timeZone={timeZone} />
-
-      {editable ? (
-        <div className="mt-5 grid gap-6 border-t border-slate-100 pt-4 lg:grid-cols-2">
-          <details>
-            <summary className={summaryClass}>Edit item</summary>
-            <RecurringOpsEditForm
-              detail={detail}
-              item={item}
-              categoryName={row.categoryName}
-              customFields={customFields}
-              customValues={customValues}
-            />
-          </details>
-
-          <div className="flex items-start">
-            <ConfirmDialog
-              action={voidRecurringOpsAction}
-              triggerLabel="Void item"
-              title="Void this recurring ops item?"
-              consequence="Voiding keeps the record and its history; the item leaves the active annual plan."
-              confirmLabel="Void item"
+    <Fragment>
+      <tr>
+        <Td>
+          <p className="font-medium">
+            {item.code} · {item.name}
+          </p>
+          {item.notes ? <p className="mt-1 text-slate-600">{item.notes}</p> : null}
+          {corrected ? (
+            <p className="mt-1">
+              <Badge tone="warning">{CORRECTED_AFTER_CLOSE_LABEL}</Badge>
+            </p>
+          ) : null}
+        </Td>
+        <Td>{row.categoryName ?? '—'}</Td>
+        <Td>{ownerDisplayName(item.owner)}</Td>
+        <Td className="whitespace-nowrap">
+          <Money value={item.opexBudget} />
+        </Td>
+        <Td className="whitespace-nowrap">
+          <Money value={item.carryInOpex} />
+        </Td>
+        <Td className="whitespace-nowrap">
+          <Money value={row.available} />
+        </Td>
+        <Td className="text-right">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <Link
+              href={`/plan/annual/${detail.annualPlan.id}/recurring-ops/${item.id}`}
+              className="text-xs font-medium text-slate-600 underline decoration-slate-300 underline-offset-2 hover:text-slate-900"
             >
-              <HiddenField name="id" value={item.id} />
-              <ReasonField hint="Recorded in the audit trail." />
-            </ConfirmDialog>
+              Open commitments &amp; spend
+            </Link>
+            {editable ? (
+              <>
+                <Modal triggerLabel="Edit item" title="Edit item" className="max-w-2xl">
+                  <RecurringOpsEditForm
+                    detail={detail}
+                    item={item}
+                    categoryName={row.categoryName}
+                    customFields={customFields}
+                    customValues={customValues}
+                    ownerSuggestions={ownerSuggestions}
+                  />
+                </Modal>
+                <ConfirmDialog
+                  action={voidRecurringOpsAction}
+                  triggerLabel="Void item"
+                  title="Void this recurring ops item?"
+                  consequence="Voiding keeps the record and its history; the item leaves the active annual plan."
+                  confirmLabel="Void item"
+                >
+                  <HiddenField name="id" value={item.id} />
+                  <ReasonField hint="Recorded in the audit trail." />
+                </ConfirmDialog>
+              </>
+            ) : correctable ? (
+              // A closed year keeps the read-only frame: the form is not in the
+              // DOM until the affordance is pressed, and no void control exists
+              // (ADR-0007 §1, §7).
+              <Modal
+                triggerLabel="Correct record"
+                title="Correct recurring ops item"
+                notice={CORRECTION_BANNER}
+                className="max-w-2xl"
+              >
+                <RecurringOpsEditForm
+                  detail={detail}
+                  item={item}
+                  categoryName={row.categoryName}
+                  customFields={customFields}
+                  customValues={customValues}
+                  ownerSuggestions={ownerSuggestions}
+                />
+              </Modal>
+            ) : null}
           </div>
-        </div>
-      ) : correctable ? (
-        // A closed year: the same form behind one explicit affordance, and no
-        // void control (ADR-0007 §1, §7).
-        <CorrectionDisclosure>
-          <RecurringOpsEditForm
-            detail={detail}
-            item={item}
-            categoryName={row.categoryName}
-            customFields={customFields}
-            customValues={customValues}
-          />
-        </CorrectionDisclosure>
+        </Td>
+      </tr>
+      {hasCustomValues ? (
+        <tr>
+          <Td colSpan={RECURRING_OPS_COLUMNS} className="pt-0">
+            <CustomFieldsPanel fields={customFields} values={customValues} timeZone={timeZone} />
+          </Td>
+        </tr>
       ) : null}
-    </Card>
+    </Fragment>
   );
 }
 
 /**
- * The recurring ops edit form (W5b). Shared by the open-year disclosure and the
- * closed-year correction, so both always edit the same fields (ADR-0007 §7).
+ * The recurring ops edit form (W5b). The open-year page renders it inside its
+ * edit modal; a closed year renders the same element inside the correction
+ * modal, so the correction can never become a different form (ADR-0007 §7).
  */
 function RecurringOpsEditForm({
   detail,
@@ -233,6 +280,7 @@ function RecurringOpsEditForm({
   categoryName,
   customFields,
   customValues,
+  ownerSuggestions,
 }: {
   detail: AnnualPlanDetail;
   item: RecurringOpsRow['item'];
@@ -240,9 +288,10 @@ function RecurringOpsEditForm({
   categoryName: string | null;
   customFields: readonly CustomFieldDefinition[];
   customValues?: CustomFieldValues;
+  ownerSuggestions: readonly string[];
 }) {
   return (
-    <Form action={updateRecurringOpsAction} className="mt-4 grid gap-3 sm:grid-cols-2">
+    <Form action={updateRecurringOpsAction} className="grid gap-3 sm:grid-cols-2">
       <HiddenField name="id" value={item.id} />
       <TextField label="Code" name="code" defaultValue={item.code} required maxLength={40} />
       <TextField label="Name" name="name" defaultValue={item.name} required maxLength={160} />
@@ -256,7 +305,7 @@ function RecurringOpsEditForm({
         })}
         defaultValue={item.categoryId ?? ''}
       />
-      <TextField label="Owner" name="owner" defaultValue={item.owner} maxLength={160} />
+      <OwnerField defaultValue={item.owner} suggestions={ownerSuggestions} />
       <MoneyField label="Opex budget" name="opexBudget" defaultValue={item.opexBudget} required />
       <MoneyField label="Opex carry-in" name="carryInOpex" defaultValue={item.carryInOpex} />
       <div className="sm:col-span-2">
@@ -266,7 +315,8 @@ function RecurringOpsEditForm({
       <div className="sm:col-span-2">
         <ReasonField />
       </div>
-      <div className="sm:col-span-2">
+      <div className="flex justify-end gap-2 sm:col-span-2">
+        <ModalCloseButton />
         <SubmitButton>Save changes</SubmitButton>
       </div>
     </Form>

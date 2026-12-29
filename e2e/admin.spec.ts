@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { ADMIN, createMember, signInWithSessionCookie } from './support/auth';
 import { withSql } from './support/db';
+import { openDialog, openRowDialog, rowByText, rowCell } from './support/dialogs';
 
 /**
  * Member lifecycle and the audit trail (@t2). The members screen is exercised
@@ -347,18 +348,24 @@ test('administers the spend-category list through create, rename, reorder, deact
 
   // --------------------------------- the active-only picker follows the order
   // FY2028 is the open year the foundation leaves active, so its recurring-ops
-  // create form is the same active, sort_order-ordered picker the spend form
+  // add form is the same active, sort_order-ordered picker the spend form
   // uses (src/server/plan/annual-queries.ts).
+  const openRecurringDialog = async (): Promise<Locator> =>
+    openDialog(
+      page,
+      page.getByRole('button', { name: 'Add recurring ops item', exact: true }),
+      'Add recurring ops item',
+    );
+  // An <option> in a closed <select> is hidden to Playwright, so compare its text.
+  const categoryOptionLabels = async (form: Locator): Promise<string[]> =>
+    form.locator('select[name="categoryId"] option').allTextContents();
+
   await page.goto('/plan/annual');
   await page.locator('tbody tr', { hasText: 'FY2028' }).getByRole('link', { name: 'Open' }).click();
   await expect(page.getByRole('heading', { name: 'FY2028 annual plan', exact: true })).toBeVisible();
-  const recurringForm = page
-    .locator('form')
-    .filter({ has: page.getByRole('button', { name: 'Add recurring ops item' }) });
-  // An <option> in a closed <select> is hidden to Playwright, so compare its text.
-  const categoryOptionLabels = async (): Promise<string[]> =>
-    recurringForm.locator('select[name="categoryId"] option').allTextContents();
-  const pickerOrder = await categoryOptionLabels();
+  let recurringDialog = await openRecurringDialog();
+  let recurringForm = recurringDialog.locator('form');
+  const pickerOrder = await categoryOptionLabels(recurringForm);
   expect(pickerOrder.indexOf(MEALS)).toBeGreaterThanOrEqual(0);
   expect(pickerOrder.indexOf(TRAVEL)).toBeGreaterThan(pickerOrder.indexOf(MEALS));
 
@@ -372,9 +379,7 @@ test('administers the spend-category list through create, rename, reorder, deact
   await expect(page.getByRole('status')).toContainText(
     'Recurring ops item “E2E category item” created.',
   );
-  await expect(
-    page.getByRole('heading', { name: `${suggestedCode} · E2E category item`, exact: true }),
-  ).toBeVisible();
+  await expect(rowByText(page, `${suggestedCode} · E2E category item`)).toBeVisible();
 
   // --------------------------------- usage, deactivation, hidden from the picker
   await page.goto('/admin/spend-categories');
@@ -400,22 +405,24 @@ test('administers the spend-category list through create, rename, reorder, deact
   // The plan page is a client-side navigation: wait for it before reading the
   // options, or the read runs against the register page and sees none.
   await expect(page.getByRole('heading', { name: 'FY2028 annual plan', exact: true })).toBeVisible();
+  recurringDialog = await openRecurringDialog();
+  recurringForm = recurringDialog.locator('form');
   await expect(recurringForm.locator('select[name="categoryId"]')).toBeVisible();
-  const pickerAfterRetire = await categoryOptionLabels();
+  const pickerAfterRetire = await categoryOptionLabels(recurringForm);
   expect(pickerAfterRetire.indexOf(TRAVEL)).toBe(-1);
   expect(pickerAfterRetire.indexOf(MEALS)).toBeGreaterThanOrEqual(0);
+  await recurringDialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(recurringDialog).toBeHidden();
   // ...while the existing item keeps displaying the stored name: deactivation is
   // the retirement path precisely so historical records stay readable (BR-24).
-  const recurringItemCard = page.locator('section').filter({ hasText: 'E2E category item' });
-  await expect(recurringItemCard.getByText(`Category: ${TRAVEL}`, { exact: true })).toBeVisible();
+  let recurringItemRow = rowByText(page, `${suggestedCode} · E2E category item`);
+  await expect(rowCell(recurringItemRow, 1)).toHaveText(TRAVEL);
 
   // A routine edit after the retirement must keep the stored category: the edit
   // form offers the retired row as an "(inactive)" option (and the update allows
   // keeping it) instead of silently dropping the classification (#107 review).
-  await recurringItemCard.locator('summary', { hasText: 'Edit item' }).click();
-  const editItemForm = recurringItemCard
-    .locator('form')
-    .filter({ has: page.getByRole('button', { name: 'Save changes' }) });
+  const editItemDialog = await openRowDialog(page, recurringItemRow, 'Edit item');
+  const editItemForm = editItemDialog.locator('form');
   const editCategoryOptions = await editItemForm
     .locator('select[name="categoryId"] option')
     .allTextContents();
@@ -425,7 +432,8 @@ test('administers the spend-category list through create, rename, reorder, deact
   await expect(page.getByRole('status')).toContainText(
     'Recurring ops item “E2E category item” updated.',
   );
-  await expect(recurringItemCard.getByText(`Category: ${TRAVEL}`, { exact: true })).toBeVisible();
+  recurringItemRow = rowByText(page, `${suggestedCode} · E2E category item`);
+  await expect(rowCell(recurringItemRow, 1)).toHaveText(TRAVEL);
 
   // -------------------------------------- the retired name, then reactivation
   await page.goto('/admin/spend-categories');
@@ -455,8 +463,10 @@ test('administers the spend-category list through create, rename, reorder, deact
   await page.goto('/plan/annual');
   await page.locator('tbody tr', { hasText: 'FY2028' }).getByRole('link', { name: 'Open' }).click();
   await expect(page.getByRole('heading', { name: 'FY2028 annual plan', exact: true })).toBeVisible();
+  recurringDialog = await openRecurringDialog();
+  recurringForm = recurringDialog.locator('form');
   await expect(recurringForm.locator('select[name="categoryId"]')).toBeVisible();
-  const pickerAfterReactivate = await categoryOptionLabels();
+  const pickerAfterReactivate = await categoryOptionLabels(recurringForm);
   const reactivatedTravelPosition = pickerAfterReactivate.indexOf(TRAVEL);
   const reactivatedMealsPosition = pickerAfterReactivate.indexOf(MEALS);
   expect(reactivatedTravelPosition).toBeGreaterThanOrEqual(0);

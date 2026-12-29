@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import type { StrategicInitiative } from '@/db/schema';
 import type { CustomFieldDefinition, CustomFieldValues } from '@/domain/custom-fields';
 import type { ExportTable } from '@/lib/report-export';
-import type { ReportCustomFieldGroup } from './report-custom-fields';
+import { REPORT_CUSTOM_FIELD_ENTITIES, type ReportCustomFieldGroup } from './report-custom-fields';
 import {
   EXECUTION_NOTE,
   REPORT_CORRECTION_NOTE,
+  REPORT_TITLES,
   applyCorrectionMarkers,
   applyCustomFieldGroup,
   documentNote,
@@ -164,6 +165,7 @@ describe('postCloseAdjustmentTable (#98)', () => {
       siName: 'Digital Workplace',
       programCode: 'POST-CLOSE-PRG-27',
       programName: 'Post-close programme',
+      programOwner: null,
       corrected: false,
       capexAvailable: 100_000_000,
       opexAvailable: 0,
@@ -201,6 +203,7 @@ describe('postCloseAdjustmentTable (#98)', () => {
       'SI',
       'Program',
       'Program name',
+      'Owner',
       'Capex reserve',
       'Opex reserve',
       'Total reserve',
@@ -212,11 +215,26 @@ describe('postCloseAdjustmentTable (#98)', () => {
         si: 'SI-01 · Digital Workplace',
         program: 'POST-CLOSE-PRG-27',
         programName: 'Post-close programme',
+        owner: 'Unassigned',
         capexReserve: 10_000_000,
         opexReserve: 0,
         totalReserve: 10_000_000,
       },
     ]);
+  });
+
+  it('shows a named program owner and reads a blank owner as Unassigned', () => {
+    const result = postCloseAdjustmentTable([
+      budgetRow({ postCloseReserveCapex: 10_000_000, programOwner: 'Head of IT' }),
+      budgetRow({
+        programId: 'program-2',
+        programCode: 'PRG-2028-001',
+        programOwner: null,
+        postCloseReserveCapex: 5_000_000,
+      }),
+    ]);
+
+    expect(result.rows.map((row) => row.owner)).toEqual(['Head of IT', 'Unassigned']);
   });
 
   it('has no rows when nothing was reserved', () => {
@@ -523,5 +541,12 @@ describe('documentNote (#108)', () => {
     expect(REPORT_CORRECTION_NOTE).toBe(
       'Rows marked corrected after close rest on a record corrected after the year closed. The figures shown are the live corrected figures; the close snapshot remains the historical record.',
     );
+  });
+});
+
+describe('division report catalog (#167)', () => {
+  it('registers the division report key, title and no custom-field tables', () => {
+    expect(REPORT_TITLES.division).toBe('Division budget and spend');
+    expect(REPORT_CUSTOM_FIELD_ENTITIES.division).toEqual([]);
   });
 });

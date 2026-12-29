@@ -185,6 +185,8 @@ export const annualPrograms = pgTable(
     prevProgramId: uuid('prev_program_id'),
     code: text('code').notNull(),
     name: text('name').notNull(),
+    /** Accountable owner (division label); free text, optional. */
+    owner: text('owner'),
     capexBudget: money('capex_budget').notNull().default(0),
     opexBudget: money('opex_budget').notNull().default(0),
     carryInCapex: money('carry_in_capex').notNull().default(0),

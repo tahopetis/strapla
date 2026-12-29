@@ -195,6 +195,7 @@ function programRow(overrides: Record<string, unknown> = {}) {
     prevProgramId: null,
     code: 'PRG-2027-001',
     name: 'Workplace Modernisation 2027',
+    owner: 'Head of IT',
     capexBudget: 1_000_000_000,
     opexBudget: 200_000_000,
     carryInCapex: 0,
@@ -224,6 +225,7 @@ function programForm(overrides: Record<string, string> = {}): FormData {
     id: PROGRAM_ID,
     code: 'PRG-2027-001',
     name: 'Workplace Modernisation 2027',
+    owner: 'Head of IT',
     siId: SI_ID,
     prevProgramId: '',
     capexBudget: '1000000000',
@@ -512,6 +514,28 @@ describe('updateProgramAction closed-year correction', () => {
     expect(mocks.redirect).toHaveBeenCalledWith(
       expect.stringContaining(`/plan/annual/${ANNUAL_PLAN_ID}`),
     );
+  });
+
+  it('corrects a closed-year program owner and records it in the correction snapshot', async () => {
+    const { tx, write } = writeExecutor(programRow({ owner: 'Network Manager' }));
+    database(
+      [[programContext('closed')], [annualPlanRow('closed')], [initiativeRow()]],
+      tx,
+    );
+
+    await expect(
+      updateProgramAction(INITIAL, programForm({ owner: '  Network Manager  ' })),
+    ).rejects.toThrow('NEXT_REDIRECT');
+
+    expect(write.set).toHaveBeenCalledWith(
+      expect.objectContaining({ owner: 'Network Manager' }),
+    );
+    expectOneCorrection({
+      entityType: 'annual_program',
+      entityId: PROGRAM_ID,
+      before: expect.objectContaining({ owner: 'Head of IT' }),
+      after: expect.objectContaining({ owner: 'Network Manager' }),
+    });
   });
 
   it('still refuses a closed-year correction that shifts capex into opex', async () => {

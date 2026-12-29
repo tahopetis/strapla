@@ -1,0 +1,1 @@
+ALTER TABLE "annual_programs" ADD COLUMN "owner" text;

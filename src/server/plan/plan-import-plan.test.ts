@@ -398,6 +398,7 @@ function programValues(overrides: Record<string, string | number | null> = {}) {
   return {
     code: 'PRG-2028-010',
     name: 'Platform modernisation',
+    owner: 'Head of IT',
     intendedSiCode: 'SI-01',
     continuationProgramCode: null,
     capexBudget: 1_500_000_000,
@@ -440,6 +441,7 @@ describe('planPlanImport: annual programs', () => {
         siId: SI_ONE,
         code: 'PRG-2028-010',
         name: 'Platform modernisation',
+        owner: 'Head of IT',
         capexBudget: 1_500_000_000,
         opexBudget: 400_000_000,
         prevProgramId: null,
@@ -683,6 +685,22 @@ describe('planPlanImport: annual programs', () => {
 
     expect(result.errors).toEqual([]);
     expect(programs(result)[0]?.values.name).toBe('Platform modernisation');
+  });
+
+  it('stores the trimmed owner and rejects one longer than 160 characters', () => {
+    const trimmed = loadPrograms([programRow(2, { owner: '  Head of IT  ' })]);
+    expect(trimmed.errors).toEqual([]);
+    expect(programs(trimmed)[0]?.values.owner).toBe('Head of IT');
+
+    const blank = loadPrograms([programRow(2, { owner: '   ' })]);
+    expect(blank.errors).toEqual([]);
+    expect(programs(blank)[0]?.values.owner).toBeNull();
+
+    const tooLong = loadPrograms([programRow(2, { owner: 'x'.repeat(161) })]);
+    expect(tooLong.plan).toBeUndefined();
+    expect(tooLong.errors).toEqual([
+      { line: 2, column: 'Owner', message: 'Must be at most 160 characters.' },
+    ]);
   });
 
   it('reports every bad row, with its physical line', () => {

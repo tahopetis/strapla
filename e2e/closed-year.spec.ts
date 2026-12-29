@@ -70,7 +70,7 @@ test('the closed FY2027 annual plan keeps its write surface hidden until a corre
   await expect(page.getByRole('button', { name: 'Void item' })).toHaveCount(0);
   // the open-year disclosure is gone: the form lives behind the affordance now
   await expect(page.getByText('Edit program')).toHaveCount(0);
-  await expect(page.getByText('Edit item')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Edit item' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Activate annual plan' })).toHaveCount(0);
   // a closed year is read back through its receipt, never closed a second time
   await expect(page.getByRole('link', { name: 'Close fiscal year' })).toHaveCount(0);
@@ -79,9 +79,9 @@ test('the closed FY2027 annual plan keeps its write surface hidden until a corre
   await expect(page.getByText('PRG-2027-001 · Workplace Modernisation 2027')).toBeVisible();
   await expect(page.getByText('Leased lines 2027')).toBeVisible();
   const programRow = rowByText(page, 'PRG-2027-001 · Workplace Modernisation 2027');
-  const itemCard = cardByHeading(page, 'RO-2027-001 · Leased lines 2027');
+  const itemRow = rowByText(page, 'RO-2027-001 · Leased lines 2027');
   await expect(programRow.getByRole('button', { name: 'Correct record' })).toBeVisible();
-  await expect(itemCard.getByRole('button', { name: 'Correct record' })).toBeVisible();
+  await expect(itemRow.getByRole('button', { name: 'Correct record' })).toBeVisible();
 
   // the form is not in the DOM until the affordance is pressed ...
   const programDialog = await openRowDialog(
@@ -99,7 +99,7 @@ test('the closed FY2027 annual plan keeps its write surface hidden until a corre
   await expect(form.locator('input[name="opexBudget"]')).toBeVisible();
   await expect(form.locator('textarea[name="reason"]')).toBeVisible();
   await expect(form.getByRole('button', { name: 'Save changes' })).toBeVisible();
-  await expect(itemCard.locator('form')).toHaveCount(0);
+  await expect(itemRow.locator('form')).toHaveCount(0);
 
   // the close page reports the closed year and has no close form, so it cannot
   // be closed twice: close-actions.ts answers "This fiscal year is already
@@ -190,11 +190,11 @@ test('the closed FY2027 recurring ops item is correctable while its execution st
 }) => {
   await openAnnualPlan(page, CLOSED_YEAR);
   await expect(page.getByText(CLOSED_PLAN_NOTICE)).toBeVisible();
-  const itemCard = cardByHeading(page, 'RO-2027-001 · Leased lines 2027');
-  await expect(itemCard.getByRole('button', { name: 'Correct record' })).toBeVisible();
-  await expect(itemCard.locator('form')).toHaveCount(0);
+  const itemRow = rowByText(page, 'RO-2027-001 · Leased lines 2027');
+  await expect(itemRow.getByRole('button', { name: 'Correct record' })).toBeVisible();
+  await expect(itemRow.locator('form')).toHaveCount(0);
 
-  await itemCard.getByRole('link', { name: 'Open commitments & spend' }).click();
+  await itemRow.getByRole('link', { name: 'Open commitments & spend' }).click();
   await expect(
     page.getByRole('heading', { name: `FY${CLOSED_YEAR} · RO-2027-001 · Leased lines 2027` }),
   ).toBeVisible();
@@ -268,9 +268,10 @@ test('refuses a recurring-ops void in a closed year on the server (#97) @t2', as
 }) => {
   await openAnnualPlan(page, CLOSED_YEAR);
   await expect(page.getByText(CLOSED_PLAN_NOTICE)).toBeVisible();
-  const itemCard = cardByHeading(page, 'RO-2027-001 · Leased lines 2027');
-  await expect(itemCard.getByRole('button', { name: 'Correct record' })).toBeVisible();
-  await expect(itemCard.getByRole('button', { name: 'Void item' })).toHaveCount(0);
+  const itemRow = rowByText(page, 'RO-2027-001 · Leased lines 2027');
+  await expect(itemRow.getByRole('button', { name: 'Correct record' })).toBeVisible();
+  await expect(itemRow.getByRole('button', { name: 'Void item' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Add recurring ops item' })).toHaveCount(0);
   await expect(page.locator('main form')).toHaveCount(0);
 });
 

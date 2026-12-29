@@ -10,6 +10,7 @@ import {
   type CustomFieldDefinition,
   type CustomFieldValues,
 } from '@/domain/custom-fields';
+import { normaliseOwnerValue } from '@/domain/owner';
 import { formatEntityCode } from '@/domain/plan';
 import type { OpeningDataSetId } from '@/lib/opening-import/field-list';
 import type { ParseError, ParsedRow } from '@/lib/opening-import/parse';
@@ -257,12 +258,18 @@ export function planProgramsLoad(
     const code = text(row, 'code');
     const name = text(row, 'name');
     const siCode = text(row, 'siCode');
+    const ownerResult = normaliseOwnerValue(text(row, 'owner'));
+    const owner = ownerResult.value;
     let valid = validCode(code, 40, row, 'Code', errors);
     if (code !== null && valid && seen.has(code)) {
       pushError(errors, row, 'Code', `Program code ${code} already exists in this plan.`);
       valid = false;
     }
     if (!validName(name, row, errors)) valid = false;
+    if (ownerResult.tooLong) {
+      pushError(errors, row, 'Owner', 'Owner must be at most 160 characters.');
+      valid = false;
+    }
 
     const siId = siCode ? context.initiativeIdByCode.get(siCode) : undefined;
     if (!siCode) {
@@ -299,6 +306,7 @@ export function planProgramsLoad(
         prevProgramId: prevCode ? (context.programIdByCode.get(prevCode) ?? null) : null,
         code,
         name,
+        owner,
         capexBudget: number(row, 'capexBudget') ?? 0,
         opexBudget: number(row, 'opexBudget') ?? 0,
         notes: text(row, 'notes'),
@@ -529,8 +537,9 @@ export function planRecurringOpsLoad(
       pushError(errors, row, 'Opex carry-in', 'Opex carry-in must be a whole, non-negative number.');
       valid = false;
     }
-    const owner = text(row, 'owner');
-    if (owner !== null && owner.length > 160) {
+    const ownerResult = normaliseOwnerValue(text(row, 'owner'));
+    const owner = ownerResult.value;
+    if (ownerResult.tooLong) {
       pushError(errors, row, 'Owner', 'Owner must be at most 160 characters.');
       valid = false;
     }

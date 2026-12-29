@@ -10,7 +10,7 @@ import { expect, type Page } from '@playwright/test';
  * Each route is asserted on its own heading plus the exact empty-state copy from
  * the page source (or, where the page has no empty state, a stable card or the
  * seeded registry entry), so ordering never matters. The reports hub is static;
- * the four report pages share one "create the plan first" paragraph.
+ * the five report pages share one "create the plan first" paragraph.
  */
 export async function assertEmptyStates(page: Page): Promise<void> {
   const pages: ReadonlyArray<readonly [path: string, heading: string, proof: string]> = [
@@ -42,6 +42,7 @@ export async function assertEmptyStates(page: Page): Promise<void> {
     '/reports/annual-plan',
     '/reports/project-register',
     '/reports/budget-vs-actual',
+    '/reports/division',
   ]) {
     await page.goto(path);
     await expect(page.getByText('Create the strategic plan to see this report.')).toBeVisible();

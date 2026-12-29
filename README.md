@@ -38,7 +38,7 @@ print.
 | **Close** | Year close with carry-over: a per-entity, per-component close snapshot; an append-only carry-over ledger as the single source of carry-in; typed zero carry and reasoned partial carry; the end-year **final close**; read-only closed-year reports with corrections markers |
 | **Multi-year** | Program continuation and carry-in provenance; closed-year locks with the audited **Correct record** path; strategic plan succession — archive a finished plan and create its successor |
 | **Data in** | Opening-balance import (CSV/XLSX) with control totals and a signed-off reconciliation; recurring plan-data import for a new fiscal year (programs, projects, allocations) that is create-only and all-or-nothing |
-| **Insight** | Four reports (annual plan, budget vs actual, project register, SI five-year) with CSV/XLSX exports, print views, custom-field columns and filters; portfolio dashboard; audit search |
+| **Insight** | Five reports (annual plan, budget vs actual, project register, SI five-year, division budget and spend) with CSV/XLSX exports, print views, custom-field columns and filters; portfolio dashboard; audit search |
 | **Admin** | Administrator accounts and sessions, custom fields per entity, spend categories, audit trail, in-app help |
 
 ## Architecture

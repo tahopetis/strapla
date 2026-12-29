@@ -8,7 +8,7 @@ import { createProject } from './support/projects';
 /**
  * Reports and exports (M2 #15, #46, #74, #75).
  *
- * All four report pages are read against the foundation portfolio, then every
+ * All five report pages are read against the foundation portfolio, then every
  * report is downloaded as CSV and XLSX and parsed with exceljs (the same library
  * the export route writes with) so the file is proved as data, not just as a
  * 200 response. Exports carry raw whole-Rupiah integers — the on-screen views
@@ -117,7 +117,7 @@ async function applyFilter(page: Page, fieldName: string, value: string): Promis
   await page.getByRole('button', { name: 'Apply filter' }).click();
 }
 
-test('renders all four reports with the live portfolio figures @t2', async ({ page }) => {
+test('renders all five reports with the live portfolio figures @t2', async ({ page }) => {
   // ------------------------------------------------- SI five-year view
   await page.goto('/reports/si-five-year');
   await expect(page.getByRole('heading', { level: 1, name: 'SI five-year view' })).toBeVisible();
@@ -144,6 +144,7 @@ test('renders all four reports with the live portfolio figures @t2', async ({ pa
   ).toBeVisible();
   await expect(page.getByRole('columnheader', { name: 'FY', exact: true }).first()).toBeVisible();
   await expect(page.getByRole('columnheader', { name: 'SI / program', exact: true }).first()).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: 'Owner', exact: true }).first()).toBeVisible();
   await expect(page.getByRole('columnheader', { name: 'Capex available', exact: true })).toBeVisible();
   await expect(page.getByRole('columnheader', { name: 'Committed', exact: true }).first()).toBeVisible();
   // The recurring-ops table keeps its own headers under the program table.
@@ -158,6 +159,7 @@ test('renders all four reports with the live portfolio figures @t2', async ({ pa
     recurringTable.locator('tbody tr').filter({ hasText: 'RO-2027-001' }),
   ).toContainText('Leased lines 2027');
   const programRow = page.locator('tbody tr').filter({ hasText: 'SI-01 · PRG-2027-001' });
+  await expect(programRow).toContainText('Head of IT');
   await expect(programRow).toContainText(rp(1_200_000_000));
   await expect(programRow).toContainText(rp(500_000_000));
   await expect(programRow).toContainText(rp(60_000_000));
@@ -193,6 +195,7 @@ test('renders all four reports with the live portfolio figures @t2', async ({ pa
   // ------------------------------------------------ Budget versus actual
   await page.goto('/reports/budget-vs-actual');
   await expect(page.getByRole('heading', { level: 1, name: 'Budget versus actual' })).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: 'Owner', exact: true }).first()).toBeVisible();
   await expect(
     page.getByRole('columnheader', { name: 'Prior-year settlements', exact: true }),
   ).toBeVisible();
@@ -206,10 +209,58 @@ test('renders all four reports with the live portfolio figures @t2', async ({ pa
   ).toBeVisible();
   await expect(page.getByText(/outside the locked close snapshot/)).toBeVisible();
   const actualRow = page.locator('tbody tr').filter({ hasText: 'SI-01 · PRG-2027-001' });
+  await expect(actualRow).toContainText('Head of IT');
   await expect(actualRow).toContainText(rp(1_200_000_000));
   await expect(actualRow).toContainText(rp(500_000_000));
   await expect(actualRow).toContainText(rp(100_000_000));
   await expect(actualRow).toContainText(rp(60_000_000));
+
+  // ---------------------------------------------- Division budget and spend
+  await page.goto('/reports/division');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Division budget and spend' }),
+  ).toBeVisible();
+  const budgetOwnedCard = page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: 'Budget owned', exact: true }) });
+  await expect(budgetOwnedCard).toBeVisible();
+  await expect(
+    budgetOwnedCard.getByRole('columnheader', { name: 'Capex effective budget', exact: true }),
+  ).toBeVisible();
+  await expect(
+    budgetOwnedCard.getByRole('columnheader', { name: 'Opex program remaining', exact: true }),
+  ).toBeVisible();
+  await expect(
+    budgetOwnedCard.getByRole('columnheader', { name: 'Recurring opex budget', exact: true }),
+  ).toBeVisible();
+  // A blank owner is the Unassigned group, ordered after the named owners.
+  const budgetUnassigned = budgetOwnedCard
+    .locator('tbody tr')
+    .filter({ has: page.getByText('Unassigned', { exact: true }) });
+  await expect(budgetUnassigned.first()).toBeVisible();
+  await expect(budgetOwnedCard.locator('tbody tr').last()).toContainText('Unassigned');
+
+  const projectsRunCard = page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: 'Projects run', exact: true }) });
+  await expect(projectsRunCard).toBeVisible();
+  await expect(
+    projectsRunCard.getByRole('columnheader', { name: 'Capex allocated', exact: true }),
+  ).toBeVisible();
+  await expect(
+    projectsRunCard.getByRole('columnheader', { name: 'Opex spent', exact: true }),
+  ).toBeVisible();
+  // Projects run has no remaining column: the budget belongs to the program owner.
+  await expect(projectsRunCard.getByRole('columnheader', { name: /remaining/i })).toHaveCount(0);
+  await expect(
+    projectsRunCard.locator('tbody tr').filter({ has: page.getByText('Unassigned', { exact: true }) }).first(),
+  ).toBeVisible();
+  // The foundation project's allocation is grouped under its live project owner.
+  const projectOwnerRow = projectsRunCard
+    .locator('tbody tr')
+    .filter({ has: page.getByText('IT Infrastructure Lead', { exact: true }) })
+    .filter({ hasText: '2027' });
+  await expect(projectOwnerRow).toContainText(rp(100_000_000));
 });
 
 test('exports every report as CSV and XLSX with the live rows @t2', async ({ page }) => {
@@ -223,10 +274,10 @@ test('exports every report as CSV and XLSX with the live rows @t2', async ({ pag
 
   const annualCsv = await fetchCsv(page.request, '/reports/export/annual-plan?format=csv');
   expect(annualCsv).toContain(
-    'Fiscal year,Plan status,SI,Program,Program name,Capex initial budget,Capex revisions,Capex effective budget',
+    'Fiscal year,Plan status,SI,Program,Program name,Owner,Capex initial budget,Capex revisions,Capex effective budget',
   );
   expect(annualCsv).toContain(
-    '2027,closed,SI-01,PRG-2027-001,Workplace Modernisation 2027,1200000000,0,1200000000,0,1200000000',
+    '2027,closed,SI-01,PRG-2027-001,Workplace Modernisation 2027,Head of IT,1200000000,0,1200000000,0,1200000000',
   );
 
   const registerCsv = await fetchCsv(page.request, '/reports/export/project-register?format=csv');
@@ -242,15 +293,33 @@ test('exports every report as CSV and XLSX with the live rows @t2', async ({ pag
 
   const actualCsv = await fetchCsv(page.request, '/reports/export/budget-vs-actual?format=csv');
   expect(actualCsv).toContain(
-    'Fiscal year,SI,Program,Capex budget available,Capex carry-in (included above),Opex budget available,Opex carry-in (included above),Capex allocated',
+    'Fiscal year,SI,Program,Owner,Capex budget available,Capex carry-in (included above),Opex budget available,Opex carry-in (included above),Capex allocated',
   );
-  expect(actualCsv).toContain('2027,SI-01,PRG-2027-001 · Workplace Modernisation 2027,1200000000');
+  expect(actualCsv).toContain(
+    '2027,SI-01,PRG-2027-001 · Workplace Modernisation 2027,Head of IT,1200000000',
+  );
 
   // #98: the post-close adjustments are their own export table, not extra columns
   expect(actualCsv).toContain('Post-close adjustments');
   expect(actualCsv).toContain(
-    'Commitment fiscal year,SI,Program,Program name,Capex reserve,Opex reserve,Total reserve',
+    'Commitment fiscal year,SI,Program,Program name,Owner,Capex reserve,Opex reserve,Total reserve',
   );
+
+  // #167: the division report exports both owner tables and their totals.
+  const divisionCsv = await fetchCsv(page.request, '/reports/export/division?format=csv');
+  expect(divisionCsv).toContain('Budget owned');
+  expect(divisionCsv).toContain(
+    'Owner,Fiscal year,Capex effective budget,Capex carry-in,Capex available,Capex allocated to projects,Capex unallocated,Capex committed,Capex spent,Capex program remaining',
+  );
+  expect(divisionCsv).toContain('Recurring opex remaining');
+  expect(divisionCsv).toContain('Budget owned totals');
+  expect(divisionCsv).toContain('Projects run');
+  expect(divisionCsv).toContain(
+    'Owner,Fiscal year,Capex allocated,Capex committed,Capex spent,Opex allocated,Opex committed,Opex spent',
+  );
+  expect(divisionCsv).toContain('Projects run totals');
+  expect(divisionCsv).toContain('Unassigned');
+  expect(divisionCsv).toContain('IT Infrastructure Lead');
 
   // ----------------------------------------------------------------- XLSX
   const siWorkbook = await fetchWorkbook(page.request, '/reports/export/si-five-year?format=xlsx');
@@ -280,11 +349,12 @@ test('exports every report as CSV and XLSX with the live rows @t2', async ({ pag
     'FY2027 PRG-2027-001',
   );
   expect(annualRow[4]).toBe('Workplace Modernisation 2027');
-  expect(annualRow[5]).toBe(1_200_000_000);
-  expect(annualRow[6]).toBe(0);
-  expect(annualRow[7]).toBe(1_200_000_000);
-  expect(annualRow[12]).toBe(300_000_000);
-  expect(annualRow[14]).toBe(300_000_000);
+  expect(annualRow[5]).toBe('Head of IT');
+  expect(annualRow[6]).toBe(1_200_000_000);
+  expect(annualRow[7]).toBe(0);
+  expect(annualRow[8]).toBe(1_200_000_000);
+  expect(annualRow[13]).toBe(300_000_000);
+  expect(annualRow[15]).toBe(300_000_000);
 
   const registerWorkbook = await fetchWorkbook(
     page.request,
@@ -319,8 +389,46 @@ test('exports every report as CSV and XLSX with the live rows @t2', async ({ pag
     ),
     'budget-versus-actual program',
   );
-  expect(actualXlsxRow[3]).toBe(1_200_000_000);
-  expect(actualXlsxRow[5]).toBe(300_000_000);
+  expect(actualXlsxRow[3]).toBe('Head of IT');
+  expect(actualXlsxRow[4]).toBe(1_200_000_000);
+  expect(actualXlsxRow[6]).toBe(300_000_000);
+
+  const divisionWorkbook = await fetchWorkbook(page.request, '/reports/export/division?format=xlsx');
+  expect(divisionWorkbook.worksheets.map((sheet) => sheet.name)).toEqual(
+    expect.arrayContaining([
+      'Budget owned',
+      'Budget owned totals',
+      'Projects run',
+      'Projects run totals',
+    ]),
+  );
+  expect(sheetRows(divisionWorkbook, 'Budget owned')[0]?.slice(0, 4)).toEqual([
+    'Owner',
+    'Fiscal year',
+    'Capex effective budget',
+    'Capex carry-in',
+  ]);
+  expect(sheetRows(divisionWorkbook, 'Projects run')[0]?.slice(0, 4)).toEqual([
+    'Owner',
+    'Fiscal year',
+    'Capex allocated',
+    'Capex committed',
+  ]);
+  const unassignedBudgetRow = expectRow(
+    findRow(divisionWorkbook, 'Budget owned', (row) => row[0] === 'Unassigned'),
+    'Unassigned budget owned row',
+  );
+  expect(unassignedBudgetRow[0]).toBe('Unassigned');
+  expect(typeof unassignedBudgetRow[2]).toBe('number');
+  const divisionProjectRow = expectRow(
+    findRow(
+      divisionWorkbook,
+      'Projects run',
+      (row) => row[0] === 'IT Infrastructure Lead' && row[1] === 2027,
+    ),
+    'IT Infrastructure Lead projects run row',
+  );
+  expect(divisionProjectRow[5]).toBe(100_000_000);
 });
 
 test('selects the custom columns for the CSV and XLSX exports @t2', async ({ page }) => {
@@ -388,6 +496,8 @@ test('adds the custom fields and values that the report filters match @t2', asyn
     'Add initiative',
   );
   const initiativeForm = initiativeAddDialog.locator('form');
+  // #165: the initiative Owner input shares the plan-wide suggestion list.
+  await expect(initiativeForm.locator('datalist option[value="Head of IT"]')).toHaveCount(1);
   await initiativeForm.locator('input[name="code"]').fill('SI-8801');
   await initiativeForm.locator('input[name="name"]').fill('Report filter initiative');
   await initiativeForm.locator('input[name="owner"]').fill('E2E Reports Owner');
@@ -617,5 +727,20 @@ test('prints a report with the application chrome hidden @t2', async ({ page }) 
   // rule; the content shell is the one that wraps <main>.
   await expect(page.locator('.app-shell').filter({ has: page.locator('main') })).toBeVisible();
   await expect(page.locator('.report-body')).toBeVisible();
+  await expect(page.locator('.report-body table').first()).toBeVisible();
+
+  // The wide division report prints its tables intact as well.
+  await page.emulateMedia({ media: 'screen' });
+  await page.goto('/reports/division');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Division budget and spend' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Print / PDF' }).click();
+  const divisionPrintCalls = await page.evaluate(
+    () => (window as unknown as { __printCalls: number }).__printCalls,
+  );
+  expect(divisionPrintCalls).toBe(1);
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.locator('.app-header')).toBeHidden();
   await expect(page.locator('.report-body table').first()).toBeVisible();
 });

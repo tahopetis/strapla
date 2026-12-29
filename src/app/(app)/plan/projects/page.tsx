@@ -1,7 +1,14 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { CustomFieldInputs } from '@/components/custom-fields';
-import { Form, MoneyField, SelectField, SubmitButton, TextField } from '@/components/form';
+import {
+  Form,
+  MoneyField,
+  OwnerField,
+  SelectField,
+  SubmitButton,
+  TextField,
+} from '@/components/form';
 import { Modal, ModalCloseButton } from '@/components/modal';
 import { PlanImportWizard } from '@/components/plan/plan-import-wizard';
 import { PlanNav } from '@/components/plan-nav';
@@ -24,6 +31,7 @@ import { getDraftAnnualPlanScene } from '@/server/plan/plan-import-queries';
 import { listProgramOptions, listProjects } from '@/server/plan/project-queries';
 import { createProjectAction } from '@/server/plan/project-actions';
 import { getCurrentStrategicPlan } from '@/server/plan/queries';
+import { listOwnerSuggestions } from '@/server/plan/owner-queries';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Projects' };
@@ -58,12 +66,14 @@ export default async function ProjectsPage({
   const importScene =
     plan.status === 'archived' ? null : await getDraftAnnualPlanScene(plan.id);
 
-  const [rows, programOptions, annualPlans, projectFields] = await Promise.all([
-    listProjects(plan.id),
-    listProgramOptions(plan.id),
-    listAnnualPlans(plan.id),
-    listCustomFieldDefinitions('project'),
-  ]);
+  const [rows, programOptions, annualPlans, projectFields, ownerSuggestions] =
+    await Promise.all([
+      listProjects(plan.id),
+      listProgramOptions(plan.id),
+      listAnnualPlans(plan.id),
+      listCustomFieldDefinitions('project'),
+      listOwnerSuggestions(plan.id),
+    ]);
   const activeYear =
     annualPlans.find((row) => row.annualPlan.status === 'active')?.annualPlan.fiscalYear ??
     plan.startFiscalYear + 1;
@@ -146,7 +156,7 @@ export default async function ProjectsPage({
                 hint="Leave empty to generate the next code for the start fiscal year."
                 maxLength={40}
               />
-              <TextField label="Owner" name="owner" maxLength={160} />
+              <OwnerField suggestions={ownerSuggestions} />
               <TextField label="External reference" name="externalReference" maxLength={120} />
               <TextField
                 label="Start fiscal year"

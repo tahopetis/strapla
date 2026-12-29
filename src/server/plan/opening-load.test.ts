@@ -51,6 +51,7 @@ function programRow(line: number, code: string, extra: Record<string, string | n
   return row(line, {
     code,
     name: `Program ${code}`,
+    owner: null,
     siCode: 'SI-01',
     prevProgramCode: null,
     capexBudget: 500,
@@ -165,6 +166,27 @@ describe('planProgramsLoad', () => {
       context({ existingProgramCodes: new Set(['PRG-01']) }),
     );
     expect(duplicate.errors[0]).toMatchObject({ line: 2, column: 'Code' });
+  });
+
+  it('stores a trimmed optional owner and rejects one longer than 160 characters', () => {
+    const { plan, errors } = planProgramsLoad(
+      [
+        programRow(2, 'PRG-90', { owner: '  Head of IT  ' }),
+        programRow(3, 'PRG-91', { owner: '   ' }),
+      ],
+      context(),
+    );
+    expect(errors).toEqual([]);
+    expect(plan.programs.map((entry) => entry.values.owner)).toEqual(['Head of IT', null]);
+
+    const tooLong = planProgramsLoad(
+      [programRow(2, 'PRG-90', { owner: 'x'.repeat(161) })],
+      context(),
+    );
+    expect(tooLong.errors).toEqual([
+      { line: 2, column: 'Owner', message: 'Owner must be at most 160 characters.' },
+    ]);
+    expect(tooLong.plan.programs).toEqual([]);
   });
 });
 

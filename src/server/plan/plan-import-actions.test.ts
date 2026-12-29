@@ -199,6 +199,7 @@ function programRow(
     values: {
       code: 'PRG-2',
       name: 'Second program',
+      owner: null,
       intendedSiCode: 'SI-01',
       continuationProgramCode: null,
       capexBudget: 100,

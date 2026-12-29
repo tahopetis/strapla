@@ -62,6 +62,7 @@ function programSnapshot(program: AnnualProgram): Record<string, unknown> {
   return {
     code: program.code,
     name: program.name,
+    owner: program.owner,
     siId: program.siId,
     prevProgramId: program.prevProgramId,
     capexBudget: program.capexBudget,
@@ -96,7 +97,7 @@ async function loadAnnualPlan(id: string): Promise<AnnualPlanWithStrategic> {
  * page, never an in-place edit. Non-amount fields stay editable.
  */
 const BUDGET_FROZEN_MESSAGE =
-  'Once the annual plan is active a program budget changes only by a posted budget revision. Open the annual plan to post a revision; name, notes and the strategic initiative stay editable.';
+  'Once the annual plan is active a program budget changes only by a posted budget revision. Open the annual plan to post a revision; name, owner, notes and the strategic initiative stay editable.';
 
 const PROGRAM_BUDGET_FROZEN_MESSAGE =
   'A program created while the annual plan is active starts with a zero budget; fund it with a budget revision.';
@@ -349,6 +350,7 @@ async function createProgram(
         prevProgramId: input.prevProgramId,
         code: input.code,
         name: input.name,
+        owner: input.owner,
         capexBudget: input.capexBudget,
         opexBudget: input.opexBudget,
         notes: input.notes,
@@ -428,6 +430,7 @@ async function updateProgram(
         prevProgramId: input.prevProgramId,
         code: input.code,
         name: input.name,
+        owner: input.owner,
         capexBudget: input.capexBudget,
         opexBudget: input.opexBudget,
         notes: input.notes,

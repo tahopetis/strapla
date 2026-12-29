@@ -251,6 +251,8 @@ export interface AnnualPlanProgramRow {
   planStatus: AnnualPlan['status'];
   programCode: string;
   programName: string;
+  /** The annual program's owner (division label), or null when unassigned (#165). */
+  programOwner: string | null;
   siCode: string;
   siName: string;
   /**
@@ -351,6 +353,7 @@ export async function getAnnualPlanReport(planId: string): Promise<AnnualPlanRep
       planStatus: annualPlans.status,
       programCode: annualPrograms.code,
       programName: annualPrograms.name,
+      programOwner: annualPrograms.owner,
       siCode: strategicInitiatives.code,
       siName: strategicInitiatives.name,
       capexBudget: annualPrograms.capexBudget,
@@ -414,6 +417,7 @@ export async function getAnnualPlanReport(planId: string): Promise<AnnualPlanRep
       planStatus: row.planStatus,
       programCode: row.programCode,
       programName: row.programName,
+      programOwner: row.programOwner,
       siCode: row.siCode,
       siName: row.siName,
       corrected: markers.programs.has(row.programId),
@@ -737,6 +741,8 @@ export interface BudgetVsActualRow {
   siName: string;
   programCode: string;
   programName: string;
+  /** The annual program's owner (division label), or null when unassigned (#165). */
+  programOwner: string | null;
   /**
    * True when the row rests on a program or allocation corrected after its
    * fiscal year closed (#108). A marker only; the totals still sum the live
@@ -805,6 +811,7 @@ export async function getBudgetVsActualReport(
     siName: row.siName,
     programCode: row.programCode,
     programName: row.programName,
+    programOwner: row.programOwner,
     corrected: row.corrected,
     capexAvailable: row.availableCapex,
     opexAvailable: row.availableOpex,
