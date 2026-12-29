@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { withSql } from './support/db';
+import { openRowDialog, rowByText, rowCell } from './support/dialogs';
 import { rp } from './support/money';
 
 /**
@@ -93,18 +94,30 @@ test('corrects an ijin prinsip record, a recurring ops item and a commitment aft
 
   // ---------------------------------------------------- recurring ops item
   await openClosedAnnualPlan(page);
-  const recurringCard = cardByHeading(page, `RO-2027-001 · ${RECURRING_ITEM}`);
-  await expect(recurringCard).toContainText(rp(RECURRING_OPEX_FOUNDATION));
-  await openCorrection(recurringCard);
+  const recurringRow = rowByText(page, `RO-2027-001 · ${RECURRING_ITEM}`);
+  await expect(recurringRow).toBeVisible();
+  await expect(rowCell(recurringRow, 3)).toHaveText(rp(RECURRING_OPEX_FOUNDATION));
+  await expect(recurringRow.getByRole('button', { name: 'Void item' })).toHaveCount(0);
+  await expect(recurringRow.locator('form')).toHaveCount(0);
+  const recurringDialog = await openRowDialog(
+    page,
+    recurringRow,
+    'Correct record',
+    'Correct recurring ops item',
+  );
+  await expect(recurringDialog.getByText(CORRECTION_BANNER)).toBeVisible();
+  const recurringForm = recurringDialog.locator('form');
   // The item's budget is its ceiling; the correction edits the same field set
   // the open-year form uses, and the reason is required.
-  await recurringCard.locator('input[name="opexBudget"]').fill(String(RECURRING_OPEX_CORRECTED));
-  await recurringCard.locator('textarea[name="reason"]').fill(RECURRING_REASON);
-  await recurringCard.getByRole('button', { name: 'Save changes' }).click();
+  await expect(recurringForm.locator('textarea[name="reason"]')).toBeVisible();
+  await recurringForm.locator('input[name="opexBudget"]').fill(String(RECURRING_OPEX_CORRECTED));
+  await recurringForm.locator('textarea[name="reason"]').fill(RECURRING_REASON);
+  await recurringForm.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByText(`Recurring ops item “${RECURRING_ITEM}” updated.`)).toBeVisible();
-  await expect(recurringCard).toContainText(rp(RECURRING_OPEX_CORRECTED));
-  await expect(recurringCard.getByText(CORRECTED_AFTER_CLOSE, { exact: true })).toBeVisible();
-  await expect(recurringCard.locator('form')).toHaveCount(0);
+  const correctedRecurringRow = rowByText(page, `RO-2027-001 · ${RECURRING_ITEM}`);
+  await expect(rowCell(correctedRecurringRow, 3)).toHaveText(rp(RECURRING_OPEX_CORRECTED));
+  await expect(correctedRecurringRow.getByText(CORRECTED_AFTER_CLOSE, { exact: true })).toBeVisible();
+  await expect(page.locator('main form')).toHaveCount(0);
 
   // ----------------------------------------------------------- commitment
   // The post-close settlement fixture: its FY2027 allocation carries one open
@@ -178,7 +191,7 @@ test('audits the three correction types as corrections, never as updates @t2', a
     .getByRole('link', { name: 'Open' })
     .click();
   await expect(
-    cardByHeading(page, `RO-2027-001 · ${RECURRING_ITEM}`).getByText(CORRECTED_AFTER_CLOSE, {
+    rowByText(page, `RO-2027-001 · ${RECURRING_ITEM}`).getByText(CORRECTED_AFTER_CLOSE, {
       exact: true,
     }),
   ).toBeVisible();
