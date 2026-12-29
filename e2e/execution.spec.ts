@@ -613,8 +613,8 @@ test('settles a closed-year commitment from the open year under both post-close 
   await expect(reserveRow).toHaveCount(1);
   await expect(reserveRow.locator('td').nth(0)).toHaveText('2027');
   await expect(reserveRow.locator('td').nth(1)).toContainText('SI-01 · POST-CLOSE-PRG-27');
-  await expect(reserveRow.locator('td').nth(2)).toHaveText(rp(10000000));
-  await expect(reserveRow.locator('td').nth(4)).toHaveText(rp(10000000));
+  await expect(reserveRow.locator('td').nth(3)).toHaveText(rp(10000000));
+  await expect(reserveRow.locator('td').nth(5)).toHaveText(rp(10000000));
   // the closed-year program row itself keeps its zero spend and zero settlement
   const closedYearProgramRow = page
     .locator('tbody tr')
