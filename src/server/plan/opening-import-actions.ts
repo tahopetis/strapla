@@ -88,6 +88,7 @@ function programAfter(row: AnnualProgram, carryIn?: { capex: number; opex: numbe
   return {
     code: row.code,
     name: row.name,
+    owner: row.owner,
     capexBudget: row.capexBudget,
     opexBudget: row.opexBudget,
     carryInCapex: carryIn?.capex ?? row.carryInCapex,

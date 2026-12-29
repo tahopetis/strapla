@@ -164,6 +164,7 @@ describe('postCloseAdjustmentTable (#98)', () => {
       siName: 'Digital Workplace',
       programCode: 'POST-CLOSE-PRG-27',
       programName: 'Post-close programme',
+      programOwner: null,
       corrected: false,
       capexAvailable: 100_000_000,
       opexAvailable: 0,
@@ -201,6 +202,7 @@ describe('postCloseAdjustmentTable (#98)', () => {
       'SI',
       'Program',
       'Program name',
+      'Owner',
       'Capex reserve',
       'Opex reserve',
       'Total reserve',
@@ -212,11 +214,26 @@ describe('postCloseAdjustmentTable (#98)', () => {
         si: 'SI-01 · Digital Workplace',
         program: 'POST-CLOSE-PRG-27',
         programName: 'Post-close programme',
+        owner: 'Unassigned',
         capexReserve: 10_000_000,
         opexReserve: 0,
         totalReserve: 10_000_000,
       },
     ]);
+  });
+
+  it('shows a named program owner and reads a blank owner as Unassigned', () => {
+    const result = postCloseAdjustmentTable([
+      budgetRow({ postCloseReserveCapex: 10_000_000, programOwner: 'Head of IT' }),
+      budgetRow({
+        programId: 'program-2',
+        programCode: 'PRG-2028-001',
+        programOwner: null,
+        postCloseReserveCapex: 5_000_000,
+      }),
+    ]);
+
+    expect(result.rows.map((row) => row.owner)).toEqual(['Head of IT', 'Unassigned']);
   });
 
   it('has no rows when nothing was reserved', () => {

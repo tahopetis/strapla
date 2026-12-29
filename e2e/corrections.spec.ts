@@ -51,6 +51,7 @@ const PROGRAM_REASON = 'Correct the closed-year programme budget.';
 const ALLOCATION_REASON = 'Correct the closed-year allocation.';
 const PROJECT_REASON = 'Correct the closed-year project owner.';
 const CORRECTED_PROJECT_OWNER = 'IT Infrastructure Lead (corrected)';
+const CORRECTED_PROGRAM_OWNER = 'Network Manager';
 
 // The fixed UI copy of #108 (contract, "Fixed UI copy" — do not paraphrase).
 const CORRECTION_BANNER =
@@ -258,6 +259,7 @@ test('corrects closed-year records in place with a reason, and the records show 
 
   // The corrected save is in place: same form, mandatory reason, no revision.
   await programForm.locator('input[name="capexBudget"]').fill(String(PROGRAM_CAPEX_CORRECTED));
+  await programForm.locator('input[name="owner"]').fill(CORRECTED_PROGRAM_OWNER);
   await programForm.locator('textarea[name="reason"]').fill(PROGRAM_REASON);
   await programForm.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByText(`Annual program ${PROGRAM.code} updated.`)).toBeVisible();
@@ -268,6 +270,7 @@ test('corrects closed-year records in place with a reason, and the records show 
   await expect(
     correctedProgramRow.getByText(CORRECTED_AFTER_CLOSE, { exact: true }),
   ).toBeVisible();
+  await expect(correctedProgramRow).toContainText(`Owner: ${CORRECTED_PROGRAM_OWNER}`);
   await expect(rowCell(correctedProgramRow, 1)).toHaveText(rp(PROGRAM_CAPEX_CORRECTED));
   await expect(rowCell(correctedProgramRow, 3)).toHaveText(
     rp(PROGRAM_CAPEX_CORRECTED - ALLOCATION_CAPEX_FOUNDATION),
@@ -394,8 +397,12 @@ test('audits each correction once and keeps the close receipt frozen @t2', async
   await expect(programSnapshots.first()).toContainText(
     `"capexBudget": ${PROGRAM_CAPEX_FOUNDATION}`,
   );
+  await expect(programSnapshots.first()).toContainText('"owner": null');
   await expect(programSnapshots.nth(1)).toContainText(
     `"capexBudget": ${PROGRAM_CAPEX_CORRECTED}`,
+  );
+  await expect(programSnapshots.nth(1)).toContainText(
+    `"owner": "${CORRECTED_PROGRAM_OWNER}"`,
   );
 
   const allocationAuditRow = correctionRows.filter({ hasText: ALLOCATION_REASON });
@@ -484,6 +491,7 @@ test('reports the live corrected figures with the corrected-after-close marker @
   const programRow = page.locator('tbody tr').filter({ hasText: `SI-01 · ${PROGRAM.code}` });
   await expect(programRow).toHaveCount(1);
   await expect(programRow.getByText(CORRECTED_AFTER_CLOSE, { exact: true })).toBeVisible();
+  await expect(programRow).toContainText(CORRECTED_PROGRAM_OWNER);
   // The live figures: 120,000,000 effective capex, 90,000,000 allocated and
   // 30,000,000 unallocated (see the file header).
   await expect(programRow).toContainText(rp(PROGRAM_CAPEX_CORRECTED));
@@ -508,6 +516,7 @@ test('reports the live corrected figures with the corrected-after-close marker @
     .filter({ hasText: `SI-01 · ${PROGRAM.code}` })
     .first();
   await expect(actualRow.getByText(CORRECTED_AFTER_CLOSE, { exact: true })).toBeVisible();
+  await expect(actualRow).toContainText(CORRECTED_PROGRAM_OWNER);
   await expect(actualRow).toContainText(rp(PROGRAM_CAPEX_CORRECTED));
   await expect(actualRow).toContainText(rp(ALLOCATION_CAPEX_CORRECTED));
   await expect(actualRow).toContainText(rp(PROGRAM_LIVE_UNALLOCATED));
@@ -531,11 +540,13 @@ test('reports the live corrected figures with the corrected-after-close marker @
   expect(csvCell(annualTable, markedAnnualRow, 'Capex unallocated')).toBe(
     String(PROGRAM_LIVE_UNALLOCATED),
   );
+  expect(csvCell(annualTable, markedAnnualRow, 'Owner')).toBe(CORRECTED_PROGRAM_OWNER);
   expect(csvCell(annualTable, markedAnnualRow, CORRECTED_AFTER_CLOSE)).toBe('yes');
   const untouchedAnnualRow = csvRow(annualTable, {
     'Fiscal year': String(CLOSED_YEAR),
     Program: 'PRG-2027-001',
   });
+  expect(csvCell(annualTable, untouchedAnnualRow, 'Owner')).toBe('Head of IT');
   expect(csvCell(annualTable, untouchedAnnualRow, CORRECTED_AFTER_CLOSE)).toBe('');
 
   const actualCsv = await fetchCsv(page, '/reports/export/budget-vs-actual?format=csv');
@@ -559,5 +570,6 @@ test('reports the live corrected figures with the corrected-after-close marker @
   expect(csvCell(actualTable, markedActualRow, 'Capex unallocated')).toBe(
     String(PROGRAM_LIVE_UNALLOCATED),
   );
+  expect(csvCell(actualTable, markedActualRow, 'Owner')).toBe(CORRECTED_PROGRAM_OWNER);
   expect(csvCell(actualTable, markedActualRow, CORRECTED_AFTER_CLOSE)).toBe('yes');
 });

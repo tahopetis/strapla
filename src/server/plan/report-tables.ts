@@ -1,4 +1,5 @@
 import { CORRECTED_AFTER_CLOSE_LABEL, CORRECTION_FOOTNOTE } from '@/domain/corrections';
+import { ownerDisplayName } from '@/domain/owner';
 import type { ExportColumn, ExportDocument, ExportTable } from '@/lib/report-export';
 import type { ReportCustomFieldGroup } from './report-custom-fields';
 import {
@@ -167,6 +168,7 @@ export function postCloseAdjustmentTable(rows: readonly BudgetVsActualRow[]): Ex
     { key: 'si', header: 'SI' },
     { key: 'program', header: 'Program' },
     { key: 'programName', header: 'Program name' },
+    { key: 'owner', header: 'Owner' },
     { key: 'capexReserve', header: 'Capex reserve', kind: 'money' },
     { key: 'opexReserve', header: 'Opex reserve', kind: 'money' },
     { key: 'totalReserve', header: 'Total reserve', kind: 'money' },
@@ -179,6 +181,7 @@ export function postCloseAdjustmentTable(rows: readonly BudgetVsActualRow[]): Ex
       si: `${row.siCode} · ${row.siName}`,
       program: row.programCode,
       programName: row.programName,
+      owner: ownerDisplayName(row.programOwner),
       capexReserve: row.postCloseReserveCapex,
       opexReserve: row.postCloseReserveOpex,
       totalReserve: row.postCloseReserveCapex + row.postCloseReserveOpex,
@@ -293,6 +296,7 @@ export async function buildReportDocument(
       { key: 'siCode', header: 'SI' },
       { key: 'programCode', header: 'Program' },
       { key: 'programName', header: 'Program name' },
+      { key: 'owner', header: 'Owner' },
       { key: 'capexBudget', header: 'Capex initial budget', kind: 'money' },
       { key: 'revisionCapex', header: 'Capex revisions', kind: 'money' },
       { key: 'effectiveCapexBudget', header: 'Capex effective budget', kind: 'money' },
@@ -320,6 +324,7 @@ export async function buildReportDocument(
       siCode: row.siCode,
       programCode: row.programCode,
       programName: row.programName,
+      owner: ownerDisplayName(row.programOwner),
       capexBudget: row.capexBudget,
       revisionCapex: row.revisionCapex,
       effectiveCapexBudget: row.effectiveCapexBudget,
@@ -487,6 +492,7 @@ export async function buildReportDocument(
     { key: 'fiscalYear', header: 'Fiscal year', kind: 'number' },
     { key: 'siCode', header: 'SI' },
     { key: 'program', header: 'Program' },
+    { key: 'owner', header: 'Owner' },
     { key: 'capexAvailable', header: 'Capex budget available', kind: 'money' },
     { key: 'carryInCapex', header: 'Capex carry-in (included above)', kind: 'money' },
     { key: 'opexAvailable', header: 'Opex budget available', kind: 'money' },
@@ -510,6 +516,7 @@ export async function buildReportDocument(
     fiscalYear: row.fiscalYear,
     siCode: row.siCode,
     program: `${row.programCode} · ${row.programName}`,
+    owner: ownerDisplayName(row.programOwner),
     capexAvailable: row.capexAvailable,
     carryInCapex: row.carryInCapex,
     opexAvailable: row.opexAvailable,

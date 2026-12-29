@@ -149,14 +149,18 @@ test('edits a program in the open fiscal year @t2', async ({ page }) => {
   // Activation freezes the budget inputs; a budget change is a revision now.
   await expect(form.locator('input[name="capexBudget"]:not([type="hidden"])')).toHaveCount(0);
   await expect(dialog.getByText(/Budgets are frozen while the plan is active/)).toBeVisible();
+  // #165: the Owner input suggests the Owners already used in this plan.
+  await expect(form.locator('datalist option[value="Head of IT"]')).toHaveCount(1);
   await form.locator('input[name="name"]').fill('Edits program (revised)');
-  await form.locator('textarea[name="reason"]').fill('Name corrected by the edit test.');
+  await form.locator('input[name="owner"]').fill('Network Manager');
+  await form.locator('textarea[name="reason"]').fill('Name and owner corrected by the edit test.');
   await form.getByRole('button', { name: 'Save changes' }).click();
 
   await expect(page.getByText('Annual program EDITS-PRG-1 updated.')).toBeVisible();
   // the new name is the row's first cell; the budget is unchanged because it is frozen
   const revisedRow = rowByText(page, 'EDITS-PRG-1 · Edits program (revised)');
   await expect(revisedRow).toBeVisible();
+  await expect(revisedRow).toContainText('Owner: Network Manager');
   await expect(revisedRow.getByRole('cell').nth(1)).toHaveText(rp(20000000));
 });
 

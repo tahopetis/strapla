@@ -476,6 +476,43 @@ const manualReceipt = {
   reason: 'Management grant approved at the November meeting.',
 };
 
+describe('annual program owner input (#165)', () => {
+  const program = {
+    annualPlanId: recordId,
+    code: 'PRG-2027-001',
+    name: 'Workplace Modernisation 2027',
+    siId: recordId,
+    prevProgramId: '',
+    capexBudget: '1000000',
+    opexBudget: '200000',
+    notes: '',
+  };
+
+  it('trims an optional owner and treats a blank or absent one as null', () => {
+    expect(
+      programCreateSchema.parse({ ...program, owner: '  Head of IT  ' }),
+    ).toMatchObject({ owner: 'Head of IT' });
+    expect(programCreateSchema.parse({ ...program, owner: '   ' })).toMatchObject({ owner: null });
+    expect(programCreateSchema.parse(program)).toMatchObject({ owner: null });
+  });
+
+  it('refuses an owner longer than 160 characters', () => {
+    const tooLong = programCreateSchema.safeParse({ ...program, owner: 'x'.repeat(161) });
+    expect(tooLong.success).toBe(false);
+    if (!tooLong.success) {
+      expect(tooLong.error.issues[0]?.message).toBe('Must be at most 160 characters.');
+    }
+    expect(
+      programUpdateSchema.safeParse({
+        ...program,
+        id: recordId,
+        owner: 'x'.repeat(161),
+        reason: 'Correct the owner.',
+      }).success,
+    ).toBe(false);
+  });
+});
+
 describe('manual carry receipt input', () => {
   it('parses a positive, reasoned receipt for a program', () => {
     expect(manualCarryReceiptSchema.parse(manualReceipt)).toMatchObject({

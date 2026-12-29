@@ -113,6 +113,26 @@ describe('parseOpeningImport — a good CSV file', () => {
     expect(result).toEqual({ ok: true, rows: [] });
   });
 
+  it('parses an annual-program row with the optional Owner column', async () => {
+    const result = await parseCsv(
+      [
+        'Code,Name,Owner,Strategic initiative code,Capex budget,Opex budget',
+        'PRG-2027-001,Platform modernisation,Head of IT,SI-01,1000,250',
+      ].join('\r\n'),
+      'annual-programs',
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.rows[0]?.values).toMatchObject({
+      code: 'PRG-2027-001',
+      name: 'Platform modernisation',
+      owner: 'Head of IT',
+      siCode: 'SI-01',
+      capexBudget: 1000,
+      opexBudget: 250,
+    });
+  });
+
   it('parses a recurring-ops CSV row', async () => {
     const result = await parseCsv(
       [
@@ -383,7 +403,7 @@ describe('parseOpeningImport — owner-added columns, template round trip', () =
   });
 
   it('rejects an owner column that is not part of the declared field list', async () => {
-    // Annual programs has no committed owner column, so the sample column is undeclared.
+    // The Procurement method custom column is not a committed column on annual programs, so it is undeclared.
     const template = buildCsvTemplate({
       dataSet: 'annual-programs',
       closingFiscalYear: 2026,
