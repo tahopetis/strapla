@@ -36,6 +36,8 @@ export const REPORT_CUSTOM_FIELD_ENTITIES: Record<ReportKey, readonly ReportCust
   ],
   'project-register': [{ entityType: 'project', tableName: 'Project register' }],
   'budget-vs-actual': [{ entityType: 'annual_program', tableName: 'Budget versus actual' }],
+  // The division report is summary-only: no custom-field columns or filters.
+  division: [],
 };
 
 export interface ReportCustomFieldGroup {
