@@ -233,6 +233,7 @@ const optionalUuid = z
 const programFields = z.object({
   code: programCodeSchema,
   name: requiredText('Program name', 160),
+  owner: optionalText(160),
   siId: idSchema,
   prevProgramId: optionalUuid,
   capexBudget: requiredRupiah('Capex budget'),
