@@ -11,7 +11,7 @@ The canonical vocabulary for Strapla. Use these terms — and only these terms �
 | **Strategic Initiative (SI)** | A multi-year initiative within the strategic plan with a five-year budget envelope. Identified by code, name, owner, and objective. |
 | **Envelope** | The five-year budget ceiling of a strategic initiative, held per component (capex and opex). A total per component, not pre-split by year. |
 | **Annual Plan** | The plan for one fiscal year (calendar year) within the plan horizon. Status: draft, active, or closed. Exactly one per fiscal year. |
-| **Annual Program** | A yearly delivery programme belonging to exactly one annual plan and exactly one SI. Has a capex budget and an opex budget, plus carry-in per component derived from the carry-over ledger. |
+| **Annual Program** | A yearly delivery programme belonging to exactly one annual plan and exactly one SI. Has an optional Owner (division label), a capex budget and an opex budget, plus carry-in per component derived from the carry-over ledger. |
 | **Owner** | The optional accountable owner / division label on a strategic initiative, annual program, project or recurring ops item: free text, trimmed, at most 160 characters. Reporting groups and displays by it, shows a blank owner as **Unassigned**, and the shared Owner suggestions offer the distinct Owner values already used in the current strategic plan while any free-text value stays allowed. |
 | **Program Thread** | The chain of annual programs linked across years through continuation links (prior year's program → next year's program for the same SI). |
 | **Project** | A multi-year delivery unit derived from an annual program. Created once and never duplicated year over year; holds the full-life funding and procurement record. |

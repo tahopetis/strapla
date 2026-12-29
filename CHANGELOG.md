@@ -15,6 +15,41 @@ build or tag was ever published.
 
 ## [Unreleased]
 
+### Added
+
+**Annual program Owner and shared Owner suggestions** (#165)
+
+- Annual Programs now carry an optional **Owner** (the division/accountable-owner label), stored in
+  the new nullable `annual_programs.owner` column (migration `0017`). It is metadata: editable on a
+  draft or active plan alongside name and notes, correctable with a reason after close, included in
+  the audit snapshots, and shown in the program register, program thread page, and the Annual plan by
+  SI and program and Budget versus actual reports and their CSV/XLSX exports (blank shown as
+  **Unassigned**).
+- All four Owner inputs — Strategic Initiative, Annual Program, Project and Recurring Ops Item — now
+  share a suggestion list of the distinct Owner values already used in the current strategic plan,
+  while keeping free text allowed.
+- Both the Plan-Data Import and Opening-Balance Import `annual-programs` templates gained an optional
+  **Owner** column.
+
+**Division budget and spend report** (#167)
+
+- New **Reports → Division budget and spend** page (`/reports/division`) for the current strategic
+  plan. It groups money by the live **Owner** value (trimmed, case-insensitive, blank as
+  **Unassigned**) in two summary tables: **Budget owned** (annual programs by Program Owner plus
+  recurring ops by item Owner) and **Projects run** (project year allocations, commitments and spend
+  by Project Owner). It supports CSV/XLSX/print exports and the corrected-after-close marker, and has
+  no custom-field columns or drill-down.
+
+### Changed
+
+**Recurring operations are a register table** (#166)
+
+- The annual plan page's **Recurring operations** section replaces per-item cards and the always-open
+  add card with a single table matching the Annual programs register: Item, Category, Owner, Opex
+  budget, Carry-in, Available, and row actions. Add/Edit/Correct are dialogs; **Open commitments &
+  spend** and **Void item** remain on the row, and notes/custom fields show under the row. The table
+  stays budget-focused; execution figures remain on the item page and annual-plan report.
+
 ### Fixed
 
 **Plan import: Continue to wiring no longer commits immediately** (#163)

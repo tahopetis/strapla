@@ -78,7 +78,7 @@ There is no self-service sign-up or password reset; if the only administrator lo
   **Annual plans**, **Projects**, **Opening balances**, **Archived plans**. A draft annual plan also
   offers a **popup import wizard** from its page header (§3.8).
 - **Funding** — allocations, balances, flags and the execution model, with links into the workflows.
-- **Reports** — the four reports, exports and print views.
+- **Reports** — the five reports, exports and print views.
 - **Administration** — **Members**, **Audit trail**, **Custom fields** and **Spend categories**;
   **Help** is the in-app quick guide.
 - The header badge shows the running build as **`v<version> · <commit>`** (the commit is shortened to
@@ -122,7 +122,7 @@ There is no self-service sign-up or password reset; if the only administrator lo
 Strategic plan (one active or draft at a time; e.g. 2026–2030, then a successor 2031–2035)
 └── Strategic initiative (SI) — five-year envelope, prior consumption
     └── Annual plan (exactly one per fiscal year; draft → active → closed)
-        └── Annual program (one SI; initial capex/opex budget + revisions; ledger carry-in; continuation link)
+        └── Annual program (one SI; owner; initial capex/opex budget + revisions; ledger carry-in; continuation link)
             └── Project (created once for its whole life)
                 └── Project year allocation (the project's slice in one fiscal year)
                     ├── Commitment entries (POs / contract milestones; open → settled)
@@ -156,7 +156,7 @@ budget, carry-in, project or initiative — and the successor starts empty (§6.
 | **Archived plans** | The read-only list of archived plans, with each plan's read-only page: its initiatives with envelope figures, its annual plans, annual programs and projects, and links into the annual plan, program, project and allocation pages. | Plan → Archived plans |
 | **Strategic initiative (SI)** | A five-year envelope: code, name, owner, objective, prior program budget consumed. | Plan → Strategic plan & SIs |
 | **Annual plan** | One fiscal year inside the horizon; draft → active → closed. | Plan → Annual plans |
-| **Annual program** | A budget line for one SI in one year: initial capex/opex budget (frozen once the plan is active), effective budget, ledger carry-in, optional continuation. | Annual plan page |
+| **Annual program** | A budget line for one SI in one year: optional Owner (division), initial capex/opex budget (frozen once the plan is active), effective budget, ledger carry-in, optional continuation. | Annual plan page |
 | **Project** | The whole-life investment record: full-life allocated budget, submitted price, final deal price, years, owner, originating program. | Plan → Projects |
 | **Ijin prinsip** | The directors' in-principle approval for a project: document number, date, approved amount, approver, document link. | Project page → Ijin prinsip |
 | **Project year allocation** | The project's slice of a program's budget in one fiscal year: allocation and carry-in per component. | Project page → Annual allocations |
@@ -320,6 +320,7 @@ Open an annual plan and use **Add program**:
 | --- | --- |
 | Code | Suggested automatically (for example `PRG-2027-001`); unique within the plan. |
 | Name | Short descriptive name. |
+| Owner | Optional accountable owner / division label (free text, up to 160 characters). The form suggests Owner values already used in the plan; a new value can still be typed. Blank shows as **Unassigned** in reports. |
 | Strategic initiative | One SI per program (BR-4). |
 | Continues program | Optional: the prior fiscal year's program of the same SI. This creates the program thread. |
 | Capex budget / Opex budget | The program's **initial** budget for the year, per component. A draft plan edits these in place; an active plan creates the program at zero and funds it by revision. |
@@ -334,9 +335,15 @@ Rules:
 - A program belongs to exactly one annual plan and exactly one SI.
 - A continuation must be a program from an **earlier** fiscal year, in the same strategic plan and
   the same SI; a program cannot continue itself.
-- The program row shows **Capex available (effective budget + carry-in)**, **Capex allocated** and
-  **Capex unallocated**, and the same for opex. Allocating above available is flagged
-  (`over-allocated`), never blocked (BR-7).
+- The program row shows its **Owner** (blank when unset), **Capex available (effective budget +
+  carry-in)**, **Capex allocated** and **Capex unallocated**, and the same for opex. Allocating above
+  available is flagged (`over-allocated`), never blocked (BR-7).
+- **Owner** is metadata, not money: it is edited on the Add/Edit dialog, stays editable while the
+  plan is active alongside name and notes (the budgets stay frozen), and is correctable with a reason
+  after close. It does not inherit from the SI or the previous program.
+- The shared **Owner** suggestions on SI, Annual Program, Project and Recurring Ops Item forms are the
+  distinct Owner values already used across the current strategic plan; any new free-text value stays
+  allowed.
 - The program page (**Thread**) carries the full money line: initial budget | carry-in received |
   revisions (with their numbers) | effective budget | allocations | open commitments | current-year
   spend | remaining, per component, plus the `over-allocated` and `unfunded` flags.
@@ -385,16 +392,24 @@ On the project page:
 
 ### 3.5 Recurring operations
 
-On an annual plan page, use **Add recurring ops item** for running costs such as leased lines,
-existing maintenance and subscriptions:
+Recurring ops items are listed in the **Recurring operations** register on the annual plan page, in
+the same table pattern as Annual programs. Each row shows **Code · Name** (with notes and
+custom-field values when present), **Category**, **Owner**, **Opex budget**, **Carry-in** and
+**Available**, with the row actions on the right. Use **Add recurring ops item** in the card header
+to open the add dialog for running costs such as leased lines, existing maintenance and
+subscriptions:
 
 - Fields: **Code**, **Name**, **Category**, **Owner**, **Opex budget**, **Opex carry-in**, **Notes**.
   The code is unique within the annual plan (the add form suggests the next `RO-<FY>-<NNN>`); voided
   items keep their code. The carry-in is typed on the item — recurring operations are outside the
   carry-over ledger and outside the year close — so it is edited in place with the budget, and a
-  closed-year correction can include it (§6.3).
+  closed-year correction can include it (§6.3). The Owner field shares the plan's Owner suggestions.
 - Recurring ops items have **no SI link and no projects**, and are **opex only** (BR-12). The opex
   budget is the item's annual budget.
+- Row actions: **Open commitments & spend** opens the item's execution page; **Edit item** opens the
+  edit dialog while the year is open; **Void item** voids it with a reason; a closed year offers
+  **Correct record** instead of Edit and Void (§6.3). The table stays budget-focused — committed,
+  spent and remaining figures live on the item page and the annual-plan report.
 - Commitments and spend are recorded on the item's own **Open commitments & spend** page.
 
 ### 3.6 Opening balances and the import wizard
@@ -424,7 +439,7 @@ comparison.
 the first three depend on the one before, while recurring ops needs only the annual plan:
 
 1. **Strategic initiatives** — code, name, owner, objective, envelope, prior program budget consumed.
-2. **Annual programs** — code, name, SI code, continuation code, capex/opex budgets and carry-in.
+2. **Annual programs** — code, name, owner, SI code, continuation code, capex/opex budgets and carry-in.
 3. **Projects** — code, name, originating program code, years, prices, opening figures and the ijin
    prinsip record.
 4. **Recurring ops** — code, name, category, owner, opex budget, opex carry-in and notes.
@@ -536,7 +551,7 @@ has no parent and needs only the annual plan:
 
 | Data set | What it creates | Depends on |
 | --- | --- | --- |
-| Annual programs | The year's programs with optional continuation link, capex/opex budget and notes; the SI is wired in step three | The strategic initiatives in the plan |
+| Annual programs | The year's programs with optional Owner and continuation link, capex/opex budget and notes; the SI is wired in step three | The strategic initiatives in the plan |
 | Projects | New projects with full-life figures and their ijin prinsip record; the originating program is wired in step three | The year's annual programs, already imported ("wired") |
 | Project year allocations | One allocation per project and year; the program is derived from the project's originating program | The projects and the year's programs |
 | Recurring ops | The year's opex-only recurring ops items with code, category, owner, opex budget and carry-in; no parent is wired | Nothing beyond the annual plan |
@@ -588,8 +603,9 @@ it is active (§3.9).
 - **Strategic initiatives:** the code is unique in the plan and matches the initiative code rule; the
   name is required; capex and opex envelopes are whole, non-negative Rupiah.
 - **Annual programs:** the code is unique in the target year; a continuation code names a program of
-  the same SI in an earlier fiscal year (the SI the wizard wires); capex and opex are whole,
-  non-negative Rupiah. The wired strategic initiative must exist in the plan.
+  the same SI in an earlier fiscal year (the SI the wizard wires); the optional owner is trimmed to at
+  most 160 characters; capex and opex are whole, non-negative Rupiah. The wired strategic initiative
+  must exist in the plan.
 - **Projects:** the code is new across the deployment; the wired originating program must be a program
   of the target year; the start and end years are ordered and inside the plan horizon; the money
   fields follow the money rules; the ijin prinsip fields follow the project form's rules, and the
@@ -628,6 +644,7 @@ optional free text and are never validated.
 | --- | --- | --- |
 | Code | Yes | Unique program code within the target plan, for example `PRG-2028-001`. |
 | Name | Yes | Program name. |
+| Owner | No | Accountable owner / division label; blank is allowed and shows as **Unassigned** in reports. |
 | Intended strategic initiative code | No | Free-text hint that pre-selects the wiring dropdown, for example `SI-01`; never validated. |
 | Continuation program code | No | A program of the same SI in an earlier fiscal year; blank when there is none. |
 | Capex budget (Rp) | Yes | Whole Rupiah. |
@@ -845,16 +862,17 @@ What happens to the numbers:
 
 ## 5. Reports, exports and print
 
-### 5.1 The four reports
+### 5.1 The five reports
 
-**Reports** contains four reports, all computed from the same data:
+**Reports** contains five reports, all computed from the same data:
 
 | Report | What it shows |
 | --- | --- |
 | **SI five-year view** | Envelope, prior consumption, **effective** program budgets, allocations, commitments, spend, consumed and headroom per SI, **capex and opex as separate column groups** (they never share headroom), with a per-component portfolio total. Carry-in is excluded from the envelope check by design. |
-| **Annual plan by SI and program** | Every annual program with its initial budget, revisions, **effective budget**, carry-in, available, allocated and unallocated money, plus committed and spent, per component; a second table lists recurring operations with opex budget, carry-in, available, committed, spent, prior-year openings and remaining. |
+| **Annual plan by SI and program** | Every annual program with its Owner (blank as **Unassigned**), initial budget, revisions, **effective budget**, carry-in, available, allocated and unallocated money, plus committed and spent, per component; a second table lists recurring operations with opex budget, carry-in, available, committed, spent, prior-year openings and remaining. |
 | **Project register** | Full-life figures, ijin prinsip approved amount, submitted and final deal price, **effective** allocation, **carry-in**, lifetime commitments, spent to date and flags; the footer adds open commitments, prior-year opening settlements and in-app spend. |
-| **Budget versus actual** | Program-level effective budget + carry-in as available money (the carry-in is its own column), allocated and unallocated per component, plus committed, spent, prior-year settlements and prior-year openings, with a status badge. A **Post-close adjustments (reserve)** block follows the table. |
+| **Budget versus actual** | Program-level effective budget + carry-in as available money (the carry-in is its own column), and each program's Owner (blank as **Unassigned**), allocated and unallocated per component, plus committed, spent, prior-year settlements and prior-year openings, with a status badge. A **Post-close adjustments (reserve)** block follows the table. |
+| **Division budget and spend** | Owner (division) × fiscal-year summary in two tables, summary-only with no custom-field columns or drill-down. **Budget owned** groups annual programs by the Program Owner (capex/opex effective budget, carry-in, available, allocated to projects, unallocated, committed, spent, program remaining — all project consumption counts under the program's Owner) and recurring ops by the item Owner (opex budget, carry-in, committed, spent, remaining). **Projects run** groups project year allocations, commitments and spend by the Project Owner. Owners are trimmed and grouped case-insensitively; blank is **Unassigned**. Cross-year settlements and prior-year openings do not reduce remaining and have no separate columns here. |
 
 Reports are read-only; all data comes from the plan, funding and execution records. Without a strategic plan each report asks you to create one first.
 
@@ -876,6 +894,9 @@ never marked.
 - The audit trail has its own **Export CSV** under **Administration → Audit trail**.
 
 ### 5.3 Custom-field columns and filters
+
+The **Division budget and spend** report is an aggregated Owner × fiscal-year summary and has no
+custom-field columns or filters; the per-record reports keep them.
 
 - The **Extra columns** control lists that report's custom fields. Tick the columns to include and
   click **Save selection**; the choice is remembered for you, per report. It also controls the
@@ -958,7 +979,7 @@ does not re-open it (ADR-0007).
 
 | Record | What you can change |
 | --- | --- |
-| Annual program | Capex and opex budget, name, notes, strategic initiative, continuation link |
+| Annual program | Capex and opex budget, name, owner, notes, strategic initiative, continuation link |
 | Project year allocation | Capex and opex allocation, notes |
 | Project | Full-life allocated budget, submitted price, final deal price, the project's opening figures (allocated, committed, spent) and its metadata |
 | Ijin prinsip | Document number, date, approved amount, approver, document link, notes |
@@ -1352,7 +1373,7 @@ new setting immediately after saving.
 | Strategic plan | name, start/end fiscal year, status (draft, active, archived) |
 | Strategic initiative | code, name, owner, objective, envelope, prior program budget consumed, notes |
 | Annual plan | fiscal year (one per year), notes, status |
-| Annual program | code, name, SI, continues program, capex/opex budget, capex/opex carry-in, notes |
+| Annual program | code, name, owner, SI, continues program, capex/opex budget, capex/opex carry-in, notes |
 | Project | originating program, name, code, owner, external reference, start/end fiscal year, full-life allocated budget, submitted price, final deal price, description; opening allocated / open commitments / actual spend; status |
 | Ijin prinsip | document number, document date, approved amount, approver, document link, notes |
 | Project year allocation | fiscal year program, capex/opex allocation, capex/opex carry-in, notes |
