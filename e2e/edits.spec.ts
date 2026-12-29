@@ -237,9 +237,10 @@ test('edits a recurring ops item in the open fiscal year @t2', async ({ page }) 
   await expect(recurringCard.locator('dt', { hasText: CUSTOM_FIELD })).toBeVisible();
   await expect(recurringCard.locator('dd', { hasText: '24x7' })).toBeVisible();
 
-  // The edit form lives in the shared modal: it is not in the DOM until the
-  // row's trigger is pressed.
-  await expect(row.locator('form')).toHaveCount(0);
+  // The edit form lives in the shared modal: its fields are not in the DOM
+  // until the row's trigger is pressed (the void confirmation keeps its own
+  // dialog form mounted).
+  await expect(row.locator('input[name="name"]')).toHaveCount(0);
   const editDialog = await openRowDialog(page, row, 'Edit item', 'Edit item');
   const editForm = editDialog.locator('form');
   await expect(editForm.locator('datalist option[value="Head of IT"]')).toHaveCount(1);
