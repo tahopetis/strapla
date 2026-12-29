@@ -1,10 +1,10 @@
 # Operations
 
-How Strapla is deployed, upgraded, backed up and restored. Keep this file current as the host decision is made. The release go-live sequence is in [GO-LIVE-CHECKLIST.md](GO-LIVE-CHECKLIST.md), the current release is described in [RELEASE-NOTES-0.9.0.md](RELEASE-NOTES-0.9.0.md), and the version/tag policy is in [VERSIONING.md](VERSIONING.md).
+How Strapla is deployed, upgraded, backed up and restored. Keep this file current as the host decision is made. The release go-live sequence is in [GO-LIVE-CHECKLIST.md](GO-LIVE-CHECKLIST.md), the current release is described in [RELEASE-NOTES-0.10.0.md](RELEASE-NOTES-0.10.0.md), and the version/tag policy is in [VERSIONING.md](VERSIONING.md).
 
 ## Images, versions and updates
 
-- Strapla follows [Semantic Versioning](https://semver.org/): releases are tagged `vMAJOR.MINOR.PATCH`, and the current release is **v0.9.0** (beta).
+- Strapla follows [Semantic Versioning](https://semver.org/): releases are tagged `vMAJOR.MINOR.PATCH`, and the current release is **v0.10.0** (beta).
 - GitHub Actions publishes `ghcr.io/tahopetis/strapla` on every push to `main`: `latest`, `sha-<commit>`.
 - Release tags `v*` publish the SemVer image tags: `v0.5.0` → `0.5.0` and `0.5`. The legacy calendar tag `v2026.12.0` is still available as `2026.12.0` / `2026.12`.
 - `latest` follows the `main` branch, so it is not necessarily the newest release. Pin `STRAPLA_TAG` to a release or `sha-` tag in production.
@@ -17,7 +17,7 @@ docker compose up -d --force-recreate app
 docker compose ps            # app should become healthy
 ```
 
-- Pin a release with `STRAPLA_TAG=0.9.0` in `.env` (default is `latest`).
+- Pin a release with `STRAPLA_TAG=0.10.0` in `.env` (default is `latest`).
 - Pulling needs no credentials: the GHCR package is public (`ghcr.io/tahopetis/strapla`).
 - `docker compose build app` remains available for local development; it tags the local image with
   `STRAPLA_TAG` and bakes `STRAPLA_VERSION`/`STRAPLA_COMMIT` from the build args.
@@ -39,8 +39,8 @@ Multi-arch images are published to public GHCR by the `docker` workflow:
 
 ```
 ghcr.io/tahopetis/strapla:latest            # latest main
-ghcr.io/tahopetis/strapla:0.9.0             # the v0.9.0 release
-ghcr.io/tahopetis/strapla:0.9               # the v0.9.x line
+ghcr.io/tahopetis/strapla:0.10.0            # the v0.10.0 release
+ghcr.io/tahopetis/strapla:0.10              # the v0.10.x line
 ghcr.io/tahopetis/strapla:sha-<shortsha>    # immutable per commit
 ```
 
@@ -60,7 +60,7 @@ Pin `STRAPLA_TAG` to a release tag (`0.5.0`) or a `sha-` tag in production and p
 # on the target host
 export POSTGRES_PASSWORD='<strong-password>'
 export APP_BASE_URL='https://<host>'
-export STRAPLA_TAG='0.5.0'            # pin the release (or a sha-<shortsha> tag)
+export STRAPLA_TAG='0.10.0'           # pin the release (or a sha-<shortsha> tag)
 docker compose pull
 docker compose up -d
 ```
@@ -98,6 +98,16 @@ The backup/restore procedure was drilled on 2026-10-25 and the evidence is recor
 3. Verify `/healthz` and sign in; the header shows the new version.
 
 Migrations are forward-only; take a backup before each upgrade.
+
+### Upgrading to v0.10.0: annual program owner
+
+Migration `0017_annual_program_owner` adds the nullable `annual_programs.owner` text column and runs
+automatically on container start; it needs no manual SQL. There is no backfill: existing programs
+stay blank and reports show them as **Unassigned** until an Owner is entered (editable on a draft or
+active plan, or correctable with a reason after close). Take a backup first, as with every upgrade.
+The annual-program templates on both import wizards gained an optional **Owner** column; existing
+templates without it still validate, and the new column can be loaded after downloading the updated
+template.
 
 ### Upgrading to v0.9.0: recurring ops codes
 
