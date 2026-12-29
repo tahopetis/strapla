@@ -405,15 +405,18 @@ test('builds and reconciles the FY2027 plan end to end @t1', async ({ page }) =>
   await expect(page.getByRole('heading', { name: 'FY2027 annual plan' })).toBeVisible();
 
   // ------------------------------------------------------------ recurring ops
-  const recurringForm = page
-    .locator('form')
-    .filter({ has: page.getByRole('button', { name: 'Add recurring ops item' }) });
+  const recurringDialog = await openDialog(
+    page,
+    page.getByRole('button', { name: 'Add recurring ops item', exact: true }),
+    'Add recurring ops item',
+  );
+  const recurringForm = recurringDialog.locator('form');
   await recurringForm.locator('input[name="name"]').fill('Leased lines 2027');
   await recurringForm.locator('select[name="categoryId"]').selectOption({ label: 'Connectivity' });
   await recurringForm.locator('input[name="opexBudget"]').fill('240000000');
-  await page.getByRole('button', { name: 'Add recurring ops item' }).click();
+  await recurringForm.getByRole('button', { name: 'Add recurring ops item' }).click();
   await expect(page.getByText(/Recurring ops item “Leased lines 2027” created\./)).toBeVisible();
-  await expect(page.getByText('Leased lines 2027').first()).toBeVisible();
+  await expect(rowByText(page, 'RO-2027-001 · Leased lines 2027')).toBeVisible();
 
   // -------------------------------------------------- opening balances view
   // W8a timing: open the reconciliation view and load its control totals.
@@ -612,11 +615,14 @@ test('builds and reconciles the FY2027 plan end to end @t1', async ({ page }) =>
 
   await page.goto('/plan/annual');
   await page.locator('tbody tr', { hasText: 'FY2027' }).getByRole('link', { name: 'Open' }).click();
-  const importedRecurring = page
-    .locator('section')
-    .filter({ has: page.getByRole('heading', { name: 'RO-2027-901 · Imported leased line' }) });
-  await expect(importedRecurring).toContainText('Connectivity');
-  await expect(importedRecurring).toContainText(rp(150_000_000));
+  const importedRecurring = rowByText(page, 'RO-2027-901 · Imported leased line');
+  await expect(importedRecurring).toBeVisible();
+  await expect(rowCell(importedRecurring, 1)).toHaveText('Connectivity');
+  await expect(rowCell(importedRecurring, 2)).toHaveText('Head of Importing');
+  await expect(rowCell(importedRecurring, 3)).toHaveText(rp(150_000_000));
+  await expect(rowCell(importedRecurring, 4)).toHaveText(rp(10_000_000));
+  await expect(rowCell(importedRecurring, 5)).toHaveText(rp(160_000_000));
+  await expect(importedRecurring).toContainText('Exercise the opening import.');
 
   // W9: the owner-added columns landed on the imported record, in its audit
   // snapshot and in the panel that reads custom_field_values.

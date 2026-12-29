@@ -415,24 +415,30 @@ test('voids a spend and releases the commitment it settled @t2', async ({ page }
 
 test('voids a recurring ops item with a reason and audits it @t2', async ({ page }) => {
   await openAnnualPlan(page);
-  const createForm = page
-    .locator('form')
-    .filter({ has: page.getByRole('button', { name: 'Add recurring ops item' }) });
+  const createDialog = await openDialog(
+    page,
+    page.getByRole('button', { name: 'Add recurring ops item', exact: true }),
+    'Add recurring ops item',
+  );
+  const createForm = createDialog.locator('form');
+  const code = await createForm.locator('input[name="code"]').inputValue();
   await createForm.locator('input[name="name"]').fill('Void recurring item');
   await createForm.locator('select[name="categoryId"]').selectOption({ label: 'Connectivity' });
   await createForm.locator('input[name="opexBudget"]').fill('24000000');
-  await page.getByRole('button', { name: 'Add recurring ops item' }).click();
+  await createForm.getByRole('button', { name: 'Add recurring ops item' }).click();
   await expect(page.getByText('Recurring ops item “Void recurring item” created.')).toBeVisible();
 
-  const card = page.locator('section').filter({ hasText: 'Void recurring item' });
-  await card.getByRole('button', { name: 'Void item' }).click();
-  const dialog = card.getByRole('dialog');
+  const row = rowByText(page, `${code} · Void recurring item`);
+  await expect(row).toBeVisible();
+  await expect(row.getByRole('button', { name: 'Edit item' })).toBeVisible();
+  await row.getByRole('button', { name: 'Void item' }).click();
+  const dialog = row.getByRole('dialog');
   await expect(dialog.getByRole('heading', { name: 'Void this recurring ops item?' })).toBeVisible();
   await dialog.locator('textarea[name="reason"]').fill('No longer leased.');
   await dialog.getByRole('button', { name: 'Void item' }).click();
   await expect(page.getByText('Recurring ops item “Void recurring item” voided.')).toBeVisible();
-  // a voided item leaves the annual plan (the page lists live items only)
-  await expect(page.locator('section').filter({ hasText: 'Void recurring item' })).toHaveCount(0);
+  // a voided item leaves the annual plan (the register lists live items only)
+  await expect(rowByText(page, 'Void recurring item')).toHaveCount(0);
 
   await page.goto('/admin/audit?entityType=recurring_ops_item');
   const auditRow = page.locator('tbody tr').filter({ hasText: 'No longer leased.' }).first();
