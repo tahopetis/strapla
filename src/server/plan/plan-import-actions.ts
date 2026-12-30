@@ -2,7 +2,7 @@
 
 import { planImportFormSchema } from '@/domain/inputs';
 import { planImportGuardError, planImportStrategicGuardError } from '@/domain/plan-import';
-import { annualPlanReturnTo } from '@/lib/annual-plan-tabs';
+import { safeAnnualPlanReturnTo } from '@/lib/annual-plan-tabs';
 import { parseFormResult } from '@/lib/form-state';
 import { MAX_IMPORT_FILE_BYTES } from '@/lib/import/limits';
 import {
@@ -64,7 +64,7 @@ function importPath(
 ): string {
   return scope === 'strategic-plan'
     ? '/plan/strategic'
-    : annualPlanReturnTo(returnTo, annualPlanId ?? '', 'overview');
+    : safeAnnualPlanReturnTo(returnTo, annualPlanId ?? '', 'overview');
 }
 
 /** Loads the scope's scene, enforcing its lifecycle guard and returning its context. */

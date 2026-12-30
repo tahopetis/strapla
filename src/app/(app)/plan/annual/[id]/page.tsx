@@ -43,7 +43,9 @@ import { PLAN_IMPORT_DATA_SET_ORDER } from '@/lib/plan-import/field-list';
 import {
   annualPlanReturnToHref,
   annualPlanTabHref,
+  firstSearchParam,
   resolveAnnualPlanTab,
+  type AnnualPlanSearchParams,
 } from '@/lib/annual-plan-tabs';
 import { isRecordId } from '@/lib/record-id';
 import type { AnnualPlanDetail, ProgramRow } from '@/server/plan/annual-queries';
@@ -74,16 +76,14 @@ export default async function AnnualPlanPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
+  searchParams: Promise<AnnualPlanSearchParams>;
 }) {
   const { id } = await params;
   if (!isRecordId(id)) notFound();
   const settings = await getInstanceSettings();
   const query = await searchParams;
-  const single = (value: string | string[] | undefined) =>
-    Array.isArray(value) ? value[0] : value;
-  const error = single(query.error);
-  const message = single(query.message);
+  const error = firstSearchParam(query.error);
+  const message = firstSearchParam(query.message);
   const activeTab = resolveAnnualPlanTab(query.tab);
   const detail = await getAnnualPlanDetail(id);
   if (!detail) notFound();

@@ -1,4 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
+import type { AnnualPlanTab } from '../../src/lib/annual-plan-tabs';
+
+export type { AnnualPlanTab };
 
 /**
  * The activation strip attached below a plan register. The plan status badge
@@ -8,8 +11,6 @@ import { expect, type Locator, type Page } from '@playwright/test';
 export function planActivation(page: Page): Locator {
   return page.getByRole('group', { name: 'Plan activation' });
 }
-
-export type AnnualPlanTab = 'overview' | 'programs' | 'recurring-ops';
 
 /** The annual plan detail page's URL-driven view tabs (#173). */
 export function annualPlanTabs(page: Page): Locator {

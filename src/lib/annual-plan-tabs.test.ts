@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  annualPlanReturnTo,
+  safeAnnualPlanReturnTo,
   annualPlanReturnToHref,
   annualPlanTabHref,
   resolveAnnualPlanTab,
@@ -87,10 +87,10 @@ describe('annualPlanReturnToHref (#173)', () => {
   });
 });
 
-describe('annualPlanReturnTo (#173)', () => {
+describe('safeAnnualPlanReturnTo (#173)', () => {
   it('returns the same plan tab, filters and page when the hidden value is valid', () => {
     expect(
-      annualPlanReturnTo(
+      safeAnnualPlanReturnTo(
         `/plan/annual/${PLAN_ID}?tab=programs&programs.q=workplace&programs.page=2`,
         PLAN_ID,
         'overview',
@@ -102,7 +102,7 @@ describe('annualPlanReturnTo (#173)', () => {
 
   it('honours a valid tab and strips old flash parameters', () => {
     expect(
-      annualPlanReturnTo(
+      safeAnnualPlanReturnTo(
         `/plan/annual/${PLAN_ID}?tab=recurring-ops&message=old&error=old`,
         PLAN_ID,
         'programs',
@@ -112,26 +112,26 @@ describe('annualPlanReturnTo (#173)', () => {
 
   it('uses the fallback tab when the hidden value is missing, invalid or another plan', () => {
     const expected = `/plan/annual/${PLAN_ID}?tab=programs`;
-    expect(annualPlanReturnTo(null, PLAN_ID, 'programs')).toBe(expected);
-    expect(annualPlanReturnTo('', PLAN_ID, 'programs')).toBe(expected);
-    expect(annualPlanReturnTo('/plan/projects', PLAN_ID, 'programs')).toBe(expected);
-    expect(annualPlanReturnTo(`/plan/annual/${OTHER_PLAN_ID}?tab=programs`, PLAN_ID, 'programs')).toBe(
+    expect(safeAnnualPlanReturnTo(null, PLAN_ID, 'programs')).toBe(expected);
+    expect(safeAnnualPlanReturnTo('', PLAN_ID, 'programs')).toBe(expected);
+    expect(safeAnnualPlanReturnTo('/plan/projects', PLAN_ID, 'programs')).toBe(expected);
+    expect(safeAnnualPlanReturnTo(`/plan/annual/${OTHER_PLAN_ID}?tab=programs`, PLAN_ID, 'programs')).toBe(
       expected,
     );
-    expect(annualPlanReturnTo(`https://evil.test/plan/annual/${PLAN_ID}`, PLAN_ID, 'programs')).toBe(
+    expect(safeAnnualPlanReturnTo(`https://evil.test/plan/annual/${PLAN_ID}`, PLAN_ID, 'programs')).toBe(
       expected,
     );
-    expect(annualPlanReturnTo(`//evil.test/plan/annual/${PLAN_ID}?tab=programs`, PLAN_ID, 'recurring-ops')).toBe(
+    expect(safeAnnualPlanReturnTo(`//evil.test/plan/annual/${PLAN_ID}?tab=programs`, PLAN_ID, 'recurring-ops')).toBe(
       `/plan/annual/${PLAN_ID}?tab=recurring-ops`,
     );
   });
 
   it('falls back to the fallback tab when the query carries an unknown or missing tab', () => {
     expect(
-      annualPlanReturnTo(`/plan/annual/${PLAN_ID}?programs.q=work`, PLAN_ID, 'programs'),
+      safeAnnualPlanReturnTo(`/plan/annual/${PLAN_ID}?programs.q=work`, PLAN_ID, 'programs'),
     ).toBe(`/plan/annual/${PLAN_ID}?tab=programs&programs.q=work`);
     expect(
-      annualPlanReturnTo(`/plan/annual/${PLAN_ID}?tab=budget&programs.page=2`, PLAN_ID, 'programs'),
+      safeAnnualPlanReturnTo(`/plan/annual/${PLAN_ID}?tab=budget&programs.page=2`, PLAN_ID, 'programs'),
     ).toBe(`/plan/annual/${PLAN_ID}?tab=programs&programs.page=2`);
   });
 });

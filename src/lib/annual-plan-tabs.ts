@@ -4,8 +4,10 @@
  * The selected tab, the table state (filters/page/size) and the flash message
  * all live in the query string, so every tab is a bookmarkable URL and the back
  * button restores the view. The page itself only renders the active panel; the
- * helpers keep the URL rewriting rules in one framework-free place so the page,
- * tab links and server-action redirects cannot disagree.
+ * helpers keep the URL rewriting rules in one framework-free place. Tab links
+ * preserve every other parameter (including an active flash), while a
+ * server-action return path drops the old flash before `finishWith` appends
+ * the next message.
  */
 
 export const ANNUAL_PLAN_TABS = ['overview', 'programs', 'recurring-ops'] as const;
@@ -17,9 +19,16 @@ function isAnnualPlanTab(value: string | null | undefined): value is AnnualPlanT
   return value !== null && value !== undefined && (ANNUAL_PLAN_TABS as readonly string[]).includes(value);
 }
 
+/** First value of a possibly repeated query parameter. */
+export function firstSearchParam(
+  value: string | string[] | null | undefined,
+): string | undefined {
+  return Array.isArray(value) ? value[0] : (value ?? undefined);
+}
+
 /** Reads the `tab` query parameter; missing, repeated and unknown values fall back to Overview. */
 export function resolveAnnualPlanTab(value: string | string[] | null | undefined): AnnualPlanTab {
-  const raw = Array.isArray(value) ? value[0] : value;
+  const raw = firstSearchParam(value);
   return isAnnualPlanTab(raw) ? raw : 'overview';
 }
 
@@ -77,7 +86,7 @@ export function annualPlanReturnToHref(
  * a tampered hidden field can never redirect off-plan. The flash keys are
  * dropped because `finishWith` appends the new message.
  */
-export function annualPlanReturnTo(
+export function safeAnnualPlanReturnTo(
   raw: unknown,
   planId: string,
   fallbackTab: AnnualPlanTab,
