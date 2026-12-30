@@ -19,7 +19,8 @@ function FaqItem({ question, children }: { question: string; children: React.Rea
 
 export default function HelpPage() {
   return (
-    <div>
+    // The shell is fluid; prose stays at a readable measure inside it.
+    <div className="mx-auto max-w-4xl">
       <PageHeader
         title="Help & user guide"
         description="Quick start, concepts, workflows and troubleshooting — everything this page needs is on it."

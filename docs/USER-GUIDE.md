@@ -73,6 +73,8 @@ There is no self-service sign-up or password reset; if the only administrator lo
 └────────────────┴─────────────────────────────────────────────────┘
 ```
 
+- The page shell fills the browser window at every desktop width (1280px and up), with the sidebar
+  fixed on the left; long prose such as the Help guide stays at a readable measure.
 - **Dashboard** — portfolio health at a glance.
 - **Plan** — the planning side, with its own sub-navigation: **Overview**, **Strategic plan & SIs**,
   **Annual plans**, **Projects**, **Opening balances**, **Archived plans**. A draft annual plan also

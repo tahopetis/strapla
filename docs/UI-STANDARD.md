@@ -6,10 +6,11 @@ short: everything here is a decision someone has already had to make twice.
 
 ## Width
 
-The shell owns the width. `src/app/globals.css` sets it on `.app-shell` — 80rem, widened to 96rem above
-a 96rem viewport — and the header, the body and the root loading skeleton all use that one class. A
-page never sets its own `max-width` for layout; if a prose page reads too wide, constrain the prose,
-not the shell.
+The shell is fluid. `src/app/globals.css` sets it on `.app-shell` to fill the viewport, with no
+`max-width` cap; the header, the body and the root loading skeleton all use that one class, and each
+layout adds the 16px (`px-4`) horizontal gutter. A page never sets its own `max-width` for layout; if
+a prose page reads too wide, constrain the prose (the Help page wraps its content in a readable
+measure), not the shell.
 
 **1280px is the supported floor.** Design at 1280 and let a wider display show more of the same
 layout. The app does not have a second, roomier composition.
@@ -65,8 +66,9 @@ whether the figure is missing, unused or genuinely zero.
 
 ## Proving it
 
-`e2e/layout.spec.ts` is the geometry guard: dialog centring on both axes, no horizontal page overflow
-at 1366, 1440 and 1920, and the execution table fitting its card at 1440 and above. It runs in `ci.yml`
+`e2e/layout.spec.ts` is the geometry guard: dialog centring on both axes, no horizontal page overflow,
+the shell filling the viewport and the Help prose staying at a readable measure at 1366, 1440 and
+1920, and the execution table fitting its card at 1440 and above. It runs in `ci.yml`
 in a `layout` project that depends on `foundation` — deliberately, because on an empty database every
 money cell is `Rp 0` and a layout guard would pass over the very bug it exists to catch.
 

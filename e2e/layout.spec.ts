@@ -133,6 +133,44 @@ for (const { width, height } of DESKTOP_VIEWPORTS) {
       }
     });
 
+    test(`fills the viewport width at ${width}x${height}`, async ({ page }) => {
+      await page.goto('/dashboard');
+      const geometry = await page.evaluate(() => {
+        const viewportWidth = document.documentElement.clientWidth;
+        const shells = Array.from(document.querySelectorAll('.app-shell')).map((element) => {
+          const box = element.getBoundingClientRect();
+          return { left: box.left, right: box.right };
+        });
+        const main = document.querySelector('main')?.getBoundingClientRect();
+        return { viewportWidth, shells, mainRight: main ? main.right : null };
+      });
+
+      expect(geometry.shells.length, 'the shell is missing').toBeGreaterThanOrEqual(2);
+      for (const shell of geometry.shells) {
+        expect(shell.left, 'the shell leaves a left margin').toBeLessThanOrEqual(1);
+        expect(shell.right, 'the shell leaves a right margin').toBeGreaterThanOrEqual(
+          geometry.viewportWidth - 1,
+        );
+      }
+      expect(geometry.mainRight, 'the main column has no bounding box').not.toBeNull();
+      expect(
+        Math.abs((geometry.mainRight as number) - (geometry.viewportWidth - 16)),
+        'the main column does not reach the 16px right gutter',
+      ).toBeLessThanOrEqual(1);
+    });
+
+    test(`keeps the help guide at a readable measure at ${width}x${height}`, async ({ page }) => {
+      await page.goto('/help');
+      const card = page
+        .locator('section')
+        .filter({ has: page.getByRole('heading', { name: 'First time here?', exact: true }) });
+      const box = await card.boundingBox();
+      expect(box, 'the help card has no bounding box').not.toBeNull();
+      expect(box!.width, 'the help prose stretches across the full shell').toBeLessThanOrEqual(
+        56 * 16 + 1,
+      );
+    });
+
     // A narrow window may scroll a table — that is the safety net the table
     // shell documents. At 1440 and above the seven Rupiah columns have to fit,
     // and a header clipped mid-word is the failure this asserts against.
