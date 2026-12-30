@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { openDialog, rowByText } from './support/dialogs';
 import { createProgramFixture } from './support/programs';
 import { createProject } from './support/projects';
+import { openAnnualPlanTab } from './support/plan-views';
 
 /**
  * Funding flags (src/domain/funding.ts, src/domain/plan.ts, ADR-0003 §6) on the
@@ -74,6 +75,7 @@ async function openAnnualPlan(page: Page): Promise<void> {
   await expect(
     page.getByRole('heading', { level: 1, name: `FY${FY} annual plan` }),
   ).toBeVisible();
+  await openAnnualPlanTab(page, 'programs');
 }
 
 async function addProgram(

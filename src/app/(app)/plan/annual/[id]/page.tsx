@@ -20,6 +20,7 @@ import {
 } from '@/components/form';
 import { Modal, ModalCloseButton } from '@/components/modal';
 import { CarryReceiptForm } from '@/components/plan/carry-receipt-form';
+import { AnnualPlanTabs } from '@/components/plan/annual-plan-tabs';
 import { RecurringOpsSection } from '@/components/plan/recurring-ops-section';
 import { PlanNav } from '@/components/plan-nav';
 import {
@@ -39,6 +40,11 @@ import { CORRECTION_BANNER, CORRECTED_AFTER_CLOSE_LABEL } from '@/domain/correct
 import { ownerDisplayName } from '@/domain/owner';
 import { formatDate } from '@/lib/format';
 import { PLAN_IMPORT_DATA_SET_ORDER } from '@/lib/plan-import/field-list';
+import {
+  annualPlanReturnToHref,
+  annualPlanTabHref,
+  resolveAnnualPlanTab,
+} from '@/lib/annual-plan-tabs';
 import { isRecordId } from '@/lib/record-id';
 import type { AnnualPlanDetail, ProgramRow } from '@/server/plan/annual-queries';
 import { getAnnualPlanDetail } from '@/server/plan/annual-queries';
@@ -68,12 +74,17 @@ export default async function AnnualPlanPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string; message?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { id } = await params;
   if (!isRecordId(id)) notFound();
   const settings = await getInstanceSettings();
-  const { error, message } = await searchParams;
+  const query = await searchParams;
+  const single = (value: string | string[] | undefined) =>
+    Array.isArray(value) ? value[0] : value;
+  const error = single(query.error);
+  const message = single(query.message);
+  const activeTab = resolveAnnualPlanTab(query.tab);
   const detail = await getAnnualPlanDetail(id);
   if (!detail) notFound();
 
@@ -99,6 +110,7 @@ export default async function AnnualPlanPage({
     detail.annualPlan.status !== 'active' && (editable || correctable);
   const canActivate =
     editable && detail.annualPlan.status === 'draft' && detail.strategicPlan.status === 'active';
+  const returnTo = annualPlanReturnToHref(detail.annualPlan.id, activeTab, query);
 
   const [
     programFields,
@@ -155,6 +167,7 @@ export default async function AnnualPlanPage({
                 parentOptions={importScene.parentOptions}
                 guardError={importScene.guardError}
                 triggerLabel="Import plan data"
+                returnTo={returnTo}
               />
             ) : null}
             {detail.annualPlan.status === 'active' ? (
@@ -181,101 +194,138 @@ export default async function AnnualPlanPage({
       <PlanNav />
       <Flash error={error} message={message} />
 
-      <div className="space-y-6">
-        <Card title="Annual plan">
-          <dl className="grid gap-4 text-sm sm:grid-cols-3">
-            <div>
-              <dt className="text-slate-500">Fiscal year</dt>
-              <dd className="mt-1 font-medium">FY{detail.annualPlan.fiscalYear}</dd>
-            </div>
-            <div>
-              <dt className="text-slate-500">Strategic plan</dt>
-              <dd className="mt-1 font-medium">{detail.strategicPlan.name}</dd>
-            </div>
-          </dl>
+      <AnnualPlanTabs
+        annualPlanId={detail.annualPlan.id}
+        activeTab={activeTab}
+        programCount={detail.programs.length}
+        recurringOpsCount={detail.recurringOps.length}
+        searchParams={query}
+      />
 
-          {detail.annualPlan.status === 'closed' ? (
-            <p className="mt-4 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-              {correctable
-                ? 'This fiscal year is closed. Figures can still be corrected with a reason; every correction is audited and the close snapshot stays frozen.'
-                : 'This fiscal year is closed and the strategic plan is archived; the page is read-only.'}
-            </p>
+      {activeTab === 'overview' ? (
+        <div className="space-y-6">
+          {canActivate ? (
+            <div
+              role="note"
+              className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+            >
+              <p className="font-medium">Draft plan</p>
+              <p className="mt-1">
+                This plan is not active yet. Review the annual programs and activate the plan
+                when the budgets are ready.
+              </p>
+              <p className="mt-2">
+                <Link
+                  href={annualPlanTabHref(detail.annualPlan.id, 'programs', query)}
+                  className="font-medium underline decoration-amber-400 underline-offset-2 hover:text-amber-950"
+                >
+                  Open Programs
+                </Link>
+              </p>
+            </div>
           ) : null}
-        </Card>
 
-        {corrections.length > 0 ? (
+          <Card title="Annual plan">
+            <dl className="grid gap-4 text-sm sm:grid-cols-3">
+              <div>
+                <dt className="text-slate-500">Fiscal year</dt>
+                <dd className="mt-1 font-medium">FY{detail.annualPlan.fiscalYear}</dd>
+              </div>
+              <div>
+                <dt className="text-slate-500">Strategic plan</dt>
+                <dd className="mt-1 font-medium">{detail.strategicPlan.name}</dd>
+              </div>
+            </dl>
+
+            {detail.annualPlan.status === 'closed' ? (
+              <p className="mt-4 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                {correctable
+                  ? 'This fiscal year is closed. Figures can still be corrected with a reason; every correction is audited and the close snapshot stays frozen.'
+                  : 'This fiscal year is closed and the strategic plan is archived; the page is read-only.'}
+              </p>
+            ) : null}
+          </Card>
+
+          {corrections.length > 0 ? (
+            <Card
+              title="Corrections after close"
+              description="Each correction is audited; the close snapshot stays the historical record while the figures below show the corrected values."
+              actions={<Badge tone="warning">{corrections.length}</Badge>}
+            >
+              <p className="text-sm text-slate-600">
+                <span className="font-medium">
+                  {corrections.length} correction{corrections.length === 1 ? '' : 's'}
+                </span>{' '}
+                after close.
+              </p>
+              <ul className="mt-3 divide-y divide-slate-100">
+                {corrections.map((correction) => (
+                  <li key={`${correction.entityType}:${correction.entityId}`} className="py-2 text-sm">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Link href={correction.href} className={linkClass}>
+                        {correction.label}
+                      </Link>
+                      <span className="text-xs text-slate-500">{correction.entityTypeLabel}</span>
+                    </div>
+                    <p className="mt-1 text-xs text-slate-500">
+                      {correction.reason ?? 'No reason recorded'} ·{' '}
+                      {correction.actorName ?? correction.actorEmail ?? 'system'} ·{' '}
+                      {formatDate(correction.correctedAt, settings.timeZone)}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          ) : null}
+
           <Card
-            title="Corrections after close"
-            description="Each correction is audited; the close snapshot stays the historical record while the figures below show the corrected values."
-            actions={<Badge tone="warning">{corrections.length}</Badge>}
+            title="Budget revisions"
+            description="Once the plan is active its program budgets change only through numbered, immutable revisions."
+            actions={
+              <div className="flex flex-wrap gap-2">
+                <Badge>{detail.revisions.count}</Badge>
+                {detail.revisions.awaitingDecision > 0 ? (
+                  <Badge tone="warning">{detail.revisions.awaitingDecision} awaiting decision</Badge>
+                ) : null}
+              </div>
+            }
           >
             <p className="text-sm text-slate-600">
-              <span className="font-medium">
-                {corrections.length} correction{corrections.length === 1 ? '' : 's'}
-              </span>{' '}
-              after close.
+              {detail.annualPlan.status === 'active'
+                ? `${detail.revisions.count} revision${detail.revisions.count === 1 ? '' : 's'} posted for FY${detail.annualPlan.fiscalYear}. Program budgets below show the effective budget — the initial budget plus every posted delta.`
+                : 'Revisions begin when the plan is activated. While it is a draft the program budgets are edited in place.'}
             </p>
-            <ul className="mt-3 divide-y divide-slate-100">
-              {corrections.map((correction) => (
-                <li key={`${correction.entityType}:${correction.entityId}`} className="py-2 text-sm">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Link href={correction.href} className={linkClass}>
-                      {correction.label}
-                    </Link>
-                    <span className="text-xs text-slate-500">{correction.entityTypeLabel}</span>
-                  </div>
-                  <p className="mt-1 text-xs text-slate-500">
-                    {correction.reason ?? 'No reason recorded'} ·{' '}
-                    {correction.actorName ?? correction.actorEmail ?? 'system'} ·{' '}
-                    {formatDate(correction.correctedAt, settings.timeZone)}
-                  </p>
-                </li>
-              ))}
-            </ul>
+            <p className="mt-3 text-sm">
+              <Link href={`/plan/annual/${detail.annualPlan.id}/revisions`} className={linkClass}>
+                Open the revision register
+              </Link>
+            </p>
           </Card>
-        ) : null}
 
-        <Card
-          title="Budget revisions"
-          description="Once the plan is active its program budgets change only through numbered, immutable revisions."
-          actions={
-            <div className="flex flex-wrap gap-2">
-              <Badge>{detail.revisions.count}</Badge>
-              {detail.revisions.awaitingDecision > 0 ? (
-                <Badge tone="warning">{detail.revisions.awaitingDecision} awaiting decision</Badge>
-              ) : null}
-            </div>
-          }
-        >
-          <p className="text-sm text-slate-600">
-            {detail.annualPlan.status === 'active'
-              ? `${detail.revisions.count} revision${detail.revisions.count === 1 ? '' : 's'} posted for FY${detail.annualPlan.fiscalYear}. Program budgets below show the effective budget — the initial budget plus every posted delta.`
-              : 'Revisions begin when the plan is activated. While it is a draft the program budgets are edited in place.'}
-          </p>
-          <p className="mt-3 text-sm">
-            <Link href={`/plan/annual/${detail.annualPlan.id}/revisions`} className={linkClass}>
-              Open the revision register
-            </Link>
-          </p>
-        </Card>
-
-        <div id="carry-in-receipts" className="scroll-mt-24">
-          <Card
-            title="Carry-in receipts"
-            description="Carry-in enters through the ledger: a year close, the opening balances, or a reasoned manual grant. It is not typed on a program or allocation."
-            actions={<Badge>ledger</Badge>}
-          >
-            {editable ? (
-              <CarryReceiptForm annualPlanId={detail.annualPlan.id} options={carryTargets} />
-            ) : (
-              <p className="text-sm text-slate-600">
-                This fiscal year is closed or archived; carry-in comes from the ledger and is
-                not edited here.
-              </p>
-            )}
-          </Card>
+          <div id="carry-in-receipts" className="scroll-mt-24">
+            <Card
+              title="Carry-in receipts"
+              description="Carry-in enters through the ledger: a year close, the opening balances, or a reasoned manual grant. It is not typed on a program or allocation."
+              actions={<Badge>ledger</Badge>}
+            >
+              {editable ? (
+                <CarryReceiptForm
+                  annualPlanId={detail.annualPlan.id}
+                  options={carryTargets}
+                  returnTo={returnTo}
+                />
+              ) : (
+                <p className="text-sm text-slate-600">
+                  This fiscal year is closed or archived; carry-in comes from the ledger and is
+                  not edited here.
+                </p>
+              )}
+            </Card>
+          </div>
         </div>
+      ) : null}
 
+      {activeTab === 'programs' ? (
         <ProgramsSection
           detail={detail}
           editable={editable}
@@ -293,11 +343,15 @@ export default async function AnnualPlanPage({
                   id: detail.annualPlan.id,
                   label: 'Activate annual plan',
                   hint: 'Activation is audited and freezes the program budgets; later budget changes are revisions.',
+                  returnTo,
                 }
               : undefined
           }
+          returnTo={returnTo}
         />
+      ) : null}
 
+      {activeTab === 'recurring-ops' ? (
         <RecurringOpsSection
           timeZone={settings.timeZone}
           detail={detail}
@@ -307,8 +361,9 @@ export default async function AnnualPlanPage({
           customFields={recurringFields}
           customValues={recurringValues}
           ownerSuggestions={ownerSuggestions}
+          returnTo={returnTo}
         />
-      </div>
+      ) : null}
     </div>
   );
 }
@@ -324,6 +379,7 @@ function ProgramsSection({
   ownerSuggestions,
   activation,
   timeZone,
+  returnTo,
 }: {
   detail: AnnualPlanDetail;
   editable: boolean;
@@ -335,6 +391,7 @@ function ProgramsSection({
   ownerSuggestions: readonly string[];
   activation?: PlanActivation;
   timeZone: string;
+  returnTo: string;
 }) {
   return (
     <Card
@@ -355,6 +412,7 @@ function ProgramsSection({
                 className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
               >
                 <HiddenField name="annualPlanId" value={detail.annualPlan.id} />
+                <HiddenField name="returnTo" value={returnTo} />
                 <TextField
                   label="Code"
                   name="code"
@@ -462,6 +520,7 @@ function ProgramsSection({
                     customValues={customValues.get(row.program.id)}
                     ownerSuggestions={ownerSuggestions}
                     timeZone={timeZone}
+                    returnTo={returnTo}
                   />
                 ))}
               </tbody>
@@ -488,6 +547,7 @@ function ProgramRegisterRow({
   customValues,
   ownerSuggestions,
   timeZone,
+  returnTo,
 }: {
   row: ProgramRow;
   detail: AnnualPlanDetail;
@@ -499,6 +559,7 @@ function ProgramRegisterRow({
   customValues?: CustomFieldValues;
   ownerSuggestions: readonly string[];
   timeZone: string;
+  returnTo: string;
 }) {
   const { program, availability, allocatedCapex, allocatedOpex, position } = row;
   const hasCustomValues = customFields.some((field) => customValues?.[field.id] !== undefined);
@@ -586,6 +647,7 @@ function ProgramRegisterRow({
                     customFields={customFields}
                     customValues={customValues}
                     ownerSuggestions={ownerSuggestions}
+                    returnTo={returnTo}
                   />
                 </Modal>
                 <ConfirmDialog
@@ -596,6 +658,7 @@ function ProgramRegisterRow({
                   confirmLabel="Void program"
                 >
                   <HiddenField name="id" value={program.id} />
+                  <HiddenField name="returnTo" value={returnTo} />
                   <ReasonField hint="Recorded in the audit trail." />
                 </ConfirmDialog>
               </>
@@ -616,6 +679,7 @@ function ProgramRegisterRow({
                   customFields={customFields}
                   customValues={customValues}
                   ownerSuggestions={ownerSuggestions}
+                  returnTo={returnTo}
                 />
               </Modal>
             ) : null}
@@ -645,6 +709,7 @@ function ProgramEditForm({
   customFields,
   customValues,
   ownerSuggestions,
+  returnTo,
 }: {
   program: ProgramRow['program'];
   detail: AnnualPlanDetail;
@@ -652,10 +717,12 @@ function ProgramEditForm({
   customFields: readonly CustomFieldDefinition[];
   customValues?: CustomFieldValues;
   ownerSuggestions: readonly string[];
+  returnTo: string;
 }) {
   return (
     <Form action={updateProgramAction} className="grid gap-3 sm:grid-cols-2">
       <HiddenField name="id" value={program.id} />
+      <HiddenField name="returnTo" value={returnTo} />
       <TextField label="Code" name="code" defaultValue={program.code} required maxLength={40} />
       <TextField label="Name" name="name" defaultValue={program.name} required maxLength={160} />
       <OwnerField defaultValue={program.owner} suggestions={ownerSuggestions} />

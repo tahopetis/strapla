@@ -170,6 +170,7 @@ function importForm(
     file?: File | null;
     selectedLines?: string;
     wiring?: string;
+    returnTo?: string;
   } = {},
 ): FormData {
   const form = new FormData();
@@ -187,6 +188,7 @@ function importForm(
   if (file) form.set('file', file);
   if (options.selectedLines !== undefined) form.set('selectedLines', options.selectedLines);
   if (options.wiring !== undefined) form.set('wiring', options.wiring);
+  if (options.returnTo !== undefined) form.set('returnTo', options.returnTo);
   return form;
 }
 
@@ -878,11 +880,34 @@ describe('planImportAction: load with the wiring map', () => {
     expect(userId).toBe('user-1');
     expect(reason).toBe('Plan data — FY2028 import / LOAD-1');
     expect(mocks.redirect).toHaveBeenCalledTimes(1);
-    const target = String(mocks.redirect.mock.calls[0]?.[0]);
-    expect(target).toContain(`/plan/annual/${ANNUAL_PLAN_ID}?message=`);
-    expect(decodeURIComponent(target)).toContain(
-      'Imported 1 annual program for FY2028.',
-    );
+    const target = new URL(String(mocks.redirect.mock.calls[0]?.[0]), 'http://strapla.test');
+    expect(target.pathname).toBe(`/plan/annual/${ANNUAL_PLAN_ID}`);
+    expect(target.searchParams.get('tab')).toBe('overview');
+    expect(target.searchParams.get('message')).toBe('Imported 1 annual program for FY2028.');
+  });
+
+  it('returns to the submitted tab, filters and page after an annual-plan import', async () => {
+    mocks.parsePlanImport.mockResolvedValue({ ok: true, rows: [programRow()] });
+    mocks.writePlanImport.mockResolvedValue(1);
+
+    await expect(
+      planImportAction(
+        { status: 'idle' },
+        importForm({
+          intent: 'load',
+          selectedLines: '[2]',
+          wiring: ALL_PROGRAM_PARENTS,
+          returnTo: `/plan/annual/${ANNUAL_PLAN_ID}?tab=programs&programs.q=second&programs.page=2`,
+        }),
+      ),
+    ).rejects.toThrow('NEXT_REDIRECT');
+
+    const target = new URL(String(mocks.redirect.mock.calls[0]?.[0]), 'http://strapla.test');
+    expect(target.pathname).toBe(`/plan/annual/${ANNUAL_PLAN_ID}`);
+    expect(target.searchParams.get('tab')).toBe('programs');
+    expect(target.searchParams.get('programs.q')).toBe('second');
+    expect(target.searchParams.get('programs.page')).toBe('2');
+    expect(target.searchParams.get('message')).toBe('Imported 1 annual program for FY2028.');
   });
 
   it('writes only the ticked lines, so a partial file can be imported', async () => {

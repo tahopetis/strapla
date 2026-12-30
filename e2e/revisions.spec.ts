@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { openDialog, openRowDialog, rowByText, rowCell } from './support/dialogs';
 import { rp } from './support/money';
-import { activatePlan } from './support/plan-views';
+import { activatePlan, openAnnualPlanTab } from './support/plan-views';
 import { createProject } from './support/projects';
 
 /**
@@ -87,6 +87,7 @@ const ensureAnnualPlan = async (page: Page, year: number): Promise<string> => {
 };
 
 const activateAnnualPlan = async (page: Page, year: number): Promise<void> => {
+  await openAnnualPlanTab(page, 'programs');
   const headerActions = page.getByRole('group', { name: 'Page header actions' });
   await expect(headerActions.getByText('draft', { exact: true })).toBeVisible();
   // The activation form is the strip below the program register, not the header.
@@ -316,6 +317,7 @@ test('imports a draft fiscal year\'s plan data through the three-step wizard @t2
   // carries the continuation link its template column named, validated against
   // the earlier-year program of the same initiative.
   await page.goto(annualPlanUrl);
+  await openAnnualPlanTab(page, 'programs');
   const importedProgramRow = rowByText(
     page,
     `${IMPORTED_PROGRAM.code} · ${IMPORTED_PROGRAM.name}`,
@@ -417,6 +419,7 @@ test('imports a draft fiscal year\'s plan data through the three-step wizard @t2
   await expect(dialog.getByLabel('Import line 2')).toBeChecked();
   await commitWiring(dialog, 1);
   await page.goto(annualPlanUrl);
+  await openAnnualPlanTab(page, 'recurring-ops');
   const importedRecurring = rowByText(page, 'RO-2030-001 · Imported recurring line');
   await expect(importedRecurring).toBeVisible();
   await expect(rowCell(importedRecurring, 3)).toHaveText(rp(125_000_000));
@@ -489,6 +492,7 @@ test('posts a revision with the decision awaited, then records it, and freezes t
   await createProgram(page, PROGRAMS.receiver);
 
   // ---------------------------------------------------- post the revision
+  await openAnnualPlanTab(page, 'overview');
   await openRevisionRegister(page);
   await expect(page.getByText(`No budget revisions posted for FY${REVISION_YEAR} yet.`)).toBeVisible();
 
@@ -518,6 +522,7 @@ test('posts a revision with the decision awaited, then records it, and freezes t
   await expect(planHeader.getByText('1 revision', { exact: true })).toBeVisible();
   await expect(planHeader.getByText('1 awaiting decision', { exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Open the revision register' })).toBeVisible();
+  await openAnnualPlanTab(page, 'programs');
   const donorRow = rowByText(page, `${PROGRAMS.donor.code} · ${PROGRAMS.donor.name}`);
   await expect(donorRow).toContainText(`capex ${rp(100_000_000)}`);
   await expect(donorRow).toContainText(`revisions ${rp(100_000_000)}`);
@@ -534,6 +539,7 @@ test('posts a revision with the decision awaited, then records it, and freezes t
   await editProgramDialog.getByRole('button', { name: 'Cancel' }).click();
 
   // ------------------------------------------ record the formal decision
+  await openAnnualPlanTab(page, 'overview');
   await openRevisionRegister(page);
   const awaitingRevision = page.locator('li').filter({ hasText: 'REV-2030-001' });
   await awaitingRevision.getByText('Record the decision reference').click();

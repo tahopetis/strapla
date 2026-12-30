@@ -391,6 +391,39 @@ describe('createProgramAction activation freeze', () => {
     expect(insert.values).toHaveBeenCalledWith(
       expect.objectContaining({ capexBudget: 0, opexBudget: 0 }),
     );
+    const target = new URL(String(mocks.redirect.mock.calls[0]?.[0]), 'http://strapla.test');
+    expect(target.searchParams.get('tab')).toBe('programs');
+  });
+
+  it('returns to the submitted tab, filters and page after updating a program', async () => {
+    const db = database(
+      [programContext('draft')],
+      [{ annualPlan: { id: PLAN_ID, fiscalYear: FISCAL_YEAR, status: 'draft' }, strategicPlan: { id: 'sp-1', status: 'active' } }],
+      [{ id: SI_ID, planId: 'sp-1', voidedAt: null }],
+    );
+    const write = updateChain([{ ...programContext('draft').program, name: 'Network renewal II' }]);
+    const tx = { update: vi.fn().mockReturnValue(write) };
+    db.transaction.mockImplementation(
+      async (callback: (executor: typeof tx) => Promise<void>) => callback(tx),
+    );
+    mocks.getDb.mockReturnValue(db);
+
+    await expect(
+      updateProgramAction(
+        INITIAL,
+        updateForm({
+          name: 'Network renewal II',
+          returnTo: `/plan/annual/${PLAN_ID}?tab=programs&programs.q=network&programs.page=2`,
+        }),
+      ),
+    ).rejects.toThrow('NEXT_REDIRECT');
+
+    const target = new URL(String(mocks.redirect.mock.calls[0]?.[0]), 'http://strapla.test');
+    expect(target.pathname).toBe(`/plan/annual/${PLAN_ID}`);
+    expect(target.searchParams.get('tab')).toBe('programs');
+    expect(target.searchParams.get('programs.q')).toBe('network');
+    expect(target.searchParams.get('programs.page')).toBe('2');
+    expect(target.searchParams.get('message')).toBe('Annual program PRG-2027-01 updated.');
   });
 });
 
@@ -475,9 +508,9 @@ describe('receiveManualCarryAction (#113, ADR-0006 §2)', () => {
         after: expect.objectContaining({ origin: 'manual', component: 'capex', amount: 500 }),
       }),
     );
-    expect(mocks.redirect).toHaveBeenCalledWith(
-      expect.stringContaining(`/plan/annual/${PLAN_ID}`),
-    );
+    const target = new URL(String(mocks.redirect.mock.calls[0]?.[0]), 'http://strapla.test');
+    expect(target.pathname).toBe(`/plan/annual/${PLAN_ID}`);
+    expect(target.searchParams.get('tab')).toBe('overview');
   });
 
   it('records an allocation receipt against its target allocation', async () => {

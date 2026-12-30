@@ -34,6 +34,7 @@ import { getInstanceSettings } from '@/server/settings/instance';
 import { withCustomFields } from '@/domain/custom-fields';
 import { isComponentShift } from '@/domain/revisions';
 import { planContainsFiscalYear } from '@/domain/plan';
+import { annualPlanReturnTo } from '@/lib/annual-plan-tabs';
 import type { FormState } from '@/lib/form-state';
 import {
   FormError,
@@ -629,7 +630,7 @@ export async function activateAnnualPlanAction(
     return failureState(previous, error, parsed.values);
   }
   finishWith(
-    `${ANNUAL_PAGE}/${updated.id}`,
+    annualPlanReturnTo(formData.get('returnTo'), updated.id, 'programs'),
     `Annual plan FY${updated.fiscalYear} activated.`,
   );
 }
@@ -653,7 +654,7 @@ export async function createProgramAction(
     return failureState(previous, error, parsed.values);
   }
   finishWith(
-    `${ANNUAL_PAGE}/${created.annualPlanId}`,
+    annualPlanReturnTo(formData.get('returnTo'), created.annualPlanId, 'programs'),
     `Annual program ${created.code} created.`,
   );
 }
@@ -677,7 +678,7 @@ export async function updateProgramAction(
     return failureState(previous, error, parsed.values);
   }
   finishWith(
-    `${ANNUAL_PAGE}/${updated.annualPlanId}`,
+    annualPlanReturnTo(formData.get('returnTo'), updated.annualPlanId, 'programs'),
     `Annual program ${updated.code} updated.`,
   );
 }
@@ -697,7 +698,7 @@ export async function receiveManualCarryAction(
     return failureState(previous, error, parsed.values);
   }
   finishWith(
-    `${ANNUAL_PAGE}/${saved.annualPlan.id}`,
+    annualPlanReturnTo(formData.get('returnTo'), saved.annualPlan.id, 'overview'),
     `Carry-in ${formatMoney(parsed.data.amount, await getInstanceSettings())} recorded for ${saved.label}.`,
   );
 }
@@ -717,7 +718,7 @@ export async function voidProgramAction(
     return failureState(previous, error, parsed.values);
   }
   finishWith(
-    `${ANNUAL_PAGE}/${updated.annualPlanId}`,
+    annualPlanReturnTo(formData.get('returnTo'), updated.annualPlanId, 'programs'),
     `Annual program ${updated.code} voided.`,
   );
 }

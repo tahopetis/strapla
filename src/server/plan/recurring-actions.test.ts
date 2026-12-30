@@ -192,9 +192,9 @@ describe('voidRecurringOpsAction closed-year guard', () => {
         reason: REASON,
       }),
     );
-    expect(mocks.redirect).toHaveBeenCalledWith(
-      expect.stringContaining(`/plan/annual/${ANNUAL_PLAN_ID}`),
-    );
+    const target = new URL(String(mocks.redirect.mock.calls[0]?.[0]), 'http://strapla.test');
+    expect(target.pathname).toBe(`/plan/annual/${ANNUAL_PLAN_ID}`);
+    expect(target.searchParams.get('tab')).toBe('recurring-ops');
   });
 });
 
@@ -285,8 +285,22 @@ describe('recurring ops code uniqueness', () => {
     mocks.getDb.mockReturnValue(db);
 
     await expect(
-      createRecurringOpsAction(INITIAL, createForm({ code: 'RO-2027-002', name: 'New leased line' })),
+      createRecurringOpsAction(
+        INITIAL,
+        createForm({
+          code: 'RO-2027-002',
+          name: 'New leased line',
+          returnTo: `/plan/annual/${ANNUAL_PLAN_ID}?tab=recurring-ops&recurring-ops.q=lease&recurring-ops.page=3`,
+        }),
+      ),
     ).rejects.toThrow('NEXT_REDIRECT');
+
+    const target = new URL(String(mocks.redirect.mock.calls[0]?.[0]), 'http://strapla.test');
+    expect(target.pathname).toBe(`/plan/annual/${ANNUAL_PLAN_ID}`);
+    expect(target.searchParams.get('tab')).toBe('recurring-ops');
+    expect(target.searchParams.get('recurring-ops.q')).toBe('lease');
+    expect(target.searchParams.get('recurring-ops.page')).toBe('3');
+    expect(target.searchParams.get('message')).toBe('Recurring ops item “New leased line” created.');
 
     expect(insert).toHaveBeenCalledWith(recurringOpsItems);
     expect(insert.mock.results[0]?.value.values).toHaveBeenCalledWith(

@@ -63,6 +63,8 @@ export interface PlanImportWizardProps {
   /** The refusal that blocks the whole entry, or null when it is open. */
   guardError?: string | null;
   triggerLabel?: string;
+  /** Same-plan return URL carrying the active tab and table state. */
+  returnTo?: string;
 }
 
 export function PlanImportWizard(props: PlanImportWizardProps) {
@@ -88,6 +90,7 @@ function PlanImportWizardBody({
   dataSetStatus,
   parentOptions,
   guardError,
+  returnTo,
 }: PlanImportWizardProps) {
   const [state, formAction, pending] = useActionState(planImportAction, {
     status: 'idle',
@@ -199,6 +202,7 @@ function PlanImportWizardBody({
       formData.set('strategicPlanId', strategicPlanId ?? '');
     } else {
       formData.set('annualPlanId', annualPlanId ?? '');
+      if (returnTo) formData.set('returnTo', returnTo);
     }
     formData.set('intent', intent);
     if (selectedFile) formData.set('file', selectedFile);

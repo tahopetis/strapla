@@ -5,7 +5,7 @@ import { assertEmptyStates } from './support/empty-states';
 import { withSql } from './support/db';
 import { rp } from './support/money';
 import { openDialog, rowByText, rowCell } from './support/dialogs';
-import { activatePlan } from './support/plan-views';
+import { activatePlan, annualPlanTabs, openAnnualPlanTab, planActivation } from './support/plan-views';
 
 /**
  * M1 happy path (charter §7 W-0..W-3 and the plan module): first-run setup,
@@ -139,6 +139,29 @@ test('builds and reconciles the FY2027 plan end to end @t1', async ({ page }) =>
   await page.locator('tbody tr', { hasText: 'FY2027' }).getByRole('link', { name: 'Open' }).click();
   await expect(page.getByRole('heading', { name: 'FY2027 annual plan' })).toBeVisible();
 
+  // #173: the annual plan opens on Overview by default; the draft callout
+  // links to the Programs tab, where the register and activation strip live.
+  const tabs = annualPlanTabs(page);
+  await expect(tabs.getByRole('link', { name: 'Overview', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await expect(tabs.getByRole('link', { name: 'Programs (0)' })).toBeVisible();
+  await expect(tabs.getByRole('link', { name: 'Recurring operations (0)' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Budget revisions' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Carry-in receipts' })).toBeVisible();
+  const draftCallout = page.getByRole('note').filter({ hasText: 'Draft plan' });
+  await expect(draftCallout).toBeVisible();
+  await expect(planActivation(page)).toHaveCount(0);
+  await draftCallout.getByRole('link', { name: 'Open Programs' }).click();
+  await expect(page).toHaveURL(/[?&]tab=programs(?:&|$)/);
+  await expect(tabs.getByRole('link', { name: 'Programs (0)' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await expect(page.getByRole('heading', { name: 'Annual programs' })).toBeVisible();
+  await expect(planActivation(page)).toBeVisible();
+
   const programDialog = await openDialog(
     page,
     page.getByRole('button', { name: 'Add program', exact: true }),
@@ -196,8 +219,16 @@ test('builds and reconciles the FY2027 plan end to end @t1', async ({ page }) =>
   ).toContainText('Owner: Unassigned');
 
   // W1a: the annual plan activation is in the strip below its programs register.
+  await expect(annualPlanTabs(page).getByRole('link', { name: 'Programs (2)' })).toBeVisible();
+  await expect(annualPlanTabs(page).getByRole('link', { name: 'Recurring operations (0)' })).toBeVisible();
   await activateDraftPlan('Activate annual plan', 'FY2027 budget approved.');
   await expect(page.getByText(/Annual plan FY2027 activated\./)).toBeVisible();
+  // The activation action returned to the Programs tab it was submitted from.
+  await expect(page).toHaveURL(/[?&]tab=programs(?:&|$)/);
+  await expect(annualPlanTabs(page).getByRole('link', { name: /^Programs/ })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
 
   // W1a: the fiscal-year badge on the dashboard links to the annual plan page.
   await page.goto('/dashboard');
@@ -205,6 +236,7 @@ test('builds and reconciles the FY2027 plan end to end @t1', async ({ page }) =>
   await expect(activeFiscalYear).toBeVisible();
   await activeFiscalYear.click();
   await expect(page.getByRole('heading', { name: 'FY2027 annual plan' })).toBeVisible();
+  await openAnnualPlanTab(page, 'programs');
 
   // W1a: the program page's fiscal-year badge links to the annual plan it names.
   // The program is a register row now, and its "Thread" link opens the thread.
@@ -342,6 +374,7 @@ test('builds and reconciles the FY2027 plan end to end @t1', async ({ page }) =>
   await page.goto('/plan/annual');
   await page.locator('tbody tr', { hasText: 'FY2027' }).getByRole('link', { name: 'Open' }).click();
   await expect(page.getByRole('heading', { name: 'FY2027 annual plan' })).toBeVisible();
+  await openAnnualPlanTab(page, 'programs');
   // The program is one row of the register: the label is the column header and
   // the figures sit in the row's capex-allocated and capex-unallocated cells.
   const programRow = rowByText(page, 'PRG-2027-001 · Workplace Modernisation 2027');
@@ -420,6 +453,7 @@ test('builds and reconciles the FY2027 plan end to end @t1', async ({ page }) =>
   await page.goto('/plan/annual');
   await page.locator('tbody tr', { hasText: 'FY2027' }).getByRole('link', { name: 'Open' }).click();
   await expect(page.getByRole('heading', { name: 'FY2027 annual plan' })).toBeVisible();
+  await openAnnualPlanTab(page, 'recurring-ops');
 
   // ------------------------------------------------------------ recurring ops
   const recurringDialog = await openDialog(
@@ -433,6 +467,11 @@ test('builds and reconciles the FY2027 plan end to end @t1', async ({ page }) =>
   await recurringForm.locator('input[name="opexBudget"]').fill('240000000');
   await recurringForm.getByRole('button', { name: 'Add recurring ops item' }).click();
   await expect(page.getByText(/Recurring ops item “Leased lines 2027” created\./)).toBeVisible();
+  // The recurring-ops action returned to its own tab and the label count moved.
+  await expect(page).toHaveURL(/[?&]tab=recurring-ops(?:&|$)/);
+  await expect(
+    annualPlanTabs(page).getByRole('link', { name: 'Recurring operations (1)' }),
+  ).toHaveAttribute('aria-current', 'page');
   await expect(rowByText(page, 'RO-2027-001 · Leased lines 2027')).toBeVisible();
 
   // -------------------------------------------------- opening balances view
@@ -632,6 +671,8 @@ test('builds and reconciles the FY2027 plan end to end @t1', async ({ page }) =>
 
   await page.goto('/plan/annual');
   await page.locator('tbody tr', { hasText: 'FY2027' }).getByRole('link', { name: 'Open' }).click();
+  await expect(page.getByRole('heading', { name: 'FY2027 annual plan' })).toBeVisible();
+  await openAnnualPlanTab(page, 'recurring-ops');
   const importedRecurring = rowByText(page, 'RO-2027-901 · Imported leased line');
   await expect(importedRecurring).toBeVisible();
   await expect(rowCell(importedRecurring, 1)).toHaveText('Connectivity');
@@ -640,6 +681,7 @@ test('builds and reconciles the FY2027 plan end to end @t1', async ({ page }) =>
   await expect(rowCell(importedRecurring, 4)).toHaveText(rp(10_000_000));
   await expect(rowCell(importedRecurring, 5)).toHaveText(rp(160_000_000));
   await expect(importedRecurring).toContainText('Exercise the opening import.');
+  await openAnnualPlanTab(page, 'programs');
   // #165: the opening import's optional Owner column landed on the program.
   await expect(
     rowByText(page, 'PRG-2027-901 · Imported program one'),
@@ -1230,6 +1272,7 @@ test('builds and reconciles the FY2027 plan end to end @t1', async ({ page }) =>
 
   await page.locator('tbody tr', { hasText: 'FY2028' }).getByRole('link', { name: 'Open' }).click();
   await expect(page.getByRole('heading', { name: 'FY2028 annual plan' })).toBeVisible();
+  await openAnnualPlanTab(page, 'programs');
   // FY2028 becomes the open year: FY2027 closes below, and the later tiers write
   // their own programs, projects and allocations into this year.
   await activateDraftPlan('Activate annual plan', 'FY2028 provisional budget approved.');
@@ -1366,6 +1409,7 @@ test('builds and reconciles the FY2027 plan end to end @t1', async ({ page }) =>
   await page.goto('/plan/annual');
   await page.locator('tbody tr', { hasText: 'FY2028' }).getByRole('link', { name: 'Open' }).click();
   await expect(page.getByRole('heading', { name: 'FY2028 annual plan' })).toBeVisible();
+  await openAnnualPlanTab(page, 'programs');
   await expect(page.getByText('Rp 100.000.000').first()).toBeVisible();
 
   // The program money line (#115, ADR-0006 §6): initial | carry-in received |
@@ -1391,6 +1435,15 @@ test('builds and reconciles the FY2027 plan end to end @t1', async ({ page }) =>
   await expect(capexMoneyLine).toContainText('Rp 100.000.000');
   await expect(page.getByText('Carry-in receipts (ledger)')).toBeVisible();
   await expect(page.getByText('E2E-CLOSE-FY2027').first()).toBeVisible();
+  // #173: the carry-in receipt link lands on the Overview tab's anchor.
+  const carryReceiptLink = page.getByRole('link', { name: /^1 receipt$/ }).first();
+  await expect(carryReceiptLink).toHaveAttribute(
+    'href',
+    /\/plan\/annual\/[0-9a-f-]+\?tab=overview#carry-in-receipts$/,
+  );
+  await carryReceiptLink.click();
+  await expect(page).toHaveURL(/[?&]tab=overview#carry-in-receipts$/);
+  await expect(page.getByRole('heading', { name: 'Carry-in receipts' })).toBeVisible();
 
   await page.goto('/plan/annual');
   await expect(page.getByRole('heading', { name: 'Program threads' })).toBeVisible();

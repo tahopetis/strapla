@@ -25,6 +25,19 @@ build or tag was ever published.
   its prose at a readable measure. The layout guard now asserts the shell fills 1366, 1440 and 1920
   viewports.
 
+**Annual plan views are tabs** (#173)
+
+- The annual plan page is split into three URL-driven tabs: **Overview** (plan summary, Corrections
+  after close, Budget revisions, Carry-in receipts and a draft callout linking to Programs),
+  **Programs (n)** (the annual programs register plus the activation strip) and **Recurring
+  operations (n)** (the recurring ops register). `?tab=overview|programs|recurring-ops` is
+  bookmarkable: refresh, back/forward and unknown values falling back to Overview all work, and tab
+  links keep the other query parameters while swapping only `tab`.
+- Program and recurring-ops create/edit/void actions and annual-plan activation return to the tab
+  they were submitted from via a validated same-plan `returnTo` (keeping filters, page and flash
+  message); the import wizard returns to the tab it was opened from. Program correction links and
+  the program page carry-in link target their tabs.
+
 ### Security
 
 **minimatch advisory cleared** (#172)

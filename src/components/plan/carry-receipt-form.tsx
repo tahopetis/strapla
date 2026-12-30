@@ -18,9 +18,11 @@ import { receiveManualCarryAction } from '@/server/plan/annual-actions';
 export function CarryReceiptForm({
   annualPlanId,
   options,
+  returnTo,
 }: {
   annualPlanId: string;
   options: CarryTargetOptions;
+  returnTo: string;
 }) {
   const entityOptions = [
     ...options.programs.map((program) => ({
@@ -46,6 +48,7 @@ export function CarryReceiptForm({
   return (
     <Form action={receiveManualCarryAction} className="grid gap-4 sm:grid-cols-2">
       <HiddenField name="annualPlanId" value={annualPlanId} />
+      <HiddenField name="returnTo" value={returnTo} />
       <SelectField
         label="Entity type"
         name="entityType"

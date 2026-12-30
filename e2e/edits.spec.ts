@@ -3,6 +3,7 @@ import { openDialog, openRowDialog, rowByText, rowCell } from './support/dialogs
 import { rp } from './support/money';
 import { createProgramFixture } from './support/programs';
 import { createProject } from './support/projects';
+import { openAnnualPlanTab, type AnnualPlanTab } from './support/plan-views';
 
 /**
  * Edits (tier T2): the audited update paths for an annual program, a recurring
@@ -29,10 +30,14 @@ interface ProjectRef {
   name: string;
 }
 
-const openAnnualPlan = async (page: Page): Promise<void> => {
+const openAnnualPlan = async (
+  page: Page,
+  tab: AnnualPlanTab = 'programs',
+): Promise<void> => {
   await page.goto('/plan/annual');
   await page.locator('tbody tr', { hasText: `FY${FY}` }).getByRole('link', { name: 'Open' }).click();
   await expect(page.getByRole('heading', { name: `FY${FY} annual plan` })).toBeVisible();
+  await openAnnualPlanTab(page, tab);
 };
 
 const createProgram = async (
@@ -191,7 +196,7 @@ test('edits a recurring ops item in the open fiscal year @t2', async ({ page }) 
     description: 'Support window recorded for the edit test.',
   });
 
-  await openAnnualPlan(page);
+  await openAnnualPlan(page, 'recurring-ops');
   const recurringCard = page
     .locator('section')
     .filter({ has: page.getByRole('heading', { name: 'Recurring operations', exact: true }) });
