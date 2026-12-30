@@ -116,6 +116,30 @@ There is no self-service sign-up or password reset; if the only administrator lo
   changes refuse with a closed-year message; an existing record can still be fixed through **Correct
   record**, which requires a reason and is audited (see [6.3 After the close](#63-after-the-close)).
 
+### 1.5 Tables
+
+List tables share the same controls:
+
+- **Filter bar** — a **Search** box matches across the row's visible text, including custom-field
+  values. Categorical columns become dropdowns automatically (short values, at most 20 distinct;
+  money, date, long text and action columns stay search-only), and where a table needs a different set
+  the filter bar carries table-specific dropdowns (for example Owner and Strategic initiative on the
+  programs register). Search and dropdowns combine with **AND** and apply immediately; **Clear**
+  resets them and returns to page 1. The result count is shown beside the controls.
+- **Pagination** — 25 rows per page by default, with **10/25/50/100** page sizes, **First**,
+  **Prev**, numbered pages, **Next** and **Last**, and a **Showing X–Y of Z** line. A table that fits
+  on one page shows no pagination bar. The page and size are in the URL; no page-size preference is
+  remembered between tables.
+- **Sticky header** — a table taller than the viewport scrolls inside its own card box (about 70% of
+  the viewport height) and keeps its header row visible while scrolling vertically or sideways; a
+  shorter table does not scroll. The header row repeats on every printed page.
+- Each table's state is namespaced in the URL (for example `?programs.q=network&programs.page=2`), so
+  several tables can sit on one page without interfering and the browser Back/Forward buttons restore
+  the view. The audit trail pages and filters on the server instead of in the browser.
+- Reports keep a **whole report** rule: screen filters and pagination never change totals or exports,
+  totals stay labelled **Whole report total — all rows**, and **Print / PDF** prints every row that
+  matches the active screen filters across all pages.
+
 ## 2. Core concepts
 
 ### 2.1 The portfolio hierarchy
@@ -899,8 +923,10 @@ never marked.
   per table and raw Rupiah integers; both formats cover the **whole report**, even when a
   custom-field filter narrows the rows on screen.
 - **Print / PDF** opens the browser print dialog. The app header, navigation and on-screen-only
-  controls are hidden and the page is set to **A4 landscape**; use the browser's *Save as PDF* option
-  to keep a copy.
+  controls (including the table filter and pagination bars) are hidden and the page is set to **A4
+  landscape**; use the browser's *Save as PDF* option to keep a copy. Print includes every row that
+  matches the active screen filters, across all pages, with the table header repeated on each page
+  and the whole-report totals row printed once at the end.
 - The audit trail has its own **Export CSV** under **Administration → Audit trail**.
 
 ### 5.3 Custom-field columns and filters
@@ -918,6 +944,8 @@ custom-field columns or filters; the per-record reports keep them.
   `YYYY-MM-DD` date. Add more filters to narrow further — they combine with **AND**. Active filters
   appear as removable chips, with **Clear all** to remove them together.
 - Filters narrow the rows on screen only; **totals and exports always cover the whole report**.
+  Each report table also has the shared table filter bar and pagination (§1.5), which apply on top of
+  the custom-field filters; totals stay labelled **Whole report total — all rows** on every page.
 - Custom-field columns and filters never change budgets, remaining, flags or any report total.
 
 ## 6. Year close and carry-over
@@ -1215,9 +1243,12 @@ detailed, exportable sources.
 
 - Every change is recorded with actor, action, entity, before/after values, reason and timestamp. The
   trail is append-only and is written in the same transaction as the change.
-- **Search and filter**: free-text **Search** across actor, entity id, action and reason; filters for
-  **Entity type**, **Action** and **Actor**. The screen shows the latest **200** matching entries.
-- **Export CSV** downloads the filtered trail, up to **5000** entries.
+- **Search and filter**: the table's filter bar has free-text **Search** across actor, entity id,
+  action and reason plus **Entity type**, **Action** and **Actor** dropdowns. Search is debounced and
+  runs on the server; all filters apply immediately and combine with AND. The trail is paged on the
+  server (25 rows by default, 10/25/50/100 selectable) with the real total shown — there is no
+  200-row screen cap.
+- **Export CSV** downloads all entries matching the active filters, up to **5000** entries.
 - **Show values** expands the before/after JSON in place.
 - Custom-field values appear in the before/after values under `customFields`. The five custom-field
   actions and the entity are shown in readable words (*Custom field created / updated / removed /
@@ -1590,7 +1621,7 @@ version restore.
 - Spend categories are administrator-managed but never deleted: deactivating one retires it from the
   spend and recurring-ops pickers while existing records keep displaying the stored name, and the name
   stays reserved until the category is reactivated (§8.4).
-- The audit trail screen shows the latest 200 matching entries; CSV export is limited to 5000.
+- The audit trail is paged on the server with no screen cap; CSV export is limited to 5000 entries.
 - Amounts are whole Rupiah with no decimals; type digits (dots and spaces are ignored, commas are not accepted).
 - Recurring operations are opex-only with no SI link and no contract value, by design.
 - Only projects with an allocation in an in-app fiscal year receive in-app spend and commitments;

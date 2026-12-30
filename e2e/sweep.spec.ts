@@ -209,7 +209,8 @@ test('sweeps reports, administration and help routes @t3', async ({ page }) => {
 
   await page.goto('/admin/audit');
   await expect(page.getByRole('heading', { name: 'Audit trail', exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Search and filter' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Entries', exact: true })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Table filters' })).toBeVisible();
   await expect(page.locator('tbody tr').first()).toBeVisible();
   await expect(page.getByRole('link', { name: 'Export CSV' })).toBeVisible();
 
@@ -236,6 +237,147 @@ test('sweeps reports, administration and help routes @t3', async ({ page }) => {
   await page.goto('/funding');
   await expect(page.getByRole('heading', { name: 'Funding', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Project year allocations' })).toBeVisible();
+});
+
+test('filters, paginates, sticks and prints the shared data tables @t3', async ({ page }) => {
+  // ---- Auto-derived dropdown, URL state and Clear on the annual plans list.
+  await page.goto('/plan/annual');
+  const plansCard = page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: 'Annual plans', exact: true }) });
+  const planFilters = plansCard.getByRole('group', { name: 'Table filters' });
+  await expect(planFilters).toBeVisible();
+  await expect(planFilters.getByLabel('Status')).toBeVisible();
+  await planFilters.getByLabel('Status').selectOption('closed');
+  await expect(page).toHaveURL(/annual-plans\.status=closed/);
+  await expect(plansCard.locator('tbody tr:visible')).toHaveCount(1);
+  await expect(plansCard.locator('tbody tr:visible')).toContainText('FY2027');
+  await planFilters.getByRole('button', { name: 'Clear' }).click();
+  await expect(page).not.toHaveURL(/annual-plans\.status/);
+  await expect(plansCard.locator('tbody tr:visible').first()).toBeVisible();
+
+  // ---- Multi-table page: each table has its own URL slice and filter state.
+  await page.goto('/reports/annual-plan');
+  const programCard = page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: 'Annual programs', exact: true }) });
+  const recurringCard = page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: 'Recurring operations', exact: true }) });
+  const recurringRowsBefore = await recurringCard.locator('tbody tr:visible').count();
+  expect(recurringRowsBefore).toBeGreaterThan(0);
+  await programCard.getByLabel('Search').fill('zzz-no-such-program-174');
+  await expect(page).toHaveURL(/report-programs\.q=zzz-no-such-program-174/);
+  await expect(programCard.getByText('No rows match the current filters.')).toBeVisible();
+  await expect(recurringCard.locator('tbody tr:visible')).toHaveCount(recurringRowsBefore);
+  await programCard.getByRole('button', { name: 'Clear filters' }).click();
+  await expect(page).not.toHaveURL(/report-programs\.q/);
+
+  // ---- Report table: 25-row pagination, back/forward, sticky header, search,
+  // whole-report totals and print showing every filtered row across pages.
+  await page.goto('/reports/project-register');
+  const table = page.locator('.report-body table').first();
+  const reportFilters = page.getByRole('group', { name: 'Table filters' });
+  const reportSearch = reportFilters.getByLabel('Search');
+  await expect(reportSearch).toBeVisible();
+  const pager = page.getByRole('group', { name: 'Pagination' });
+  await expect(pager).toBeVisible();
+  await expect(table.locator('tbody tr:visible')).toHaveCount(25);
+  const scrollBox = await table.evaluate((element) => {
+    const parent = element.parentElement;
+    if (!parent) return null;
+    const style = getComputedStyle(parent);
+    return { overflowY: style.overflowY, maxHeight: style.maxHeight };
+  });
+  expect(scrollBox?.overflowY).toBe('auto');
+  expect(scrollBox?.maxHeight).not.toBe('none');
+
+  // Page-size selector is URL state; choosing 10 shrinks the page, 25 clears it.
+  await pager.getByLabel('Rows per page').selectOption('10');
+  await expect(page).toHaveURL(/report-project-register\.size=10/);
+  await expect(table.locator('tbody tr:visible')).toHaveCount(10);
+  await pager.getByLabel('Rows per page').selectOption('25');
+  await expect(page).not.toHaveURL(/report-project-register\.size=/);
+  await expect(table.locator('tbody tr:visible')).toHaveCount(25);
+
+  const firstPageFirstRow = await table.locator('tbody tr:visible').first().innerText();
+  await pager.getByRole('button', { name: '2', exact: true }).click();
+  await expect(page).toHaveURL(/report-project-register\.page=2/);
+  const secondPageFirstRow = await table.locator('tbody tr:visible').first().innerText();
+  expect(secondPageFirstRow).not.toBe(firstPageFirstRow);
+  await page.goBack();
+  await expect(page).not.toHaveURL(/report-project-register\.page=2/);
+  await expect(table.locator('tbody tr:visible').first()).toHaveText(firstPageFirstRow);
+
+  const stickyPosition = await table
+    .locator('thead th')
+    .first()
+    .evaluate((element) => getComputedStyle(element).position);
+  expect(stickyPosition).toBe('sticky');
+
+  await reportSearch.fill('PRJ-2027-001');
+  await expect(page).toHaveURL(/report-project-register\.q=PRJ-2027-001/);
+  await expect(table.locator('tbody tr:visible')).toHaveCount(1);
+  await expect(table.locator('tbody tr:visible')).toContainText('PRJ-2027-001');
+  await expect(table.locator('tfoot')).toContainText('Whole report total — all rows');
+
+  // Clearing the search returns all rows; page 2 hides the first page on
+  // screen, while print reveals every matching row and repeats the header.
+  await reportSearch.fill('');
+  await expect(table.locator('tbody tr:visible')).toHaveCount(25);
+  await pager.getByRole('button', { name: '2', exact: true }).click();
+  const totalRows = await table.locator('tbody tr').count();
+  expect(totalRows).toBeGreaterThan(25);
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.getByRole('group', { name: 'Table filters' })).toBeHidden();
+  await expect(table.locator('tbody tr:visible')).toHaveCount(totalRows);
+  const printHeader = await table
+    .locator('thead th')
+    .first()
+    .evaluate((element) => getComputedStyle(element).position);
+  expect(printHeader).toBe('static');
+  const printHeadingDisplay = await table
+    .locator('thead')
+    .evaluate((element) => getComputedStyle(element).display);
+  expect(printHeadingDisplay).toBe('table-header-group');
+  const printTotalsDisplay = await table
+    .locator('tfoot')
+    .evaluate((element) => getComputedStyle(element).display);
+  expect(printTotalsDisplay).toBe('table-row-group');
+  await page.emulateMedia({ media: 'screen' });
+
+  // ---- Audit trail: true server-side paging, immediate filtering and export
+  // link carrying the active filter.
+  await page.goto('/admin/audit');
+  const auditFilters = page.getByRole('group', { name: 'Table filters' });
+  await expect(auditFilters).toBeVisible();
+  await expect(page.locator('tbody tr').first()).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Pagination' })).toBeVisible();
+  const firstAuditRow = await page.locator('tbody tr').first().innerText();
+  await expect(
+    page.getByRole('group', { name: 'Pagination' }).getByRole('button', { name: 'Prev' }),
+  ).toBeDisabled();
+  await page.getByRole('group', { name: 'Pagination' }).getByRole('button', { name: 'Next' }).click();
+  await expect(page).toHaveURL(/audit\.page=2/);
+  await expect(page.locator('tbody tr').first()).not.toHaveText(firstAuditRow);
+  await page.goBack();
+  await expect(page).not.toHaveURL(/audit\.page=2/);
+  await expect(page.locator('tbody tr').first()).toHaveText(firstAuditRow);
+
+  await auditFilters.getByLabel('Entity type').selectOption('user');
+  await expect(page).toHaveURL(/audit\.entityType=user/);
+  await expect(page.getByRole('link', { name: 'Export CSV' })).toHaveAttribute(
+    'href',
+    /entityType=user/,
+  );
+
+  await auditFilters.getByLabel('Search').fill('zzz-no-such-entry-174');
+  await expect(page).toHaveURL(/audit\.q=zzz-no-such-entry-174/);
+  await expect(page.getByText('No audit entries match the filter.')).toBeVisible();
+  await auditFilters.getByRole('button', { name: 'Clear' }).click();
+  await expect(page).not.toHaveURL(/audit\.q=/);
+  await expect(page.getByText('No audit entries match the filter.')).toHaveCount(0);
+  await expect(page.locator('tbody tr').first()).toBeVisible();
 });
 
 test.describe('unauthenticated boundaries', () => {

@@ -15,6 +15,7 @@ import {
 } from '@/server/plan/report-custom-fields';
 import { getCurrentStrategicPlan } from '@/server/plan/queries';
 import { CorrectionBadge, CorrectionNote } from '../correction-marker';
+import { DataTable } from '@/components/data-table';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Budget versus actual' };
@@ -91,8 +92,7 @@ export default async function BudgetVsActualPage({
       ) : null}
 
       <Card title="Programs" description="Budget availability versus allocation, commitment and spend.">
-        <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-slate-200 text-sm">
+        <DataTable tableKey="report-budget-vs-actual">
             <thead>
               <tr>
                 <th className={th}>FY</th>
@@ -184,7 +184,7 @@ export default async function BudgetVsActualPage({
             <tfoot className="border-t-2 border-slate-300 font-medium">
               <tr>
                 <td className="py-3 pr-4" colSpan={3}>
-                  Total
+                  Whole report total — all rows
                 </td>
                 <td className="py-3 pr-4 whitespace-nowrap">
                   <Money value={report.totals.capexAvailable} />
@@ -228,8 +228,7 @@ export default async function BudgetVsActualPage({
                 ))}
               </tr>
             </tfoot>
-          </table>
-        </div>
+        </DataTable>
         {filters.length > 0 ? (
           <p className="mt-3 text-xs text-slate-500">
             Totals cover the whole report, not only the filtered rows.
@@ -245,8 +244,7 @@ export default async function BudgetVsActualPage({
         {postCloseRows.length === 0 ? (
           <p className="text-sm text-slate-600">No post-close reserves recorded.</p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200 text-sm">
+          <DataTable tableKey="report-post-close-reserves">
               <thead>
                 <tr>
                   <th className={th}>Commitment FY</th>
@@ -280,8 +278,7 @@ export default async function BudgetVsActualPage({
                   </tr>
                 ))}
               </tbody>
-            </table>
-          </div>
+          </DataTable>
         )}
       </Card>
     </ReportShell>

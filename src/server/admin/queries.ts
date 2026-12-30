@@ -52,12 +52,10 @@ export interface AuditFilters {
   /** Free text across actor, entity, action and reason. */
   q?: string;
   limit?: number;
+  offset?: number;
 }
 
-export async function listAuditEntries(
-  filters: AuditFilters = {},
-  maxLimit = 200,
-): Promise<AuditRow[]> {
+function auditConditions(filters: AuditFilters) {
   const conditions = [];
   if (filters.entityType) conditions.push(eq(auditEntries.entityType, filters.entityType));
   if (filters.actorUserId) conditions.push(eq(auditEntries.actorUserId, filters.actorUserId));
@@ -74,7 +72,13 @@ export async function listAuditEntries(
     );
     if (search) conditions.push(search);
   }
+  return conditions.length > 0 ? and(...conditions) : undefined;
+}
 
+export async function listAuditEntries(
+  filters: AuditFilters = {},
+  maxLimit = 200,
+): Promise<AuditRow[]> {
   const rows = await getDb()
     .select({
       entry: auditEntries,
@@ -83,9 +87,10 @@ export async function listAuditEntries(
     })
     .from(auditEntries)
     .leftJoin(users, eq(auditEntries.actorUserId, users.id))
-    .where(conditions.length > 0 ? and(...conditions) : undefined)
+    .where(auditConditions(filters))
     .orderBy(desc(auditEntries.createdAt))
-    .limit(Math.min(filters.limit ?? 100, maxLimit));
+    .limit(Math.min(filters.limit ?? 100, maxLimit))
+    .offset(filters.offset ?? 0);
 
   return rows.map((row) => ({ entry: row.entry, actorEmail: row.actorEmail, actorName: row.actorName }));
 }
@@ -134,9 +139,11 @@ export async function listAuditActors(): Promise<Array<{ value: string; label: s
   return rows.map((row) => ({ value: row.id, label: `${row.name} (${row.email})` }));
 }
 
-export async function countAuditEntries(): Promise<number> {
+export async function countAuditEntries(filters: AuditFilters = {}): Promise<number> {
   const rows = await getDb()
     .select({ value: sql<string>`count(*)::text` })
-    .from(auditEntries);
+    .from(auditEntries)
+    .leftJoin(users, eq(auditEntries.actorUserId, users.id))
+    .where(auditConditions(filters));
   return Number(rows[0]?.value ?? '0');
 }

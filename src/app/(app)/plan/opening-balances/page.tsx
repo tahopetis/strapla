@@ -3,7 +3,8 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { PlanNav } from '@/components/plan-nav';
 import { OpeningReconciliationForms } from '@/components/plan/opening-reconciliation-forms';
-import { Badge, Card, EmptyState, Flash, Money, PageHeader, Table, Td, Th } from '@/components/ui';
+import { DataTable } from '@/components/data-table';
+import { Badge, Card, EmptyState, Flash, Money, PageHeader, Td, Th } from '@/components/ui';
 import { formatDate } from '@/lib/format';
 import { isRecordId } from '@/lib/record-id';
 import {
@@ -195,7 +196,7 @@ export default async function OpeningBalancesPage({
               </p>
             ) : (
               <>
-                <Table>
+                <DataTable tableKey="opening-load-data-sets">
                   <thead>
                     <tr>
                       <Th>Data set</Th>
@@ -231,7 +232,7 @@ export default async function OpeningBalancesPage({
                       </tr>
                     ))}
                   </tbody>
-                </Table>
+                </DataTable>
                 <p className="mt-4 text-sm">
                   <Link href="/plan/opening-balances/import" className={linkClass}>
                     Open the import wizard
@@ -285,7 +286,7 @@ export default async function OpeningBalancesPage({
           {overview.initiatives.length === 0 ? (
             <EmptyState>No strategic initiatives yet.</EmptyState>
           ) : (
-            <Table>
+            <DataTable tableKey="opening-initiatives">
               <thead>
                 <tr>
                   <Th>Initiative</Th>
@@ -342,7 +343,7 @@ export default async function OpeningBalancesPage({
                   </tr>
                 ))}
               </tbody>
-            </Table>
+            </DataTable>
           )}
         </Card>
 
@@ -353,7 +354,7 @@ export default async function OpeningBalancesPage({
           {overview.programs.length === 0 ? (
             <EmptyState>No annual programs yet.</EmptyState>
           ) : (
-            <Table>
+            <DataTable tableKey="opening-programs">
               <thead>
                 <tr>
                   <Th>Program</Th>
@@ -397,7 +398,7 @@ export default async function OpeningBalancesPage({
                   </tr>
                 ))}
               </tbody>
-            </Table>
+            </DataTable>
           )}
         </Card>
 
@@ -408,7 +409,7 @@ export default async function OpeningBalancesPage({
           {overview.projects.length === 0 ? (
             <EmptyState>No projects yet.</EmptyState>
           ) : (
-            <Table>
+            <DataTable tableKey="opening-projects">
               <thead>
                 <tr>
                   <Th>Project</Th>
@@ -444,7 +445,7 @@ export default async function OpeningBalancesPage({
                   </tr>
                 ))}
               </tbody>
-            </Table>
+            </DataTable>
           )}
         </Card>
 
@@ -466,7 +467,7 @@ export default async function OpeningBalancesPage({
           ) : null}
 
           {reconciliation ? (
-            <Table>
+            <DataTable tableKey="opening-controls">
               <thead>
                 <tr>
                   <Th>Control total</Th>
@@ -503,7 +504,7 @@ export default async function OpeningBalancesPage({
                   );
                 })}
               </tbody>
-            </Table>
+            </DataTable>
           ) : (
             <p className="text-sm text-slate-600">
               {firstPlanSurfaces

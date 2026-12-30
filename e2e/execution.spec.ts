@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { openDialog } from './support/dialogs';
+import { openDialog, searchTable } from './support/dialogs';
 import { rp } from './support/money';
 import { activatePlan, openAnnualPlanTab } from './support/plan-views';
 import { createProgramFixture } from './support/programs';
@@ -66,6 +66,7 @@ const createProgram = async (
 
 const openProject = async (page: Page, project: ProjectRef): Promise<void> => {
   await page.goto('/plan/projects');
+  await searchTable(page, project.name);
   await page.locator('tbody tr', { hasText: project.name }).getByRole('link', { name: 'Open' }).click();
   await expect(
     page.getByRole('heading', { name: `${project.code} · ${project.name}` }),

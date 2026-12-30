@@ -25,6 +25,22 @@ build or tag was ever published.
   its prose at a readable measure. The layout guard now asserts the shell fills 1366, 1440 and 1920
   viewports.
 
+**Shared table filtering, pagination and sticky headers** (#174)
+
+- Every data-list table now runs through one `DataTable` shell: a filter bar with quick search and
+  auto-derived categorical dropdowns (with per-table overrides), 25-row pagination with a
+  10/25/50/100 size selector and First/Prev/numbered/Next/Last controls, and a 70vh scroll box with a
+  sticky header row. Filter/page/size state lives in namespaced URL parameters
+  (`<tableKey>.q`, `<tableKey>.<filter>`, `<tableKey>.page`, `<tableKey>.size`), so tables on the
+  same page stay independent and Back/Forward restores them. Transient form/wizard preview tables are
+  unchanged.
+- Reports keep their custom-field filter form and whole-report totals, now labelled **Whole report
+  total — all rows** on every page; export stays whole-report, and print prints every row matching
+  the active screen filters across pages with repeated headers and totals once at the end.
+- The audit trail drops its separate filter card and 200-row cap: the shared filter bar drives
+  server-side filtering (debounced search) and true server count + offset/limit pagination, while CSV
+  export keeps the active filters and its 5000-row cap.
+
 **Annual plan views are tabs** (#173)
 
 - The annual plan page is split into three URL-driven tabs: **Overview** (plan summary, Corrections

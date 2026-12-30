@@ -15,6 +15,7 @@ import {
 } from '@/server/plan/report-custom-fields';
 import { getCurrentStrategicPlan } from '@/server/plan/queries';
 import { CorrectionBadge, CorrectionNote } from '../correction-marker';
+import { DataTable } from '@/components/data-table';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Annual plan report' };
@@ -105,8 +106,7 @@ export default async function AnnualPlanReportPage({
       ) : null}
 
       <Card title="Annual programs" description="One row per program, ordered by fiscal year.">
-        <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-slate-200 text-sm">
+        <DataTable tableKey="report-programs">
             <thead>
               <tr>
                 <th className={th}>FY</th>
@@ -198,7 +198,7 @@ export default async function AnnualPlanReportPage({
             <tfoot className="border-t-2 border-slate-300 font-medium">
               <tr>
                 <td className="py-3 pr-4" colSpan={3}>
-                  Total
+                  Whole report total — all rows
                 </td>
                 <td className="py-3 pr-4 whitespace-nowrap">
                   <Money value={report.totals.effectiveCapexBudget} />
@@ -242,8 +242,7 @@ export default async function AnnualPlanReportPage({
                 ))}
               </tr>
             </tfoot>
-          </table>
-        </div>
+        </DataTable>
         {programFilters.length > 0 ? (
           <p className="mt-3 text-xs text-slate-500">
             Totals cover the whole report, not only the filtered rows.
@@ -256,8 +255,7 @@ export default async function AnnualPlanReportPage({
         {report.recurringOps.length === 0 ? (
           <p className="text-sm text-slate-600">No recurring ops items yet.</p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200 text-sm">
+          <DataTable tableKey="report-recurring-ops">
               <thead>
                 <tr>
                   <th className={th}>FY</th>
@@ -320,7 +318,7 @@ export default async function AnnualPlanReportPage({
               <tfoot className="border-t-2 border-slate-300 font-medium">
                 <tr>
                   <td className="py-3 pr-4" colSpan={4}>
-                    Total
+                    Whole report total — all rows
                   </td>
                   <td className="py-3 pr-4 whitespace-nowrap">
                     <Money value={report.totals.recurringOpexBudget} />
@@ -348,8 +346,7 @@ export default async function AnnualPlanReportPage({
                   ))}
                 </tr>
               </tfoot>
-            </table>
-          </div>
+          </DataTable>
         )}
         {recurringFilters.length > 0 && report.recurringOps.length > 0 ? (
           <p className="mt-3 text-xs text-slate-500">

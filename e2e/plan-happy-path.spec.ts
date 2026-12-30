@@ -1172,7 +1172,7 @@ test('builds and reconciles the FY2027 plan end to end @t1', async ({ page }) =>
 
   await page.goto('/reports/si-five-year');
   await expect(page.getByRole('heading', { name: 'SI five-year view' })).toBeVisible();
-  await expect(page.getByText('Portfolio total')).toBeVisible();
+  await expect(page.getByText('Whole report total — all rows')).toBeVisible();
 
   await page.goto('/reports/annual-plan');
   await expect(page.getByRole('heading', { name: 'Annual plan by SI and program' })).toBeVisible();

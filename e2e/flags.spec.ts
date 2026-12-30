@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { openDialog, rowByText } from './support/dialogs';
+import { openDialog, rowByText, searchTable } from './support/dialogs';
 import { createProgramFixture } from './support/programs';
 import { createProject } from './support/projects';
 import { openAnnualPlanTab } from './support/plan-views';
@@ -99,6 +99,7 @@ async function addProgram(
 
 async function openProject(page: Page, name: string): Promise<void> {
   await page.goto('/plan/projects');
+  await searchTable(page, name);
   await Promise.all([
     page.waitForURL(/\/plan\/projects\/[0-9a-f-]+$/),
     page.locator('tbody tr', { hasText: name }).getByRole('link', { name: 'Open' }).click(),
@@ -291,12 +292,14 @@ test('flags a deal price above the approved and submitted figures @t2', async ({
 
   // The in-app project register summarises the same two flags.
   await page.goto('/plan/projects');
+  await searchTable(page, 'Pricing flags probe 2028');
   const registerRow = page.locator('tbody tr').filter({ hasText: 'Pricing flags probe 2028' });
   await expect(registerRow.getByText('over approved', { exact: true })).toBeVisible();
   await expect(registerRow.getByText('above submitted', { exact: true })).toBeVisible();
 
   // The report register renders the domain flag codes.
   await page.goto('/reports/project-register');
+  await searchTable(page, 'Pricing flags probe 2028');
   const reportRow = page.locator('tbody tr').filter({ hasText: 'Pricing flags probe 2028' });
   await expect(reportRow.getByText('over_approved_budget', { exact: true })).toBeVisible();
   await expect(reportRow.getByText('above_submitted_price', { exact: true })).toBeVisible();

@@ -14,6 +14,7 @@ import {
 } from '@/server/admin/actions';
 import { listMembers } from '@/server/admin/queries';
 import { requireUser } from '@/server/auth/session';
+import { DataTable } from '@/components/data-table';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Members' };
@@ -71,8 +72,7 @@ export default async function MembersPage({
         </Card>
 
         <Card title="Accounts" description="Active sessions are revoked on deactivation and password reset.">
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200 text-sm">
+          <DataTable tableKey="members">
               <thead>
                 <tr className="text-left text-xs uppercase tracking-wide text-slate-500">
                   <th className="py-2 pr-4">Name / email</th>
@@ -169,8 +169,7 @@ export default async function MembersPage({
                   );
                 })}
               </tbody>
-            </table>
-          </div>
+          </DataTable>
         </Card>
       </div>
     </div>

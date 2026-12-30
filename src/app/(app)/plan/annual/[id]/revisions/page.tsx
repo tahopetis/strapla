@@ -5,7 +5,8 @@ import { Form, HiddenField, SubmitButton, TextAreaField, TextField } from '@/com
 import { PlanNav } from '@/components/plan-nav';
 import { RevisionForm } from '@/components/plan/revision-form';
 import { listRevisionLines } from '@/server/plan/revision-lines';
-import { Badge, Card, EmptyState, Flash, Money, PageHeader, Table, Td, Th } from '@/components/ui';
+import { DataTable } from '@/components/data-table';
+import { Badge, Card, EmptyState, Flash, Money, PageHeader, Td, Th } from '@/components/ui';
 import { isRecordId } from '@/lib/record-id';
 import { formatDate, toDateInputValue } from '@/lib/format';
 import { recordRevisionDecisionAction } from '@/server/plan/revision-actions';
@@ -126,7 +127,7 @@ export default async function BudgetRevisionsPage({
 
                   {lines.length > 0 ? (
                     <div className="mt-3">
-                      <Table>
+                      <DataTable tableKey={`revision-lines-${row.revision.id}`}>
                         <thead>
                           <tr>
                             <Th>Line</Th>
@@ -164,7 +165,7 @@ export default async function BudgetRevisionsPage({
                             </tr>
                           ))}
                         </tbody>
-                      </Table>
+                      </DataTable>
                     </div>
                   ) : null}
 
