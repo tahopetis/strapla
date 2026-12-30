@@ -162,7 +162,7 @@ async function loadPlanRecords(
       entityType: 'annual_program',
       entityId: program.id,
       label: `${program.code} · ${program.name}`,
-      href: `/plan/annual/${program.annualPlanId}`,
+      href: `/plan/annual/${program.annualPlanId}?tab=programs`,
       annualPlanId: program.annualPlanId,
       programId: program.id,
       projectId: null,

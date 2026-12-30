@@ -2,6 +2,7 @@
 
 import { planImportFormSchema } from '@/domain/inputs';
 import { planImportGuardError, planImportStrategicGuardError } from '@/domain/plan-import';
+import { safeAnnualPlanReturnTo } from '@/lib/annual-plan-tabs';
 import { parseFormResult } from '@/lib/form-state';
 import { MAX_IMPORT_FILE_BYTES } from '@/lib/import/limits';
 import {
@@ -59,8 +60,11 @@ function errorState(message: string): PlanImportState {
 function importPath(
   scope: ReturnType<typeof planImportScopeFor>,
   annualPlanId: string | undefined,
+  returnTo: FormDataEntryValue | null,
 ): string {
-  return scope === 'strategic-plan' ? '/plan/strategic' : `/plan/annual/${annualPlanId}`;
+  return scope === 'strategic-plan'
+    ? '/plan/strategic'
+    : safeAnnualPlanReturnTo(returnTo, annualPlanId ?? '', 'overview');
 }
 
 /** Loads the scope's scene, enforcing its lifecycle guard and returning its context. */
@@ -186,7 +190,7 @@ export async function planImportAction(
 
   const noun = created === 1 ? DATA_SET_NOUNS[dataSet].one : DATA_SET_NOUNS[dataSet].many;
   finishWith(
-    importPath(scope, form.data.annualPlanId),
+    importPath(scope, form.data.annualPlanId, formData.get('returnTo')),
     `Imported ${created} ${noun} for FY${fiscalYear}.`,
   );
 }

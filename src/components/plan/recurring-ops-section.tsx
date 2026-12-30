@@ -39,6 +39,7 @@ export function RecurringOpsSection({
   customValues,
   timeZone = DEFAULT_INSTANCE_SETTINGS.timeZone,
   ownerSuggestions,
+  returnTo,
 }: {
   detail: AnnualPlanDetail;
   editable: boolean;
@@ -51,6 +52,7 @@ export function RecurringOpsSection({
   timeZone?: string;
   /** Owner-name suggestions for the shared owner input (#165). */
   ownerSuggestions: readonly string[];
+  returnTo: string;
 }) {
   return (
     <Card
@@ -71,6 +73,7 @@ export function RecurringOpsSection({
                 detail={detail}
                 customFields={customFields}
                 ownerSuggestions={ownerSuggestions}
+                returnTo={returnTo}
               />
             </Modal>
           ) : null}
@@ -105,6 +108,7 @@ export function RecurringOpsSection({
                 customValues={customValues.get(row.item.id)}
                 timeZone={timeZone}
                 ownerSuggestions={ownerSuggestions}
+                returnTo={returnTo}
               />
             ))}
           </tbody>
@@ -118,14 +122,17 @@ function RecurringOpsCreateForm({
   detail,
   customFields,
   ownerSuggestions,
+  returnTo,
 }: {
   detail: AnnualPlanDetail;
   customFields: readonly CustomFieldDefinition[];
   ownerSuggestions: readonly string[];
+  returnTo: string;
 }) {
   return (
     <Form action={createRecurringOpsAction} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       <HiddenField name="annualPlanId" value={detail.annualPlan.id} />
+      <HiddenField name="returnTo" value={returnTo} />
       <TextField
         label="Code"
         name="code"
@@ -165,6 +172,7 @@ function RecurringOpsRegisterRow({
   customValues,
   timeZone,
   ownerSuggestions,
+  returnTo,
 }: {
   row: RecurringOpsRow;
   detail: AnnualPlanDetail;
@@ -175,6 +183,7 @@ function RecurringOpsRegisterRow({
   customValues?: CustomFieldValues;
   timeZone: string;
   ownerSuggestions: readonly string[];
+  returnTo: string;
 }) {
   const { item } = row;
   const hasCustomValues = customFields.some((field) => customValues?.[field.id] !== undefined);
@@ -222,6 +231,7 @@ function RecurringOpsRegisterRow({
                     customFields={customFields}
                     customValues={customValues}
                     ownerSuggestions={ownerSuggestions}
+                    returnTo={returnTo}
                   />
                 </Modal>
                 <ConfirmDialog
@@ -232,6 +242,7 @@ function RecurringOpsRegisterRow({
                   confirmLabel="Void item"
                 >
                   <HiddenField name="id" value={item.id} />
+                  <HiddenField name="returnTo" value={returnTo} />
                   <ReasonField hint="Recorded in the audit trail." />
                 </ConfirmDialog>
               </>
@@ -252,6 +263,7 @@ function RecurringOpsRegisterRow({
                   customFields={customFields}
                   customValues={customValues}
                   ownerSuggestions={ownerSuggestions}
+                  returnTo={returnTo}
                 />
               </Modal>
             ) : null}
@@ -281,6 +293,7 @@ function RecurringOpsEditForm({
   customFields,
   customValues,
   ownerSuggestions,
+  returnTo,
 }: {
   detail: AnnualPlanDetail;
   item: RecurringOpsRow['item'];
@@ -289,10 +302,12 @@ function RecurringOpsEditForm({
   customFields: readonly CustomFieldDefinition[];
   customValues?: CustomFieldValues;
   ownerSuggestions: readonly string[];
+  returnTo: string;
 }) {
   return (
     <Form action={updateRecurringOpsAction} className="grid gap-3 sm:grid-cols-2">
       <HiddenField name="id" value={item.id} />
+      <HiddenField name="returnTo" value={returnTo} />
       <TextField label="Code" name="code" defaultValue={item.code} required maxLength={40} />
       <TextField label="Name" name="name" defaultValue={item.name} required maxLength={160} />
       <SelectField

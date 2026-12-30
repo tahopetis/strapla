@@ -16,6 +16,7 @@ import {
 } from '@/domain/corrections';
 import { correctionAuditAction } from './correction-guards';
 import { withCustomFields } from '@/domain/custom-fields';
+import { safeAnnualPlanReturnTo } from '@/lib/annual-plan-tabs';
 import {
   recurringOpsCreateSchema,
   recurringOpsUpdateSchema,
@@ -38,8 +39,6 @@ import {
   type CustomFieldPayload,
 } from '@/server/custom-fields/form';
 import { recordAudit } from '@/server/audit';
-
-const PAGE = '/plan/annual';
 
 function snapshot(item: RecurringOpsItem): Record<string, unknown> {
   return {
@@ -310,7 +309,7 @@ export async function createRecurringOpsAction(
     return failureState(previous, error, parsed.values);
   }
   finishWith(
-    `${PAGE}/${created.annualPlanId}`,
+    safeAnnualPlanReturnTo(formData.get('returnTo'), created.annualPlanId, 'recurring-ops'),
     `Recurring ops item “${created.name}” created.`,
   );
 }
@@ -334,7 +333,7 @@ export async function updateRecurringOpsAction(
     return failureState(previous, error, parsed.values);
   }
   finishWith(
-    `${PAGE}/${updated.annualPlanId}`,
+    safeAnnualPlanReturnTo(formData.get('returnTo'), updated.annualPlanId, 'recurring-ops'),
     `Recurring ops item “${updated.name}” updated.`,
   );
 }
@@ -354,7 +353,7 @@ export async function voidRecurringOpsAction(
     return failureState(previous, error, parsed.values);
   }
   finishWith(
-    `${PAGE}/${updated.annualPlanId}`,
+    safeAnnualPlanReturnTo(formData.get('returnTo'), updated.annualPlanId, 'recurring-ops'),
     `Recurring ops item “${updated.name}” voided.`,
   );
 }

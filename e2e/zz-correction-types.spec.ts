@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { withSql } from './support/db';
 import { openRowDialog, rowByText, rowCell } from './support/dialogs';
 import { rp } from './support/money';
+import { openAnnualPlanTab } from './support/plan-views';
 
 /**
  * The closed-year correction surface for the three record types the other
@@ -94,6 +95,7 @@ test('corrects an ijin prinsip record, a recurring ops item and a commitment aft
 
   // ---------------------------------------------------- recurring ops item
   await openClosedAnnualPlan(page);
+  await openAnnualPlanTab(page, 'recurring-ops');
   const recurringRow = rowByText(page, `RO-2027-001 · ${RECURRING_ITEM}`);
   await expect(recurringRow).toBeVisible();
   await expect(rowCell(recurringRow, 3)).toHaveText(rp(RECURRING_OPEX_FOUNDATION));
@@ -190,6 +192,7 @@ test('audits the three correction types as corrections, never as updates @t2', a
     .locator('tbody tr', { hasText: `FY${CLOSED_YEAR}` })
     .getByRole('link', { name: 'Open' })
     .click();
+  await openAnnualPlanTab(page, 'recurring-ops');
   await expect(
     rowByText(page, `RO-2027-001 · ${RECURRING_ITEM}`).getByText(CORRECTED_AFTER_CLOSE, {
       exact: true,

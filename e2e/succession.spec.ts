@@ -3,7 +3,7 @@ import { formatDate } from '../src/lib/format';
 import { withSql } from './support/db';
 import { openDialog, rowByText } from './support/dialogs';
 import { rp } from './support/money';
-import { activatePlan } from './support/plan-views';
+import { activatePlan, openAnnualPlanTab } from './support/plan-views';
 
 /**
  * Strategic plan succession (tier T4, #109 / ADR-0008).
@@ -445,6 +445,7 @@ test('records a reasoned manual carry-in receipt on the successor plan @t4', asy
   await page.goto('/plan/annual');
   await page.locator('tbody tr', { hasText: 'FY2031' }).getByRole('link', { name: 'Open' }).click();
   await expect(page.getByRole('heading', { name: 'FY2031 annual plan' })).toBeVisible();
+  await openAnnualPlanTab(page, 'programs');
 
   // The program the grant will fund. It starts with its initial budget only.
   const programDialog = await openDialog(
@@ -463,6 +464,7 @@ test('records a reasoned manual carry-in receipt on the successor plan @t4', asy
   await programForm.getByRole('button', { name: 'Add program' }).click();
   await expect(page.getByText(/Annual program PRG-2031-001 created\./)).toBeVisible();
 
+  await openAnnualPlanTab(page, 'overview');
   const receiptCard = page
     .locator('section')
     .filter({ has: page.getByRole('heading', { name: 'Carry-in receipts', exact: true }) });
@@ -482,6 +484,7 @@ test('records a reasoned manual carry-in receipt on the successor plan @t4', asy
   // The program's register row shows the carry-in separately from the initial
   // budget: the initial 100,000,000 is untouched and 50,000,000 arrives from the
   // ledger.
+  await openAnnualPlanTab(page, 'programs');
   const programRow = rowByText(page, 'PRG-2031-001 · Successor first programme');
   await expect(programRow).toContainText(`capex ${rp(100_000_000)}`);
   await expect(programRow).toContainText(`capex ${rp(50_000_000)}`);
@@ -609,8 +612,15 @@ test('reopens the archived plan read-only while every surface uses the successor
       'This fiscal year is closed and the strategic plan is archived; the page is read-only.',
     ),
   ).toBeVisible();
+  await openAnnualPlanTab(page, 'programs');
   await expect(page.locator('main').getByRole('button', { name: 'Add program' })).toHaveCount(0);
   await expect(page.locator('main').getByRole('button', { name: 'Void program' })).toHaveCount(0);
+  await expect(page.locator('main').getByRole('button', { name: 'Correct record' })).toHaveCount(0);
+  await openAnnualPlanTab(page, 'recurring-ops');
+  await expect(
+    page.locator('main').getByRole('button', { name: 'Add recurring ops item' }),
+  ).toHaveCount(0);
+  await expect(page.locator('main').getByRole('button', { name: 'Void item' })).toHaveCount(0);
 
   // ------------------------------------- the first plan's opening balances
   // Opening balances are recorded once, for the first plan: the archived plan

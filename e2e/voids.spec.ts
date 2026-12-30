@@ -3,6 +3,7 @@ import { openDialog, rowByText, rowCell } from './support/dialogs';
 import { rp } from './support/money';
 import { createProgramFixture } from './support/programs';
 import { createProject } from './support/projects';
+import { openAnnualPlanTab, type AnnualPlanTab } from './support/plan-views';
 
 /**
  * Voids (tier T2): void and cancel with a reason for the strategic initiative,
@@ -28,10 +29,14 @@ interface ProjectRef {
   name: string;
 }
 
-const openAnnualPlan = async (page: Page): Promise<void> => {
+const openAnnualPlan = async (
+  page: Page,
+  tab: AnnualPlanTab = 'programs',
+): Promise<void> => {
   await page.goto('/plan/annual');
   await page.locator('tbody tr', { hasText: `FY${FY}` }).getByRole('link', { name: 'Open' }).click();
   await expect(page.getByRole('heading', { name: `FY${FY} annual plan` })).toBeVisible();
+  await openAnnualPlanTab(page, tab);
 };
 
 const createProgram = async (
@@ -414,7 +419,7 @@ test('voids a spend and releases the commitment it settled @t2', async ({ page }
 });
 
 test('voids a recurring ops item with a reason and audits it @t2', async ({ page }) => {
-  await openAnnualPlan(page);
+  await openAnnualPlan(page, 'recurring-ops');
   const createDialog = await openDialog(
     page,
     page.getByRole('button', { name: 'Add recurring ops item', exact: true }),

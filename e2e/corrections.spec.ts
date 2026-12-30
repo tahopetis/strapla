@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { openRowDialog, rowByText, rowCell } from './support/dialogs';
 import { rp } from './support/money';
+import { annualPlanTabs, openAnnualPlanTab } from './support/plan-views';
 
 /**
  * Closed-year audited corrections (#108, ADR-0007) on the live product.
@@ -210,6 +211,7 @@ test('corrects closed-year records in place with a reason, and the records show 
 
   // The program budget starts at the foundation figure and carries no marker.
   // Programs are one table now, so the record is its register row.
+  await openAnnualPlanTab(page, 'programs');
   const programRow = rowByText(page, PROGRAM_LABEL);
   await expect(programRow).toBeVisible();
   await expect(rowCell(programRow, 1)).toHaveText(rp(PROGRAM_CAPEX_FOUNDATION));
@@ -283,13 +285,14 @@ test('corrects closed-year records in place with a reason, and the records show 
   ).toBeVisible();
 
   // The closed plan now names the correction, its reason and the record.
+  await openAnnualPlanTab(page, 'overview');
   const correctionsCard = cardByHeading(page, CORRECTIONS_TITLE);
   await expect(correctionsCard).toBeVisible();
   await expect(correctionsCard.getByText('1', { exact: true })).toBeVisible();
   await expect(correctionsCard.getByRole('link', { name: PROGRAM_LABEL })).toBeVisible();
   await expect(correctionsCard.getByRole('link', { name: PROGRAM_LABEL })).toHaveAttribute(
     'href',
-    /^\/plan\/annual\/[0-9a-f-]+$/,
+    /^\/plan\/annual\/[0-9a-f-]+\?tab=programs$/,
   );
   await expect(correctionsCard.getByText(PROGRAM_REASON)).toBeVisible();
 
@@ -351,9 +354,19 @@ test('corrects closed-year records in place with a reason, and the records show 
     'href',
     /^\/plan\/projects\/[0-9a-f-]+\/allocations\/[0-9a-f-]+$/,
   );
+  await expect(finalCard.getByRole('link', { name: PROGRAM_LABEL })).toHaveAttribute(
+    'href',
+    /^\/plan\/annual\/[0-9a-f-]+\?tab=programs$/,
+  );
   await expect(finalCard.getByText(PROGRAM_REASON)).toBeVisible();
   await expect(finalCard.getByText(ALLOCATION_REASON)).toBeVisible();
   await expect(finalCard.getByText(PROJECT_REASON)).toBeVisible();
+  // The correction's program link opens the Programs tab directly.
+  await finalCard.getByRole('link', { name: PROGRAM_LABEL }).click();
+  await expect(page).toHaveURL(/[?&]tab=programs$/);
+  await expect(
+    annualPlanTabs(page).getByRole('link', { name: /^Programs/ }),
+  ).toHaveAttribute('aria-current', 'page');
   // badges are per record: the untouched foundation program carries none.
   await expect(
     rowByText(page, PROGRAM_LABEL).getByText(CORRECTED_AFTER_CLOSE, { exact: true }),

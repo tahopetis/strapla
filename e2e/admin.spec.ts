@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { ADMIN, createMember, signInWithSessionCookie } from './support/auth';
 import { withSql } from './support/db';
 import { openDialog, openRowDialog, rowByText, rowCell } from './support/dialogs';
+import { openAnnualPlanTab } from './support/plan-views';
 
 /**
  * Member lifecycle and the audit trail (@t2). The members screen is exercised
@@ -363,6 +364,7 @@ test('administers the spend-category list through create, rename, reorder, deact
   await page.goto('/plan/annual');
   await page.locator('tbody tr', { hasText: 'FY2028' }).getByRole('link', { name: 'Open' }).click();
   await expect(page.getByRole('heading', { name: 'FY2028 annual plan', exact: true })).toBeVisible();
+  await openAnnualPlanTab(page, 'recurring-ops');
   let recurringDialog = await openRecurringDialog();
   let recurringForm = recurringDialog.locator('form');
   const pickerOrder = await categoryOptionLabels(recurringForm);
@@ -405,6 +407,7 @@ test('administers the spend-category list through create, rename, reorder, deact
   // The plan page is a client-side navigation: wait for it before reading the
   // options, or the read runs against the register page and sees none.
   await expect(page.getByRole('heading', { name: 'FY2028 annual plan', exact: true })).toBeVisible();
+  await openAnnualPlanTab(page, 'recurring-ops');
   recurringDialog = await openRecurringDialog();
   recurringForm = recurringDialog.locator('form');
   await expect(recurringForm.locator('select[name="categoryId"]')).toBeVisible();
@@ -463,6 +466,7 @@ test('administers the spend-category list through create, rename, reorder, deact
   await page.goto('/plan/annual');
   await page.locator('tbody tr', { hasText: 'FY2028' }).getByRole('link', { name: 'Open' }).click();
   await expect(page.getByRole('heading', { name: 'FY2028 annual plan', exact: true })).toBeVisible();
+  await openAnnualPlanTab(page, 'recurring-ops');
   recurringDialog = await openRecurringDialog();
   recurringForm = recurringDialog.locator('form');
   await expect(recurringForm.locator('select[name="categoryId"]')).toBeVisible();

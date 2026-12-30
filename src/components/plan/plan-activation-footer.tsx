@@ -9,6 +9,8 @@ export interface PlanActivation {
   id: string;
   label: string;
   hint?: string;
+  /** Same-plan return URL carrying the active tab and table state. */
+  returnTo?: string;
 }
 
 /**
@@ -18,11 +20,12 @@ export interface PlanActivation {
  * used, so the audit entry is unchanged and a refused submission keeps the
  * typed reason under an inline error.
  */
-export function PlanActivationFooter({ action, id, label, hint }: PlanActivation) {
+export function PlanActivationFooter({ action, id, label, hint, returnTo }: PlanActivation) {
   return (
     <div role="group" aria-label="Plan activation">
       <Form action={action} className="flex flex-wrap items-end gap-3">
         <HiddenField name="id" value={id} />
+        {returnTo ? <HiddenField name="returnTo" value={returnTo} /> : null}
         <div className="max-w-2xl flex-1 basis-64">
           <ReasonField hint={hint} />
         </div>

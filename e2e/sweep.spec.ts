@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { rowByText } from './support/dialogs';
+import { annualPlanTabs, openAnnualPlanTab } from './support/plan-views';
 
 /**
  * Read-only render sweep (@t3): every authenticated route renders its heading
@@ -58,12 +59,40 @@ test('sweeps the planning routes with real portfolio data @t3', async ({ page })
   // Annual detail → the program thread it links to.
   await page.locator('tbody tr', { hasText: 'FY2028' }).getByRole('link', { name: 'Open' }).click();
   await expect(page.getByRole('heading', { name: 'FY2028 annual plan', exact: true })).toBeVisible();
+  // #173: the page opens on Overview; Programs and Recurring operations are
+  // separate URL-driven tabs.
+  const tabs = annualPlanTabs(page);
+  await expect(tabs.getByRole('link', { name: 'Overview', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await expect(page.getByRole('heading', { name: 'Budget revisions' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Carry-in receipts' })).toBeVisible();
+  await openAnnualPlanTab(page, 'programs');
   // Programs are one register table: the row carries the program identity.
   await expect(
     rowByText(page, 'PRG-2028-001 · Workplace Modernisation 2028'),
   ).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Annual programs' })).toBeVisible();
+  await openAnnualPlanTab(page, 'recurring-ops');
   await expect(page.getByRole('heading', { name: 'Recurring operations' })).toBeVisible();
+
+  // Tabs are bookmarkable: an unknown tab falls back to Overview, and a tab
+  // link keeps the other query parameters while swapping only `tab`.
+  const fy2028Url = new URL(page.url()).pathname;
+  await page.goto(`${fy2028Url}?tab=not-a-tab`);
+  await expect(tabs.getByRole('link', { name: 'Overview', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await page.goto(`${fy2028Url}?tab=recurring-ops&keep=1`);
+  await expect(tabs.getByRole('link', { name: /^Recurring operations/ })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await tabs.getByRole('link', { name: 'Overview', exact: true }).click();
+  await expect(page).toHaveURL(/tab=overview/);
+  await expect(page).toHaveURL(/keep=1/);
 
   await page.goto('/plan/annual');
   await page.getByRole('link', { name: 'FY2028 PRG-2028-001' }).click();
@@ -86,6 +115,7 @@ test('sweeps the planning routes with real portfolio data @t3', async ({ page })
 
   // Recurring-ops execution detail for the FY2027 item.
   await page.goto(fy2027Url);
+  await openAnnualPlanTab(page, 'recurring-ops');
   await page.getByRole('link', { name: 'Open commitments & spend' }).first().click();
   await expect(page.getByRole('heading', { name: /^FY2027 · / })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Budget and execution' })).toBeVisible();

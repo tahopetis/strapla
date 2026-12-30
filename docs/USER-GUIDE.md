@@ -298,17 +298,25 @@ horizon, archived date and archived reason — and opens each plan's read-only p
 
 1. Click **New annual plan**, choose a **Fiscal year** inside the horizon and click **Create annual
    plan**. The plan starts as a draft and is the only plan for that year.
-2. For a draft plan, the page header carries the status; an **Activate annual plan** form sits in the
-   strip below the programs table — enter a reason and activate it when the budget is settled.
+2. The plan page has three tabs: **Overview** (summary, Corrections after close, Budget revisions and
+   Carry-in receipts), **Programs (n)** (the annual programs register and activation strip) and
+   **Recurring operations (n)** (the recurring ops register). Each tab has its own URL
+   (`?tab=overview`, `?tab=programs`, `?tab=recurring-ops`), so refresh, bookmarks and the browser
+   back button keep the view; a draft plan's Overview shows a **Draft plan** callout linking to the
+   Programs tab, and actions return to the tab they were submitted from.
+3. For a draft plan, the page header carries the status; an **Activate annual plan** form sits in the
+   strip below the programs table on the **Programs** tab — enter a reason and activate it when the
+   budget is settled.
    Activation **freezes the program budgets**: from then on a budget change is a budget revision
    (§3.9). Non-amount fields stay editable, and the **Budget revisions** card shows the revision count
    and how many are awaiting their decision reference.
-3. While the plan is a **draft**, its page header offers **Import plan data**: a popup wizard that
+4. While the plan is a **draft**, its page header offers **Import plan data**: a popup wizard that
    fills the year's annual programs, projects and project year allocations from generated CSV/XLSX
    templates (§3.8). The import needs the previous fiscal year's plan still open, and each data set
    loads once; the wizard explains the cycle and shows which data sets are still available. The same
-   popup opens from **Plan → Strategic plan** (the draft plan's initiatives) and **Plan → Projects**.
-4. A plan can be closed only through the year-close workflow (§6). The annual plan in the strategic
+   popup opens from **Plan → Strategic plan** (the draft plan's initiatives) and **Plan → Projects**,
+   and returns to the annual-plan tab it was opened from.
+5. A plan can be closed only through the year-close workflow (§6). The annual plan in the strategic
    plan's end year closes as a **final close** with no next-year plan (§6.5). A successor plan's first
    annual plan is created the same way once that plan is active. The **Annual plans** table lists
    fiscal year, status, program count, recurring ops count and an **Open** link; the **Program
@@ -394,8 +402,8 @@ On the project page:
 
 ### 3.5 Recurring operations
 
-Recurring ops items are listed in the **Recurring operations** register on the annual plan page, in
-the same table pattern as Annual programs. Each row shows **Code · Name** (with notes and
+Recurring ops items are listed in the **Recurring operations** register on the **Recurring
+operations** tab of the annual plan page, in the same table pattern as Annual programs. Each row shows **Code · Name** (with notes and
 custom-field values when present), **Category**, **Owner**, **Opex budget**, **Carry-in** and
 **Available**, with the row actions on the right. Use **Add recurring ops item** in the card header
 to open the add dialog for running costs such as leased lines, existing maintenance and

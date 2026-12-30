@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openDialog } from './support/dialogs';
 import { rp } from './support/money';
-import { activatePlan } from './support/plan-views';
+import { activatePlan, openAnnualPlanTab } from './support/plan-views';
 import { createProgramFixture } from './support/programs';
 import { createProject } from './support/projects';
 
@@ -43,6 +43,7 @@ const openAnnualPlan = async (page: Page, year: number = FY): Promise<void> => {
   await page.goto('/plan/annual');
   await page.locator('tbody tr', { hasText: `FY${year}` }).getByRole('link', { name: 'Open' }).click();
   await expect(page.getByRole('heading', { name: `FY${year} annual plan` })).toBeVisible();
+  await openAnnualPlanTab(page, 'programs');
 };
 
 const createProgram = async (
@@ -179,6 +180,7 @@ const ensureOpenYear = async (page: Page, year: number): Promise<void> => {
   }
   await page.locator('tbody tr', { hasText: `FY${year}` }).getByRole('link', { name: 'Open' }).click();
   await expect(page.getByRole('heading', { name: `FY${year} annual plan` })).toBeVisible();
+  await openAnnualPlanTab(page, 'programs');
   const headerActions = page.getByRole('group', { name: 'Page header actions' });
   if ((await headerActions.getByText('draft', { exact: true }).count()) > 0) {
     await activatePlan(page, 'Activate annual plan', `FY${year} kept open for the cross-year test.`);

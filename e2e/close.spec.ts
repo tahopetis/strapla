@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openDialog } from './support/dialogs';
 import { rp } from './support/money';
-import { activatePlan } from './support/plan-views';
+import { activatePlan, openAnnualPlanTab } from './support/plan-views';
 import { createProgramFixture } from './support/programs';
 import { createProject } from './support/projects';
 
@@ -45,6 +45,7 @@ const openAnnualPlan = async (page: Page, year: number): Promise<void> => {
 };
 
 const activateAnnualPlan = async (page: Page, year: number): Promise<void> => {
+  await openAnnualPlanTab(page, 'programs');
   const headerActions = page.getByRole('group', { name: 'Page header actions' });
   await expect(headerActions.getByText('draft', { exact: true })).toBeVisible();
   await activatePlan(page, 'Activate annual plan', `FY${year} budget approved.`);
@@ -53,6 +54,7 @@ const activateAnnualPlan = async (page: Page, year: number): Promise<void> => {
 };
 
 const createProgram = async (page: Page, program: ProgramRef): Promise<void> => {
+  await openAnnualPlanTab(page, 'programs');
   await createProgramFixture({
     fiscalYear: OPEN_YEAR,
     siCode: 'SI-01',

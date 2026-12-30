@@ -283,7 +283,7 @@ export default async function ProgramThreadPage({ params }: { params: Promise<{ 
                           <>
                             {' · '}
                             <Link
-                              href={`/plan/annual/${current.annualPlan.id}#carry-in-receipts`}
+                              href={`/plan/annual/${current.annualPlan.id}?tab=overview#carry-in-receipts`}
                               className={linkClass}
                             >
                               {carryReceipts.length} receipt

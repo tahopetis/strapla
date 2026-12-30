@@ -4,6 +4,7 @@ import type { CellValue } from 'exceljs';
 import { openDialog, openRowDialog, rowByText } from './support/dialogs';
 import { rp } from './support/money';
 import { createProject } from './support/projects';
+import { openAnnualPlanTab } from './support/plan-views';
 
 /**
  * Reports and exports (M2 #15, #46, #74, #75).
@@ -530,6 +531,7 @@ test('adds the custom fields and values that the report filters match @t2', asyn
   // The FY2028 program under the new initiative, then its own registry values.
   await page.goto('/plan/annual');
   await page.locator('tbody tr', { hasText: 'FY2028' }).getByRole('link', { name: 'Open' }).click();
+  await openAnnualPlanTab(page, 'programs');
   const programAddDialog = await openDialog(
     page,
     page.getByRole('button', { name: 'Add program', exact: true }),
@@ -545,6 +547,7 @@ test('adds the custom fields and values that the report filters match @t2', asyn
   await expect(page.getByText(/Annual program PRG-2028-8801 created\./)).toBeVisible();
 
   // Active-year money arrives through a revision (ADR-0006 §4).
+  await openAnnualPlanTab(page, 'overview');
   await page.getByRole('link', { name: 'Open the revision register' }).click();
   const revisionForm = page
     .locator('form')
@@ -558,6 +561,7 @@ test('adds the custom fields and values that the report filters match @t2', asyn
 
   await page.goto('/plan/annual');
   await page.locator('tbody tr', { hasText: 'FY2028' }).getByRole('link', { name: 'Open' }).click();
+  await openAnnualPlanTab(page, 'programs');
   await expect(rowByText(page, 'PRG-2028-8801 · Report filter program 2028')).toBeVisible();
 
   await addCustomField(page, 'Annual program', {
@@ -571,6 +575,7 @@ test('adds the custom fields and values that the report filters match @t2', asyn
 
   await page.goto('/plan/annual');
   await page.locator('tbody tr', { hasText: 'FY2028' }).getByRole('link', { name: 'Open' }).click();
+  await openAnnualPlanTab(page, 'programs');
   const programRow = rowByText(page, 'PRG-2028-8801 · Report filter program 2028');
   const programDialog = await openRowDialog(page, programRow, 'Edit program');
   const programEdit = programDialog.locator('form');
