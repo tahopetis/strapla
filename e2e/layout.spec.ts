@@ -23,6 +23,12 @@ const DESKTOP_VIEWPORTS = [
   { width: 1920, height: 1080 },
 ] as const;
 
+/** Tailwind `px-4` on both shell containers in `src/app/(app)/layout.tsx`. */
+const SHELL_GUTTER_PX = 16;
+
+/** Tailwind `max-w-4xl` on the Help guide wrapper in `src/app/(app)/help/page.tsx`. */
+const HELP_MEASURE_PX = 56 * 16;
+
 /**
  * The densest routes: a KPI dashboard, a summary page, a register table and a
  * detail page. Between them they carry every grid, table and card pattern the
@@ -154,7 +160,7 @@ for (const { width, height } of DESKTOP_VIEWPORTS) {
       }
       expect(geometry.mainRight, 'the main column has no bounding box').not.toBeNull();
       expect(
-        Math.abs((geometry.mainRight as number) - (geometry.viewportWidth - 16)),
+        Math.abs((geometry.mainRight as number) - (geometry.viewportWidth - SHELL_GUTTER_PX)),
         'the main column does not reach the 16px right gutter',
       ).toBeLessThanOrEqual(1);
     });
@@ -167,7 +173,7 @@ for (const { width, height } of DESKTOP_VIEWPORTS) {
       const box = await card.boundingBox();
       expect(box, 'the help card has no bounding box').not.toBeNull();
       expect(box!.width, 'the help prose stretches across the full shell').toBeLessThanOrEqual(
-        56 * 16 + 1,
+        HELP_MEASURE_PX + 1,
       );
     });
 
