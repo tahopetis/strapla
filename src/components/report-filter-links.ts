@@ -20,8 +20,12 @@ export function customFieldFilterHref(
   columnSelection?: readonly string[],
   /** Index of the filter to leave out, for a chip's remove link. */
   omitIndex?: number,
+  /** Unrelated query parameters (e.g. the table shell's `<tableKey>.*` state) to keep. */
+  preservedParams: readonly (readonly [string, string])[] = [],
 ): string {
   const params = new URLSearchParams();
+
+  for (const [key, value] of preservedParams) params.append(key, value);
 
   filters.forEach((filter, index) => {
     if (index === omitIndex) return;

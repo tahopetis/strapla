@@ -165,9 +165,6 @@ export default async function DivisionReportPage() {
             </tr>
           </tfoot>
         </DataTable>
-        <p className="mt-3 text-xs text-slate-500">
-          Totals cover the whole report, not only the filtered rows.
-        </p>
       </Card>
 
       <Card
@@ -213,9 +210,6 @@ export default async function DivisionReportPage() {
             </tr>
           </tfoot>
         </DataTable>
-        <p className="mt-3 text-xs text-slate-500">
-          Totals cover the whole report, not only the filtered rows.
-        </p>
       </Card>
 
       {hasCorrections ? <CorrectionNote /> : null}

@@ -46,10 +46,11 @@ label markup inside a form grid. `e2e/layout.spec.ts` checks the Add initiative 
 
 ## Tables
 
-Every data-list table uses `DataTable` from `src/components/data-table.tsx` with the `Th`/`Td` cell
-primitives from `src/components/ui.tsx`. It supplies one shell: the filter bar above, the sticky-header
-scroll box around the table, and the pagination bar below. The only plain `<table>` elements left are
-the transient preview tables inside forms and the import wizard.
+Every data-list table uses `DataTable` from `src/components/data-table.tsx`; the shared-component
+tables use the `Th`/`Td` cell primitives from `src/components/ui.tsx`, and migrated hand-rolled
+tables keep their existing cell markup. `DataTable` supplies one shell: the filter bar above, the
+sticky-header scroll box around the table, and the pagination bar below. The only plain `<table>`
+elements left are the transient preview tables inside forms and the import wizard.
 
 - `th` may wrap. A header cut mid-word is a defect, not a density decision.
 - Money cells stay `whitespace-nowrap`; a number is never broken across lines.
@@ -65,10 +66,12 @@ the transient preview tables inside forms and the import wizard.
 - **Pagination**: 25 rows by default, with a 10/25/50/100 selector, First / Prev / numbered pages /
   Next / Last and a "Showing X–Y of Z" summary; hidden when the table fits on one page. Filtering and
   paging are client-side over the server-rendered rows except the audit trail, which pages in the
-  database (true count, offset/limit, immediate server-side filters) and removes its old 200-row cap.
+  database (true count, offset/limit, immediate server-side filters, with the search box debounced)
+  and removes its old 200-row cap.
 - **Cards and width**: a seven-column money table does not go in a half-width card. If it needs the
   width, give it a row.
-- **Reports**: `CustomFieldFilterForm` stays above the report and both filter layers combine. Whole
+- **Reports**: `CustomFieldFilterForm` stays above the report and both filter layers combine;
+  changing a custom-field filter preserves the table's own URL state. Whole
   report totals stay in the aligned `tfoot`, labelled **Whole report total — all rows** on every
   page; the existing note explains that totals and exports always cover the whole report. Export
   ignores screen filters and pagination. Print prints every row matching the active screen filters

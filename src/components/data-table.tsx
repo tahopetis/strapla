@@ -7,16 +7,22 @@ import { useRouter } from 'next/navigation';
 import {
   DEFAULT_TABLE_PAGE_SIZE,
   TABLE_PAGE_SIZES,
-  deriveAutoFilters,
   filterTableRows,
   pageWindow,
   paginateTableRows,
   readTableState,
   writeTableState,
-  type TableFilterDefinition,
   type TablePageSize,
   type TableState,
 } from '@/lib/data-table';
+import {
+  scanTable,
+  type DataTableFilterConfig,
+  type InternalFilter,
+  type ScannedGroup,
+} from '@/lib/data-table-dom';
+
+export type { DataTableExtraFilter, DataTableFilterConfig } from '@/lib/data-table-dom';
 
 /**
  * The shared data-table shell (#174).
@@ -30,28 +36,6 @@ import {
  * the URL through the Next router.
  */
 
-export interface DataTableExtraFilter {
-  /** Query suffix under `<tableKey>.`. */
-  key: string;
-  /** Visible dropdown label. */
-  label: string;
-  /** Attribute on each main row, e.g. `data-filter-si`. */
-  attribute: string;
-  /** Explicit options; without this the distinct attribute values are derived (≤ 20). */
-  options?: readonly string[];
-}
-
-export interface DataTableFilterConfig {
-  /** Set false to disable automatic column-derived dropdowns. */
-  auto?: boolean;
-  /** Column labels whose automatic dropdown is suppressed. */
-  exclude?: readonly string[];
-  /** Rename automatic dropdown labels, keyed by derived filter key. */
-  rename?: Readonly<Record<string, string>>;
-  /** Extra dropdowns sourced from a `data-*` attribute on each row. */
-  extra?: readonly DataTableExtraFilter[];
-}
-
 export interface DataTableServerSelect {
   /** Parameter suffix under `<tableKey>.` and the control's `name`. */
   name: string;
@@ -64,7 +48,7 @@ export interface DataTableServerSelect {
 export interface DataTableServerProps {
   total: number;
   page: number;
-  size: number;
+  size: TablePageSize;
   q: string;
   selects: readonly DataTableServerSelect[];
   debounceMs?: number;
@@ -76,23 +60,6 @@ export interface DataTableProps {
   tableClassName?: string;
   filterConfig?: DataTableFilterConfig;
   server?: DataTableServerProps;
-}
-
-interface InternalFilter extends TableFilterDefinition {
-  attribute?: string;
-}
-
-interface ScannedGroup {
-  elements: HTMLElement[];
-  searchText: string;
-  cells: string[];
-  attributeSource: HTMLElement | null;
-  filterValues: Record<string, string>;
-}
-
-interface ScanResult {
-  groups: ScannedGroup[];
-  filters: InternalFilter[];
 }
 
 interface DisplayState {
@@ -129,163 +96,6 @@ const EMPTY_DISPLAY: DisplayState = {
   size: DEFAULT_TABLE_PAGE_SIZE,
 };
 
-function collapse(value: string): string {
-  return value.replace(/\s+/g, ' ').trim();
-}
-
-function elementText(element: Element): string {
-  const html = element as HTMLElement;
-  return collapse(html.innerText || element.textContent || '');
-}
-
-function cellDisplayText(cell: HTMLTableCellElement | undefined): string {
-  if (!cell) return '';
-  return elementText(cell);
-}
-
-function scanTable(table: HTMLTableElement, filterConfig?: DataTableFilterConfig): ScanResult {
-  const headRow = table.tHead?.rows[table.tHead.rows.length - 1];
-  const headerCells = headRow ? Array.from(headRow.cells) : [];
-  const headerLabels = headerCells.map((cell) => elementText(cell));
-
-  interface RawGroup {
-    elements: HTMLElement[];
-    cells: HTMLTableCellElement[];
-    mainRow: HTMLTableRowElement | null;
-    searchParts: string[];
-  }
-  const rawGroups: RawGroup[] = [];
-  const tbodies = Array.from(table.tBodies);
-
-  if (tbodies.length > 1) {
-    for (const tbody of tbodies) {
-      const rows = Array.from(tbody.rows);
-      if (rows.length === 0) continue;
-      const first = rows[0]!;
-      if (rows.length === 1 && first.cells.length === 1 && first.cells[0]!.colSpan > 1) {
-        // A single colSpan placeholder row is not a data row.
-        continue;
-      }
-      rawGroups.push({
-        elements: [tbody],
-        cells: Array.from(first.cells),
-        mainRow: first,
-        searchParts: rows.map((row) => elementText(row)),
-      });
-    }
-  } else if (tbodies.length === 1) {
-    let current: RawGroup | null = null;
-    for (const row of Array.from(tbodies[0]!.rows)) {
-      const cells = Array.from(row.cells);
-      const isDetail = cells.length === 1 && cells[0]!.colSpan > 1;
-      if (isDetail) {
-        if (current) {
-          current.elements.push(row);
-          current.searchParts.push(elementText(row));
-        }
-        continue;
-      }
-      current = {
-        elements: [row],
-        cells,
-        mainRow: row,
-        searchParts: [elementText(row)],
-      };
-      rawGroups.push(current);
-    }
-  } else {
-    // Fallback for a table without an explicit tbody.
-    const rows = Array.from(table.rows).filter((row) => row.parentElement?.tagName !== 'THEAD' && row.parentElement?.tagName !== 'TFOOT');
-    let current: RawGroup | null = null;
-    for (const row of rows) {
-      const cells = Array.from(row.cells);
-      const isDetail = cells.length === 1 && cells[0]!.colSpan > 1;
-      if (isDetail) {
-        if (current) {
-          current.elements.push(row);
-          current.searchParts.push(elementText(row));
-        }
-        continue;
-      }
-      current = { elements: [row], cells, mainRow: row, searchParts: [elementText(row)] };
-      rawGroups.push(current);
-    }
-  }
-
-  const samples = headerLabels.map((label, index) => {
-    const hasColumn = rawGroups.length > 0 && rawGroups.every((group) => index < group.cells.length);
-    return {
-      label,
-      values: hasColumn ? rawGroups.map((group) => cellDisplayText(group.cells[index])) : [],
-    };
-  });
-
-  const autoFilters =
-    filterConfig?.auto === false
-      ? []
-      : deriveAutoFilters(samples, {
-          exclude: filterConfig?.exclude,
-          rename: filterConfig?.rename,
-        });
-
-  const extras = filterConfig?.extra ?? [];
-  const filters: InternalFilter[] = autoFilters
-    .filter(
-      (filter) =>
-        !extras.some(
-          (extra) =>
-            extra.key === filter.key ||
-            extra.label.trim().toLowerCase() === filter.label.trim().toLowerCase(),
-        ),
-    )
-    .map((filter) => ({ ...filter }));
-  const usedKeys = new Set(filters.map((filter) => filter.key));
-  for (const extra of extras) {
-    const values = new Set<string>();
-    if (!extra.options) {
-      for (const group of rawGroups) {
-        const raw = group.mainRow?.getAttribute(extra.attribute) ?? '';
-        const value = collapse(raw);
-        if (value) values.add(value);
-      }
-      if (values.size === 0 || values.size > 20) continue;
-    }
-    let key = extra.key;
-    let suffix = 2;
-    while (usedKeys.has(key)) {
-      key = `${extra.key}-${suffix}`;
-      suffix += 1;
-    }
-    usedKeys.add(key);
-    filters.push({
-      key,
-      label: extra.label,
-      options: extra.options ? [...extra.options] : [...values].sort((a, b) => a.localeCompare(b)),
-      attribute: extra.attribute,
-    });
-  }
-
-  const groups: ScannedGroup[] = rawGroups.map((group) => {
-    const filterValues: Record<string, string> = {};
-    for (const filter of filters) {
-      if (filter.columnIndex !== undefined) {
-        filterValues[filter.key] = cellDisplayText(group.cells[filter.columnIndex]);
-      } else if (filter.attribute) {
-        filterValues[filter.key] = collapse(group.mainRow?.getAttribute(filter.attribute) ?? '');
-      }
-    }
-    return {
-      elements: group.elements,
-      searchText: collapse(group.searchParts.join(' ')),
-      cells: group.cells.map((cell) => cellDisplayText(cell)),
-      attributeSource: group.mainRow,
-      filterValues,
-    };
-  });
-
-  return { groups, filters };
-}
-
 function currentUrl(pathname: string, search: string, hash = ''): string {
   return `${pathname}${search ? `?${search}` : ''}${hash}`;
 }
@@ -299,6 +109,7 @@ export function DataTable({
 }: DataTableProps) {
   const router = useRouter();
   const tableRef = useRef<HTMLTableElement | null>(null);
+  const serverSearchTimerRef = useRef<number | null>(null);
   const [groups, setGroups] = useState<ScannedGroup[]>([]);
   const [filters, setFilters] = useState<InternalFilter[]>([]);
   const [state, setState] = useState<TableState>(EMPTY_STATE);
@@ -386,7 +197,7 @@ export function DataTable({
   function serverUrl(nextQuery: string, nextSelects: Record<string, string>, page: number): string {
     if (!server) return window.location.pathname;
     const keys = server.selects.map((select) => select.name);
-    const nextSize = server.size as TablePageSize;
+    const nextSize = server.size;
     const params = writeTableState(
       new URLSearchParams(window.location.search),
       tableKey,
@@ -405,7 +216,14 @@ export function DataTable({
     return values;
   }
 
+  function cancelPendingServerSearch(): void {
+    if (serverSearchTimerRef.current === null) return;
+    window.clearTimeout(serverSearchTimerRef.current);
+    serverSearchTimerRef.current = null;
+  }
+
   function updateServerFilters(overrides: Record<string, string>, mode: 'push' | 'replace'): void {
+    cancelPendingServerSearch();
     const url = serverUrl(serverQuery, serverSelectValues(overrides), 1);
     if (mode === 'push') router.push(url, { scroll: false });
     else router.replace(url, { scroll: false });
@@ -413,6 +231,7 @@ export function DataTable({
 
   function clearServer(): void {
     if (!server) return;
+    cancelPendingServerSearch();
     const overrides: Record<string, string> = {};
     for (const select of server.selects) overrides[select.name] = '';
     setServerQuery('');
@@ -425,23 +244,30 @@ export function DataTable({
     if (!server) return;
     if (serverQuery === server.q) return;
     const timer = window.setTimeout(() => {
+      serverSearchTimerRef.current = null;
       const overrides: Record<string, string> = {};
       for (const select of server.selects) overrides[select.name] = select.value;
       const url = serverUrl(serverQuery, overrides, 1);
       router.replace(url, { scroll: false });
     }, serverDebounceMs);
-    return () => window.clearTimeout(timer);
+    serverSearchTimerRef.current = timer;
+    return () => {
+      window.clearTimeout(timer);
+      if (serverSearchTimerRef.current === timer) serverSearchTimerRef.current = null;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- serverUrl reads current window.location
   }, [server, serverQuery, router, serverDebounceMs]);
 
   function setServerPage(page: number): void {
     if (!server) return;
+    cancelPendingServerSearch();
     const url = serverUrl(serverQuery, serverSelectValues(), page);
     router.push(url, { scroll: false });
   }
 
   function setServerSize(size: TablePageSize): void {
     if (!server) return;
+    cancelPendingServerSearch();
     const keys = server.selects.map((select) => select.name);
     const params = writeTableState(
       new URLSearchParams(window.location.search),
@@ -469,7 +295,7 @@ export function DataTable({
   const total = server ? server.total : display.total;
   const filtered = server ? server.total : display.filtered;
   const page = server ? server.page : display.page;
-  const size = server ? (server.size as TablePageSize) : display.size;
+  const size = server ? server.size : display.size;
   const totalPages = server ? Math.max(1, Math.ceil(server.total / server.size)) : display.totalPages;
   const from = server ? (server.total === 0 ? 0 : (server.page - 1) * server.size + 1) : display.from;
   const to = server ? Math.min(server.page * server.size, server.total) : display.to;

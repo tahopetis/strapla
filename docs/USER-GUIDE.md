@@ -945,7 +945,9 @@ custom-field columns or filters; the per-record reports keep them.
   appear as removable chips, with **Clear all** to remove them together.
 - Filters narrow the rows on screen only; **totals and exports always cover the whole report**.
   Each report table also has the shared table filter bar and pagination (§1.5), which apply on top of
-  the custom-field filters; totals stay labelled **Whole report total — all rows** on every page.
+  the custom-field filters (applying, removing or clearing custom-field filters keeps the table's own
+  search, dropdowns and page state); totals stay labelled **Whole report total — all rows** on every
+  page.
 - Custom-field columns and filters never change budgets, remaining, flags or any report total.
 
 ## 6. Year close and carry-over

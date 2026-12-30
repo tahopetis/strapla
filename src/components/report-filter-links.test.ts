@@ -69,6 +69,22 @@ describe('customFieldFilterHref (#74)', () => {
     );
   });
 
+  it('keeps unrelated table-state parameters through every link', () => {
+    const preserved: [string, string][] = [
+      ['report-project-register.q', 'network'],
+      ['report-project-register.page', '2'],
+    ];
+    const filters = [filter(procurement, 'tender'), filter(delivery, 'phased')];
+    const query = new URL(
+      customFieldFilterHref('/reports/project-register', filters, undefined, 0, preserved),
+      'http://localhost',
+    ).searchParams;
+
+    expect(query.get('report-project-register.q')).toBe('network');
+    expect(query.get('report-project-register.page')).toBe('2');
+    expect(query.getAll('cv')).toEqual(['phased']);
+  });
+
   it('leaves the column parameter absent when the URL names no selection', () => {
     expect(customFieldFilterHref('/reports/project-register', [filter(procurement, 'tender')]))
       .toBe('/reports/project-register?cf=field-procurement&cv=tender');

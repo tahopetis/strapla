@@ -47,6 +47,22 @@ export function tableParam(tableKey: string, suffix: string): string {
   return `${tableKey}.${suffix}`;
 }
 
+/** Collapses whitespace and trims, matching the text a user sees on one line. */
+export function collapseWhitespace(value: string): string {
+  return value.replace(/\s+/g, ' ').trim();
+}
+
+/** Picks a unique filter key, suffixing `-2`, `-3`, ... when a key is already used. */
+export function uniqueFilterKey(base: string, used: ReadonlySet<string>): string {
+  let key = base;
+  let suffix = 2;
+  while (used.has(key)) {
+    key = `${base}-${suffix}`;
+    suffix += 1;
+  }
+  return key;
+}
+
 function parsePositiveInt(raw: string | null): number | undefined {
   if (!raw) return undefined;
   const value = Number(raw);
@@ -222,13 +238,13 @@ export function deriveAutoFilters(
   const filters: TableFilterDefinition[] = [];
 
   for (let index = 0; index < columns.length; index += 1) {
-    const label = columns[index]!.label.replace(/\s+/g, ' ').trim();
+    const label = collapseWhitespace(columns[index]!.label);
     if (!label || ACTION_HEADER.test(label)) continue;
     if (excluded.has(label.toLowerCase())) continue;
 
     const values = new Set<string>();
     for (const raw of columns[index]!.values) {
-      const value = raw.replace(/\s+/g, ' ').trim();
+      const value = collapseWhitespace(raw);
       if (!value || value === '—' || value === '-') continue;
       values.add(value);
     }
@@ -238,12 +254,7 @@ export function deriveAutoFilters(
 
     const baseKey = slugifyColumn(label);
     if (excluded.has(baseKey)) continue;
-    let key = baseKey;
-    let suffix = 2;
-    while (usedKeys.has(key)) {
-      key = `${baseKey}-${suffix}`;
-      suffix += 1;
-    }
+    const key = uniqueFilterKey(baseKey, usedKeys);
     usedKeys.add(key);
     filters.push({
       key,

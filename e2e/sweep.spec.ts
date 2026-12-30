@@ -273,6 +273,63 @@ test('filters, paginates, sticks and prints the shared data tables @t3', async (
   await programCard.getByRole('button', { name: 'Clear filters' }).click();
   await expect(page).not.toHaveURL(/report-programs\.q/);
 
+  // ---- Opening balances has several independent tables on one page.
+  await page.goto('/plan/opening-balances');
+  const initiativesCard = page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: 'Initiatives — envelope reconciliation' }) });
+  const openingProjectsCard = page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: 'Projects — opening position' }) });
+  await expect(initiativesCard.getByLabel('Search')).toBeVisible();
+  await expect(openingProjectsCard.getByLabel('Search')).toBeVisible();
+  const openingProjectRows = await openingProjectsCard.locator('tbody tr:visible').count();
+  expect(openingProjectRows).toBeGreaterThan(0);
+  await initiativesCard.getByLabel('Search').fill('zzz-no-such-initiative');
+  await expect(page).toHaveURL(/opening-initiatives\.q=zzz-no-such-initiative/);
+  await expect(initiativesCard.getByText('No rows match the current filters.')).toBeVisible();
+  await expect(openingProjectsCard.locator('tbody tr:visible')).toHaveCount(openingProjectRows);
+  await initiativesCard.getByRole('button', { name: 'Clear filters' }).click();
+  await expect(page).not.toHaveURL(/opening-initiatives\.q/);
+
+  // ---- Division report has two tables with separate filter slices.
+  await page.goto('/reports/division');
+  const budgetOwnedCard = page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: 'Budget owned', exact: true }) });
+  const projectsRunCard = page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: 'Projects run', exact: true }) });
+  await expect(budgetOwnedCard.getByLabel('Search')).toBeVisible();
+  await expect(projectsRunCard.getByLabel('Search')).toBeVisible();
+  const projectsRunRows = await projectsRunCard.locator('tbody tr:visible').count();
+  expect(projectsRunRows).toBeGreaterThan(0);
+  await budgetOwnedCard.getByLabel('Search').fill('zzz-no-such-owner');
+  await expect(page).toHaveURL(/division-budget-owned\.q=zzz-no-such-owner/);
+  await expect(budgetOwnedCard.getByText('No rows match the current filters.')).toBeVisible();
+  await expect(projectsRunCard.locator('tbody tr:visible')).toHaveCount(projectsRunRows);
+  await budgetOwnedCard.getByRole('button', { name: 'Clear filters' }).click();
+  await expect(page).not.toHaveURL(/division-budget-owned\.q/);
+
+  // ---- Budget versus actual has the programs table and, when reserves exist,
+  // the post-close reserves table; they filter independently.
+  await page.goto('/reports/budget-vs-actual');
+  const actualFilters = page.getByRole('group', { name: 'Table filters' });
+  await expect(actualFilters.first().getByLabel('Search')).toBeVisible();
+  const reserveTables = page.locator('.data-table-scroll');
+  const hasReserveTable = (await reserveTables.count()) > 1;
+  const reserveRowsBefore = hasReserveTable
+    ? await reserveTables.nth(1).locator('tbody tr:visible').count()
+    : 0;
+  await actualFilters.first().getByLabel('Search').fill('zzz-no-such-program');
+  await expect(page).toHaveURL(/report-budget-vs-actual\.q=zzz-no-such-program/);
+  await expect(page.getByText('No rows match the current filters.')).toBeVisible();
+  if (hasReserveTable) {
+    await expect(reserveTables.nth(1).locator('tbody tr:visible')).toHaveCount(reserveRowsBefore);
+  }
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await expect(page).not.toHaveURL(/report-budget-vs-actual\.q/);
+
   // ---- Report table: 25-row pagination, back/forward, sticky header, search,
   // whole-report totals and print showing every filtered row across pages.
   await page.goto('/reports/project-register');
@@ -321,16 +378,18 @@ test('filters, paginates, sticks and prints the shared data tables @t3', async (
   await expect(table.locator('tbody tr:visible')).toContainText('PRJ-2027-001');
   await expect(table.locator('tfoot')).toContainText('Whole report total — all rows');
 
-  // Clearing the search returns all rows; page 2 hides the first page on
-  // screen, while print reveals every matching row and repeats the header.
-  await reportSearch.fill('');
-  await expect(table.locator('tbody tr:visible')).toHaveCount(25);
+  // An active search that still spans two pages prints every matching row,
+  // while filtered-out rows stay hidden; screen page 2 shows only its tail.
+  await reportSearch.fill('PRJ-2027');
+  await expect(page).toHaveURL(/report-project-register\.q=PRJ-2027/);
+  await expect(pager).toContainText('Showing 1–25 of 26');
   await pager.getByRole('button', { name: '2', exact: true }).click();
-  const totalRows = await table.locator('tbody tr').count();
-  expect(totalRows).toBeGreaterThan(25);
+  await expect(page).toHaveURL(/report-project-register\.page=2/);
+  await expect(table.locator('tbody tr:visible')).toHaveCount(1);
   await page.emulateMedia({ media: 'print' });
   await expect(page.getByRole('group', { name: 'Table filters' })).toBeHidden();
-  await expect(table.locator('tbody tr:visible')).toHaveCount(totalRows);
+  await expect(table.locator('tbody tr:visible')).toHaveCount(26);
+  await expect(table.locator('tbody tr', { hasText: 'PC-SETTLE-PRJ-1' })).toBeHidden();
   const printHeader = await table
     .locator('thead th')
     .first()

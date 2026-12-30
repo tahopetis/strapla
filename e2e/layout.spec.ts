@@ -177,6 +177,41 @@ for (const { width, height } of DESKTOP_VIEWPORTS) {
       );
     });
 
+    test(`pins the data-table header inside its 70vh scroll box at ${width}x${height}`, async ({
+      page,
+    }) => {
+      await page.goto('/reports/project-register');
+      const shell = page.locator('.data-table-scroll').first();
+      await expect(shell).toBeVisible();
+      const box = await shell.boundingBox();
+      expect(box, 'the data-table scroll box has no bounding box').not.toBeNull();
+      expect(box!.height, 'the data-table scroll box exceeds 70vh').toBeLessThanOrEqual(
+        height * 0.7 + 2,
+      );
+
+      const scroll = await shell.evaluate((element) => ({
+        overflowY: getComputedStyle(element).overflowY,
+        scrollHeight: element.scrollHeight,
+        clientHeight: element.clientHeight,
+      }));
+      expect(scroll.overflowY).toBe('auto');
+      expect(scroll.scrollHeight, 'the report table should overflow the scroll box').toBeGreaterThan(
+        scroll.clientHeight,
+      );
+
+      const header = shell.locator('thead th').first();
+      const headerBefore = await header.boundingBox();
+      expect(headerBefore, 'the table header has no bounding box').not.toBeNull();
+      await shell.evaluate((element) => {
+        element.scrollTop = 200;
+      });
+      await expect
+        .poll(async () => Math.round((await header.boundingBox())!.y))
+        .toBeLessThanOrEqual(Math.round(headerBefore!.y) + 2);
+      const headerAfter = await header.boundingBox();
+      expect(Math.abs(headerAfter!.y - headerBefore!.y)).toBeLessThanOrEqual(2);
+    });
+
     // A narrow window may scroll a table — that is the safety net the table
     // shell documents. At 1440 and above the seven Rupiah columns have to fit,
     // and a header clipped mid-word is the failure this asserts against.

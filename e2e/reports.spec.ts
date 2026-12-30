@@ -690,11 +690,19 @@ test('filters each report by custom fields, stacks filters and clears them @t2',
   await page.getByRole('button', { name: 'Clear filters' }).click();
   await expect(page.locator('tbody tr:visible')).toHaveCount(1);
   await expect(page.locator('tbody tr', { hasText: 'Report filters probe 2028' })).toBeVisible();
+  // A custom-field filter change keeps the table's own URL state intact.
+  await registerFilters.getByLabel('Search').fill('Report filters probe');
+  await expect(page).toHaveURL(/report-project-register\.q=Report/);
   await applyFilter(page, 'Delivery note (renamed)', 'filter-delivery');
+  await expect(page).toHaveURL(/report-project-register\.q=Report/);
   await expect(page.locator('a[aria-label^="Remove filter"]')).toHaveCount(2);
   await expect(page.locator('tbody tr')).toHaveCount(1);
   await page.getByRole('link', { name: 'Clear all' }).click();
   await expect(page.locator('a[aria-label^="Remove filter"]')).toHaveCount(0);
+  await expect(page).toHaveURL(/report-project-register\.q=Report/);
+  await expect(page.locator('tbody tr:visible')).toHaveCount(1);
+  await expect(page.locator('tbody tr:visible')).toContainText('Report filters probe 2028');
+  await registerFilters.getByRole('button', { name: 'Clear', exact: true }).click();
   await expect(page.locator('tbody tr').filter({ hasText: 'PRJ-2027-001' })).toBeVisible();
 
   // The "no rows match" state is an empty table body plus the whole-report note.
