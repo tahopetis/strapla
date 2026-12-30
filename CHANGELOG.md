@@ -13,6 +13,26 @@ releases. `2026.12.0` is the baseline for this file; no 0.1.0 was ever released,
 kept for it. **0.6.0 was never released:** the 0.5.0 successor took the 0.7.0 number, and no 0.6.0
 build or tag was ever published.
 
+## [Unreleased]
+
+### Changed
+
+**Fluid full-width shell** (#172)
+
+- The application shell no longer caps at 1280px (1536px on wide displays): the header, body and root
+  loading skeleton fill the viewport minus the existing 16px gutter, while the sidebar keeps its
+  208px width. Dense tables, dashboards, forms and reports use the extra room; the Help guide keeps
+  its prose at a readable measure. The layout guard now asserts the shell fills 1366, 1440 and 1920
+  viewports.
+
+### Security
+
+**minimatch advisory cleared** (#172)
+
+- `minimatch` is overridden to 11.0.25 in `pnpm-workspace.yaml`, clearing CVE-2026-162207
+  (GHSA-p9q2-3w37-w9wr, medium — superlinear compile-time CPU DoS) from the lockfile; its transitive
+  `@isaacs/nonrecursive-glob-match` and `brace-expansion` move with it.
+
 ## [0.10.0] - 2026-12-29
 
 ### Added

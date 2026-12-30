@@ -23,6 +23,12 @@ const DESKTOP_VIEWPORTS = [
   { width: 1920, height: 1080 },
 ] as const;
 
+/** Tailwind `px-4` on both shell containers in `src/app/(app)/layout.tsx`. */
+const SHELL_GUTTER_PX = 16;
+
+/** Tailwind `max-w-4xl` on the Help guide wrapper in `src/app/(app)/help/page.tsx`. */
+const HELP_MEASURE_PX = 56 * 16;
+
 /**
  * The densest routes: a KPI dashboard, a summary page, a register table and a
  * detail page. Between them they carry every grid, table and card pattern the
@@ -131,6 +137,44 @@ for (const { width, height } of DESKTOP_VIEWPORTS) {
         );
         expect(overflow, `${route} overflows the viewport horizontally`).toBeLessThanOrEqual(0);
       }
+    });
+
+    test(`fills the viewport width at ${width}x${height}`, async ({ page }) => {
+      await page.goto('/dashboard');
+      const geometry = await page.evaluate(() => {
+        const viewportWidth = document.documentElement.clientWidth;
+        const shells = Array.from(document.querySelectorAll('.app-shell')).map((element) => {
+          const box = element.getBoundingClientRect();
+          return { left: box.left, right: box.right };
+        });
+        const main = document.querySelector('main')?.getBoundingClientRect();
+        return { viewportWidth, shells, mainRight: main ? main.right : null };
+      });
+
+      expect(geometry.shells.length, 'the shell is missing').toBeGreaterThanOrEqual(2);
+      for (const shell of geometry.shells) {
+        expect(shell.left, 'the shell leaves a left margin').toBeLessThanOrEqual(1);
+        expect(shell.right, 'the shell leaves a right margin').toBeGreaterThanOrEqual(
+          geometry.viewportWidth - 1,
+        );
+      }
+      expect(geometry.mainRight, 'the main column has no bounding box').not.toBeNull();
+      expect(
+        Math.abs((geometry.mainRight as number) - (geometry.viewportWidth - SHELL_GUTTER_PX)),
+        'the main column does not reach the 16px right gutter',
+      ).toBeLessThanOrEqual(1);
+    });
+
+    test(`keeps the help guide at a readable measure at ${width}x${height}`, async ({ page }) => {
+      await page.goto('/help');
+      const card = page
+        .locator('section')
+        .filter({ has: page.getByRole('heading', { name: 'First time here?', exact: true }) });
+      const box = await card.boundingBox();
+      expect(box, 'the help card has no bounding box').not.toBeNull();
+      expect(box!.width, 'the help prose stretches across the full shell').toBeLessThanOrEqual(
+        HELP_MEASURE_PX + 1,
+      );
     });
 
     // A narrow window may scroll a table — that is the safety net the table

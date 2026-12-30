@@ -6,16 +6,16 @@ allowBuilds:
 # already the newest release and still asks for unzipper ^0.10 and archiver 5:
 #   unzipper 0.10.14  CVE-2026-59972   high    (Zip Slip)
 #   glob 7.2.3        CVE-2026-144291  medium  (ignore-pattern bypass)
-# The versions are exact rather than ranges on purpose: the first patched
-# releases — glob 14.0.6 and minimatch 11.0.10, which glob 14.0.6 pulls in —
-# predate pnpm's release-age cutoff, while their newest patches were published
-# hours before this change and the gate refuses a lockfile entry that fresh.
+# The versions are exact rather than ranges on purpose: pnpm's built-in
+# release-age cutoff (1440 minutes) refuses lockfile entries published too
+# recently. glob 14.0.6 predates the cutoff. minimatch is pinned to 11.0.25,
+# the first release patched for CVE-2026-162207 (published 2026-12-25, past
+# the cutoff), rather than a newer 11.0.x still inside it.
 overrides:
   "uuid@<11.1.1": "^11.1.1"
-  "minimatch@^10.2.6": "11.0.10"
-  # glob 14.0.6 asks for ^11.0.5; without this it resolves to a release inside
-  # the cutoff and the frozen install refuses the lockfile.
-  "minimatch@^11.0.5": "11.0.10"
+  "minimatch@^10.2.6": "11.0.25"
+  # glob 14.0.6 asks for ^11.0.5; the same patched release covers both ranges.
+  "minimatch@^11.0.5": "11.0.25"
   "esbuild@<0.25.0": "^0.25.0"
   "unzipper@<0.12.4": "^0.12.5"
   "glob@<14.0.6": "14.0.6"
