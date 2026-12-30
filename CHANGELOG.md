@@ -25,6 +25,14 @@ build or tag was ever published.
   its prose at a readable measure. The layout guard now asserts the shell fills 1366, 1440 and 1920
   viewports.
 
+### Security
+
+**minimatch advisory cleared** (#172)
+
+- `minimatch` is overridden to 11.0.25 in `pnpm-workspace.yaml`, clearing CVE-2026-162207
+  (GHSA-p9q2-3w37-w9wr, medium — superlinear compile-time CPU DoS) from the lockfile; its transitive
+  `@isaacs/nonrecursive-glob-match` and `brace-expansion` move with it.
+
 ## [0.10.0] - 2026-12-29
 
 ### Added
