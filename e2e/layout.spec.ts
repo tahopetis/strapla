@@ -141,6 +141,7 @@ for (const { width, height } of DESKTOP_VIEWPORTS) {
 
     test(`fills the viewport width at ${width}x${height}`, async ({ page }) => {
       await page.goto('/dashboard');
+      await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible();
       const geometry = await page.evaluate(() => {
         const viewportWidth = document.documentElement.clientWidth;
         const shells = Array.from(document.querySelectorAll('.app-shell')).map((element) => {

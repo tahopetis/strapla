@@ -211,7 +211,7 @@ test('sweeps reports, administration and help routes @t3', async ({ page }) => {
   await expect(
     page.locator('tbody').getByText('e2e-owner@strapla.test', { exact: true }),
   ).toBeVisible();
-  await expect(page.getByText('this is you')).toBeVisible();
+  await expect(page.locator('tbody').getByText('this is you', { exact: true })).toBeVisible();
 
   await page.goto('/admin/audit');
   await expect(page.getByRole('heading', { name: 'Audit trail', exact: true })).toBeVisible();
@@ -270,6 +270,8 @@ test('filters, paginates, sticks and prints the shared data tables @t3', async (
   const recurringCard = page
     .locator('section')
     .filter({ has: page.getByRole('heading', { name: 'Recurring operations', exact: true }) });
+  await expect(programCard.getByLabel('Search')).toBeVisible();
+  await expect(recurringCard.getByLabel('Search')).toBeVisible();
   const recurringRowsBefore = await recurringCard.locator('tbody tr:visible').count();
   expect(recurringRowsBefore).toBeGreaterThan(0);
   await programCard.getByLabel('Search').fill('zzz-no-such-program-174');
