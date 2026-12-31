@@ -358,10 +358,11 @@ test('filters, paginates, sticks and prints the shared data tables @t3', async (
   expect(scrollBox?.maxHeight).not.toBe('none');
 
   // Page-size selector is URL state; choosing 10 shrinks the page, 25 clears it.
-  await pager.getByLabel('Rows per page').selectOption('10');
+  const sizeSelect = page.getByLabel('Rows per page');
+  await sizeSelect.selectOption('10');
   await expect(page).toHaveURL(/report-project-register\.size=10/);
   await expect(table.locator('tbody tr:visible')).toHaveCount(10);
-  await pager.getByLabel('Rows per page').selectOption('25');
+  await sizeSelect.selectOption('25');
   await expect(page).not.toHaveURL(/report-project-register\.size=/);
   await expect(table.locator('tbody tr:visible')).toHaveCount(25);
 
