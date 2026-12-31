@@ -366,14 +366,24 @@ test('filters, paginates, sticks and prints the shared data tables @t3', async (
   await expect(page).not.toHaveURL(/report-project-register\.size=/);
   await expect(table.locator('tbody tr:visible')).toHaveCount(25);
 
-  const firstPageFirstRow = await table.locator('tbody tr:visible').first().innerText();
+  const firstCode = table.locator('tbody tr:visible').first().locator('td').first().locator('p').first();
+  const firstPageFirstCode = await firstCode.innerText();
   await pager.getByRole('button', { name: '2', exact: true }).click();
   await expect(page).toHaveURL(/report-project-register\.page=2/);
-  const secondPageFirstRow = await table.locator('tbody tr:visible').first().innerText();
-  expect(secondPageFirstRow).not.toBe(firstPageFirstRow);
+  const secondPageFirstCode = await table
+    .locator('tbody tr:visible')
+    .first()
+    .locator('td')
+    .first()
+    .locator('p')
+    .first()
+    .innerText();
+  expect(secondPageFirstCode).not.toBe(firstPageFirstCode);
   await page.goBack();
   await expect(page).not.toHaveURL(/report-project-register\.page=2/);
-  await expect(table.locator('tbody tr:visible').first()).toHaveText(firstPageFirstRow);
+  await expect(
+    table.locator('tbody tr:visible').first().locator('td').first().locator('p').first(),
+  ).toHaveText(firstPageFirstCode);
 
   const stickyPosition = await table
     .locator('thead th')
