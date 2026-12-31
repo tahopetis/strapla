@@ -321,7 +321,7 @@ export function DataTable({
         aria-label="Pagination"
       >
         <p>
-          Showing {from}–{to} of {total}
+          Showing {from}–{to} of {filtered}
         </p>
         <div className="flex flex-wrap items-center gap-3">
           <label className="flex items-center gap-2 text-xs font-medium text-slate-600">
