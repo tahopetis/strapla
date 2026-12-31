@@ -315,7 +315,11 @@ export function DataTable({
   function renderPagination() {
     if (!showPagination) return null;
     return (
-      <div className="screen-only mt-3 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
+      <div
+        className="screen-only mt-3 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600"
+        role="group"
+        aria-label="Pagination"
+      >
         <p>
           Showing {from}–{to} of {total}
         </p>
@@ -338,7 +342,7 @@ export function DataTable({
               ))}
             </select>
           </label>
-          <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Pagination">
+          <div className="flex flex-wrap items-center gap-1">
             <button
               type="button"
               className={BUTTON_CLASS}

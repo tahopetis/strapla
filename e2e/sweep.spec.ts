@@ -431,16 +431,21 @@ test('filters, paginates, sticks and prints the shared data tables @t3', async (
   await expect(auditFilters).toBeVisible();
   await expect(page.locator('tbody tr').first()).toBeVisible();
   await expect(page.getByRole('group', { name: 'Pagination' })).toBeVisible();
-  const firstAuditRow = await page.locator('tbody tr').first().innerText();
+  const normalize = (value: string) => value.replace(/\s+/g, ' ').trim();
+  const firstAuditRow = normalize(await page.locator('tbody tr').first().innerText());
   await expect(
     page.getByRole('group', { name: 'Pagination' }).getByRole('button', { name: 'Prev' }),
   ).toBeDisabled();
   await page.getByRole('group', { name: 'Pagination' }).getByRole('button', { name: 'Next' }).click();
   await expect(page).toHaveURL(/audit\.page=2/);
-  await expect(page.locator('tbody tr').first()).not.toHaveText(firstAuditRow);
+  await expect
+    .poll(async () => normalize(await page.locator('tbody tr').first().innerText()))
+    .not.toBe(firstAuditRow);
   await page.goBack();
   await expect(page).not.toHaveURL(/audit\.page=2/);
-  await expect(page.locator('tbody tr').first()).toHaveText(firstAuditRow);
+  await expect
+    .poll(async () => normalize(await page.locator('tbody tr').first().innerText()))
+    .toBe(firstAuditRow);
 
   await auditFilters.getByLabel('Entity type').selectOption('user');
   await expect(page).toHaveURL(/audit\.entityType=user/);
