@@ -362,7 +362,9 @@ test('refuses to void a commitment with settlements and voids an unsettled one @
     refused.getByText('This commitment has settlements. Void the settling spend entries first.'),
   ).toBeVisible();
   await refused.getByRole('button', { name: 'Cancel' }).click();
-  await expect(page.getByText('VOID-PO-1', { exact: true })).toBeVisible();
+  await expect(
+    page.locator('tbody tr', { hasText: 'VOID-PO-1' }).getByText('VOID-PO-1', { exact: true }),
+  ).toBeVisible();
 
   // a commitment without settlements can be voided
   await recordCommitment(page, { amount: '5000000', date: '2028-03-02', reference: 'VOID-PO-2' });

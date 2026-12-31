@@ -449,7 +449,11 @@ test('settles an FY2028 commitment from FY2029 without moving either year @t2', 
   await expectSpendFlash(page, 'XYS-SP-1');
 
   // classified cross-year, and the primary/excluded portion does not reduce FY2029
-  await expect(page.getByText('cross-year settlement', { exact: true })).toBeVisible();
+  await expect(
+    page
+      .locator('tbody tr', { hasText: 'XYS-SP-1' })
+      .getByText('cross-year settlement', { exact: true }),
+  ).toBeVisible();
   await expect(
     page
       .locator('tbody tr', { hasText: 'XYS-SP-1' })
