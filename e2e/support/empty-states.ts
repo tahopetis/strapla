@@ -23,7 +23,7 @@ export async function assertEmptyStates(page: Page): Promise<void> {
     ['/reports', 'Reports', 'Exports and print views'],
     ['/admin', 'Administration', 'Signed in as'],
     ['/admin/members', 'Members', 'this is you'],
-    ['/admin/audit', 'Audit trail', 'Search and filter'],
+    ['/admin/audit', 'Audit trail', 'Entries'],
     // The migration seeds the Procurement method field, so the registry is not
     // empty on a fresh database; its presence is the page's genuine content.
     ['/admin/custom-fields', 'Custom fields', 'Procurement method'],

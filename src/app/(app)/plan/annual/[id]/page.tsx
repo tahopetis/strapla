@@ -19,6 +19,7 @@ import {
   TextField,
 } from '@/components/form';
 import { Modal, ModalCloseButton } from '@/components/modal';
+import { DataTable } from '@/components/data-table';
 import { CarryReceiptForm } from '@/components/plan/carry-receipt-form';
 import { AnnualPlanTabs } from '@/components/plan/annual-plan-tabs';
 import { RecurringOpsSection } from '@/components/plan/recurring-ops-section';
@@ -30,7 +31,6 @@ import {
   Flash,
   Money,
   PageHeader,
-  Table,
   Td,
   Th,
   primaryButtonClass,
@@ -491,7 +491,15 @@ function ProgramsSection({
           <EmptyState>No programs in this annual plan yet.</EmptyState>
         ) : (
           <>
-            <Table>
+            <DataTable
+              tableKey="annual-programs"
+              filterConfig={{
+                extra: [
+                  { key: 'si', label: 'Strategic initiative', attribute: 'data-filter-si' },
+                  { key: 'owner', label: 'Owner', attribute: 'data-filter-owner' },
+                ],
+              }}
+            >
               <thead>
                 <tr>
                   <Th>Program</Th>
@@ -524,7 +532,7 @@ function ProgramsSection({
                   />
                 ))}
               </tbody>
-            </Table>
+            </DataTable>
             <p className="text-xs text-slate-500">
               Allocations above the program budget are flagged, never blocked.
               Project allocations are managed on the project page.
@@ -566,7 +574,10 @@ function ProgramRegisterRow({
 
   return (
     <Fragment>
-      <tr>
+      <tr
+        data-filter-si={`${row.siCode} · ${row.siName}`}
+        data-filter-owner={ownerDisplayName(program.owner)}
+      >
         <Td>
           <p className="font-medium">
             {program.code} · {program.name}

@@ -46,14 +46,37 @@ label markup inside a form grid. `e2e/layout.spec.ts` checks the Add initiative 
 
 ## Tables
 
-Use `Table`, `Th` and `Td` from `src/components/ui.tsx`. They carry the house header treatment and the
-horizontal-scroll safety net.
+Every data-list table uses `DataTable` from `src/components/data-table.tsx`; the shared-component
+tables use the `Th`/`Td` cell primitives from `src/components/ui.tsx`, and migrated hand-rolled
+tables keep their existing cell markup. `DataTable` supplies one shell: the filter bar above, the
+sticky-header scroll box around the table, and the pagination bar below. The only plain `<table>`
+elements left are the transient preview tables inside forms and the import wizard.
 
 - `th` may wrap. A header cut mid-word is a defect, not a density decision.
 - Money cells stay `whitespace-nowrap`; a number is never broken across lines.
-- The wrapper scrolls only when the columns genuinely cannot fit. That is a safety net for a narrow
-  window, not the normal state of a desktop table.
-- A seven-column money table does not go in a half-width card. If it needs the width, give it a row.
+- The scroll box is `max-height: 70vh` with `overflow: auto`; the header row is sticky at its top with
+  an opaque background. Its horizontal scroll remains the safety net for a genuinely narrow window.
+  Tables shorter than the box do not scroll.
+- **Filters**: the bar has a quick search over visible row text and auto-derived single-select
+  dropdowns from short categorical columns with at most 20 distinct values (money, date, long
+  free-text and action columns are excluded; per-table overrides remove/add/rename filters). Filters
+  and search combine with AND, apply immediately, reset to page 1 and have a Clear action; an empty
+  result shows a Clear action. State is in the URL, namespaced per table:
+  `<tableKey>.q`, `<tableKey>.<filter>`, `<tableKey>.page`, `<tableKey>.size`.
+- **Pagination**: 25 rows by default, with a 10/25/50/100 selector, First / Prev / numbered pages /
+  Next / Last and a "Showing X–Y of Z" summary; hidden when the table fits on one page. Filtering and
+  paging are client-side over the server-rendered rows except the audit trail, which pages in the
+  database (true count, offset/limit, immediate server-side filters, with the search box debounced)
+  and removes its old 200-row cap.
+- **Cards and width**: a seven-column money table does not go in a half-width card. If it needs the
+  width, give it a row.
+- **Reports**: `CustomFieldFilterForm` stays above the report and both filter layers combine;
+  changing a custom-field filter preserves the table's own URL state. Whole
+  report totals stay in the aligned `tfoot`, labelled **Whole report total — all rows** on every
+  page; the existing note explains that totals and exports always cover the whole report. Export
+  ignores screen filters and pagination. Print prints every row matching the active screen filters
+  across all pages, repeats the `<thead>` on every page, prints `tfoot` once at the end, and omits
+  the screen-only filter and pagination bars.
 
 ## Cards and stat grids
 

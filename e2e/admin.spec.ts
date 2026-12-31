@@ -164,36 +164,33 @@ test('filters the audit trail and exports the reason of a just-made change @t2',
   await targetDialog.getByRole('button', { name: 'Deactivate member' }).click();
   await expect(page.getByRole('status')).toContainText(`Member ${target.name} deactivated.`);
 
-  // q searches actor, entity, action and reason.
+  // q searches actor, entity, action and reason (debounced server-side).
   await page.goto('/admin/audit');
-  await page.locator('input[name="q"]').fill('Audit trail probe');
-  await page.getByRole('button', { name: 'Filter' }).click();
-  await expect(page).toHaveURL(/[?&]q=Audit/);
+  const filterBar = page.getByRole('group', { name: 'Table filters' });
+  await filterBar.getByLabel('Search').fill('Audit trail probe');
+  await expect(page).toHaveURL(/audit\.q=Audit/);
   await expect(page.locator('tbody tr', { hasText: reason })).toBeVisible();
 
   // entityType narrows to user entries; custom-field entries disappear.
   await page.goto('/admin/audit');
-  await page.locator('select[name="entityType"]').selectOption('user');
-  await page.getByRole('button', { name: 'Filter' }).click();
-  await expect(page).toHaveURL(/entityType=user/);
+  await filterBar.getByLabel('Entity type').selectOption('user');
+  await expect(page).toHaveURL(/audit\.entityType=user/);
   await expect(page.locator('tbody tr', { hasText: reason })).toBeVisible();
   await expect(page.locator('tbody').getByText('Custom field', { exact: true })).toHaveCount(0);
 
   // action narrows to the deactivation token.
   await page.goto('/admin/audit');
-  await page.locator('select[name="action"]').selectOption('member_deactivate');
-  await page.getByRole('button', { name: 'Filter' }).click();
-  await expect(page).toHaveURL(/action=member_deactivate/);
+  await filterBar.getByLabel('Action').selectOption('member_deactivate');
+  await expect(page).toHaveURL(/audit\.action=member_deactivate/);
   await expect(page.locator('tbody tr', { hasText: reason })).toBeVisible();
   await expect(page.locator('tbody').getByText('member_create', { exact: true })).toHaveCount(0);
 
   // actor narrows by the administrator who made the change.
   await page.goto('/admin/audit');
-  await page
-    .locator('select[name="actor"]')
+  await filterBar
+    .getByLabel('Actor')
     .selectOption({ label: 'Portfolio Owner (e2e-owner@strapla.test)' });
-  await page.getByRole('button', { name: 'Filter' }).click();
-  await expect(page).toHaveURL(/actor=/);
+  await expect(page).toHaveURL(/audit\.actor=/);
   await expect(page.locator('tbody tr', { hasText: reason })).toBeVisible();
 
   // Before/after disclosure keeps the snapshot of the member that changed.

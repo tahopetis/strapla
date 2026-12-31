@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { DEFAULT_INSTANCE_SETTINGS } from '@/domain/instance-settings';
 import { Card } from '@/components/ui';
 import { auditActionLabel } from '@/domain/audit-labels';
+import { DataTable } from '@/components/data-table';
 
 export interface HistoryEntry {
   entry: {
@@ -55,8 +56,7 @@ export function EntityHistory({
       {entries.length === 0 ? (
         <p className="text-sm text-slate-600">No changes recorded yet.</p>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-slate-200 text-sm">
+        <DataTable tableKey="entity-history">
             <thead>
               <tr className="text-left text-xs uppercase tracking-wide text-slate-500">
                 <th className="py-2 pr-4">When</th>
@@ -100,8 +100,7 @@ export function EntityHistory({
                 </tr>
               ))}
             </tbody>
-          </table>
-        </div>
+        </DataTable>
       )}
     </Card>
   );

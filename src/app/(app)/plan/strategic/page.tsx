@@ -24,11 +24,11 @@ import {
   Flash,
   Money,
   PageHeader,
-  Table,
   Td,
   Th,
   primaryButtonClass,
 } from '@/components/ui';
+import { DataTable } from '@/components/data-table';
 import type { StrategicPlan } from '@/db/schema';
 import { getInstanceSettings } from '@/server/settings/instance';
 import { latestPlanEndYear } from '@/domain/plan';
@@ -357,7 +357,7 @@ function InitiativesSection({
         </EmptyState>
       ) : (
         <>
-          <Table>
+          <DataTable tableKey="strategic-initiatives">
             <thead>
               <tr>
                 <Th>Initiative</Th>
@@ -386,7 +386,7 @@ function InitiativesSection({
                 />
               ))}
             </tbody>
-          </Table>
+          </DataTable>
           {missingSplit ? (
             <p className="mt-4 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
               {editable

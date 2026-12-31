@@ -15,7 +15,8 @@ import {
   TextField,
 } from '@/components/form';
 import { Modal, ModalCloseButton } from '@/components/modal';
-import { Badge, Card, EmptyState, Money, Table, Td, Th, primaryButtonClass } from '@/components/ui';
+import { DataTable } from '@/components/data-table';
+import { Badge, Card, EmptyState, Money, Td, Th, primaryButtonClass } from '@/components/ui';
 import { CORRECTION_BANNER, CORRECTED_AFTER_CLOSE_LABEL } from '@/domain/corrections';
 import type { CustomFieldDefinition, CustomFieldValues } from '@/domain/custom-fields';
 import { spendCategoryOptionsForEdit } from '@/domain/spend-categories';
@@ -83,7 +84,7 @@ export function RecurringOpsSection({
       {detail.recurringOps.length === 0 ? (
         <EmptyState>No recurring ops items in this annual plan yet.</EmptyState>
       ) : (
-        <Table>
+        <DataTable tableKey="recurring-ops">
           <thead>
             <tr>
               <Th>Item</Th>
@@ -112,7 +113,7 @@ export function RecurringOpsSection({
               />
             ))}
           </tbody>
-        </Table>
+        </DataTable>
       )}
     </Card>
   );

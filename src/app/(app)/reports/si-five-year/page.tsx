@@ -15,6 +15,7 @@ import {
 } from '@/server/plan/report-custom-fields';
 import { getSiFiveYearReport } from '@/server/plan/report-queries';
 import { CorrectionBadge, CorrectionNote } from '../correction-marker';
+import { DataTable } from '@/components/data-table';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'SI five-year view' };
@@ -111,8 +112,7 @@ export default async function SiFiveYearPage({
         title="Strategic initiatives"
         description="Envelope, consumption and headroom per component across the five-year horizon."
       >
-        <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-slate-200 text-xs">
+        <DataTable tableKey="report-si-five-year" tableClassName="min-w-full divide-y divide-slate-200 text-xs">
             <thead>
               <tr>
                 <th className={th}>Initiative</th>
@@ -193,7 +193,7 @@ export default async function SiFiveYearPage({
             </tbody>
             <tfoot className="border-t-2 border-slate-300 font-medium">
               <tr>
-                <td className="py-3 pr-4">Portfolio total</td>
+                <td className="py-3 pr-4">Whole report total — all rows</td>
                 {components.map(([key, value]) => (
                   <Fragment key={key}>
                     <td className="py-3 pr-3 whitespace-nowrap">
@@ -236,8 +236,7 @@ export default async function SiFiveYearPage({
                 ))}
               </tr>
             </tfoot>
-          </table>
-        </div>
+        </DataTable>
         {filters.length > 0 ? (
           <p className="mt-3 text-xs text-slate-500">
             Totals cover the whole report, not only the filtered rows.

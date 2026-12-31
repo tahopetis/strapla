@@ -15,6 +15,7 @@ import {
   listInitiativeEnvelopeRows,
 } from '@/server/plan/queries';
 import { getInstanceSettings } from '@/server/settings/instance';
+import { DataTable } from '@/components/data-table';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Archived strategic plan' };
@@ -108,8 +109,10 @@ export default async function ArchivedStrategicPlanPage({
           {rows.length === 0 ? (
             <EmptyState>No strategic initiatives in this plan.</EmptyState>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-slate-200 text-sm">
+            <DataTable
+              tableKey="strategic-initiative-detail"
+              filterConfig={{ exclude: ['Component'] }}
+            >
                 <thead>
                   <tr className="text-left text-xs uppercase tracking-wide text-slate-500">
                     <th className="py-2 pr-4">Initiative</th>
@@ -173,8 +176,7 @@ export default async function ArchivedStrategicPlanPage({
                     </tr>
                   </tbody>
                 ))}
-              </table>
-            </div>
+            </DataTable>
           )}
         </Card>
 

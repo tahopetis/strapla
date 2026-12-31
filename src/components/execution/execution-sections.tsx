@@ -30,6 +30,7 @@ import {
   voidSpendAction,
 } from '@/server/plan/execution-actions';
 import { SettlementInput } from './settlement-input';
+import { DataTable } from '@/components/data-table';
 
 const summaryClass = 'cursor-pointer text-sm font-medium text-slate-700';
 
@@ -344,8 +345,7 @@ export function CommitmentsSection({
         <EmptyState>No commitments recorded yet.</EmptyState>
       ) : (
         <Card title="Commitment entries">
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200 text-sm">
+          <DataTable tableKey="commitment-entries">
               <thead>
                 <tr className="text-left text-xs uppercase tracking-wide text-slate-500">
                   <th className="py-2 pr-4">Component</th>
@@ -445,8 +445,7 @@ export function CommitmentsSection({
                   </Fragment>
                 ))}
               </tbody>
-            </table>
-          </div>
+          </DataTable>
         </Card>
       )}
     </div>
@@ -615,8 +614,7 @@ export function SpendSection({
         <EmptyState>No spend entries recorded yet.</EmptyState>
       ) : (
         <Card title="Spend entries">
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200 text-sm">
+          <DataTable tableKey="spend-entries">
               <thead>
                 <tr className="text-left text-xs uppercase tracking-wide text-slate-500">
                   <th className="py-2 pr-4">Date</th>
@@ -828,8 +826,7 @@ export function SpendSection({
                   </Fragment>
                 ))}
               </tbody>
-            </table>
-          </div>
+          </DataTable>
         </Card>
       )}
     </div>

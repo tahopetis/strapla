@@ -101,19 +101,11 @@ export function EmptyState({ children }: { children: ReactNode }) {
 }
 
 /**
- * The plan and report tables share one shell: a horizontally scrollable wrapper
- * (a safety net on a narrow window) around a full-width table. Header cells use
- * the uppercase label treatment; body cells carry the standard padding so a row
- * only has to add what is specific to it (`whitespace-nowrap`, a right alignment).
+ * Header and body cell primitives for the shared data-table shell in
+ * `src/components/data-table.tsx`. Header cells use the uppercase label
+ * treatment; body cells carry the standard padding so a row only has to add
+ * what is specific to it (`whitespace-nowrap`, a right alignment).
  */
-export function Table({ children, className }: { children: ReactNode; className?: string }) {
-  return (
-    <div className="overflow-x-auto">
-      <table className={`min-w-full divide-y divide-slate-200 text-sm ${className ?? ''}`}>{children}</table>
-    </div>
-  );
-}
-
 export function Th({ children, className }: { children?: ReactNode; className?: string }) {
   return (
     <th

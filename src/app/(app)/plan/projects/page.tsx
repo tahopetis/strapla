@@ -19,11 +19,11 @@ import {
   Flash,
   Money,
   PageHeader,
-  Table,
   Td,
   Th,
   primaryButtonClass,
 } from '@/components/ui';
+import { DataTable } from '@/components/data-table';
 import type { ProjectListRow } from '@/server/plan/project-queries';
 import { listAnnualPlans } from '@/server/plan/annual-queries';
 import { listCustomFieldDefinitions } from '@/server/custom-fields/data';
@@ -189,7 +189,17 @@ export default async function ProjectsPage({
         {rows.length === 0 ? (
           <EmptyState>No projects yet.</EmptyState>
         ) : (
-          <Table>
+          <DataTable
+            tableKey="projects"
+            filterConfig={{
+              exclude: ['Program / SI', 'Flags'],
+              extra: [
+                { key: 'program', label: 'Program', attribute: 'data-filter-program' },
+                { key: 'si', label: 'Strategic initiative', attribute: 'data-filter-si' },
+                { key: 'flags', label: 'Flags', attribute: 'data-filter-flags' },
+              ],
+            }}
+          >
             <thead>
               <tr>
                 <Th>Project</Th>
@@ -207,7 +217,7 @@ export default async function ProjectsPage({
                 <ProjectRow key={row.project.id} row={row} />
               ))}
             </tbody>
-          </Table>
+          </DataTable>
         )}
       </Card>
     </div>
@@ -216,8 +226,18 @@ export default async function ProjectsPage({
 
 function ProjectRow({ row }: { row: ProjectListRow }) {
   const { project, flags } = row;
+  const flagLabels = [
+    project.status === 'cancelled' ? 'cancelled' : null,
+    flags.overApprovedBudget ? 'over approved' : null,
+    flags.overSubmittedPrice ? 'above submitted' : null,
+    project.status === 'active' && !flags.overApprovedBudget && !flags.overSubmittedPrice ? 'ok' : null,
+  ].filter((label): label is string => label !== null);
   return (
-    <tr>
+    <tr
+      data-filter-program={row.programCode}
+      data-filter-si={`${row.siCode} · ${row.siName}`}
+      data-filter-flags={flagLabels.join(' · ')}
+    >
       <Td>
         <p className="font-medium">{project.code}</p>
         <p className="text-slate-600">{project.name}</p>

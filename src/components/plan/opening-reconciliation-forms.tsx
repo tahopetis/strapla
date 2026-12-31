@@ -1,7 +1,8 @@
 'use client';
 
+import { DataTable } from '@/components/data-table';
 import { Form, HiddenField, SubmitButton, TextField, useFieldState } from '@/components/form';
-import { Money, Table, Td, Th } from '@/components/ui';
+import { Money, Td, Th } from '@/components/ui';
 import {
   saveOpeningReconciliationAction,
   signOffOpeningBalancesAction,
@@ -36,7 +37,7 @@ export function OpeningReconciliationForms({
     <div className="mt-5 space-y-5">
       <Form action={saveOpeningReconciliationAction} className="space-y-4">
         <HiddenField name="planId" value={planId} />
-        <Table>
+        <DataTable tableKey="reconciliation-controls" filterConfig={{ auto: false }}>
           <thead>
             <tr>
               <Th>Control total</Th>
@@ -49,7 +50,7 @@ export function OpeningReconciliationForms({
               <ControlTotalRow key={field.name} field={field} initialValue={initialValues?.[field.name]} />
             ))}
           </tbody>
-        </Table>
+        </DataTable>
         <TextField
           label="Reason for change"
           name="reason"

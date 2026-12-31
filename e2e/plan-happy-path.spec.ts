@@ -298,7 +298,7 @@ test('builds and reconciles the FY2027 plan end to end @t1', async ({ page }) =>
   await projectForm.locator('input[name="startFiscalYear"]').fill('2027');
   await projectForm.getByRole('button', { name: 'Create project' }).click();
   await expect(page.getByText(/Project PRJ-2027-001 created\./)).toBeVisible();
-  await expect(page.getByText('PRJ-2027-001').first()).toBeVisible();
+  await expect(page.locator('tbody').getByText('PRJ-2027-001').first()).toBeVisible();
 
   // ijin prinsip with the BR-9 over-approved flag
   await Promise.all([
@@ -367,7 +367,9 @@ test('builds and reconciles the FY2027 plan end to end @t1', async ({ page }) =>
   await spendForm.locator('input[name^="settle_"]').first().fill('60000000');
   await page.getByRole('button', { name: 'Record spend' }).click();
   await expect(page.getByText(/Spend entry INV-2027-0001 recorded\./)).toBeVisible();
-  await expect(page.getByText('partially settled')).toBeVisible();
+  await expect(
+    page.locator('tbody tr', { hasText: 'PO-2027-001' }).getByText('partially settled'),
+  ).toBeVisible();
   endTiming('spend-entry', spendEntryStartedAt);
 
   // ---------------------------- program register reflects the allocation
@@ -482,8 +484,8 @@ test('builds and reconciles the FY2027 plan end to end @t1', async ({ page }) =>
   await expect(page.getByText('Initiatives — envelope reconciliation')).toBeVisible();
   await expect(page.getByText('Annual programs — carry-in')).toBeVisible();
   await expect(page.getByText('Control totals and sign-off')).toBeVisible();
-  await expect(page.getByText('PRG-2027-001').first()).toBeVisible();
-  await expect(page.getByText('PRJ-2027-001').first()).toBeVisible();
+  await expect(page.locator('tbody').getByText('PRG-2027-001').first()).toBeVisible();
+  await expect(page.locator('tbody').getByText('PRJ-2027-001').first()).toBeVisible();
   // The SI-01 prior consumed figure is split per component (capex 600M, opex 150M).
   await expect(page.getByText('Rp 600.000.000').first()).toBeVisible();
   endTiming('reconciliation', reconciliationStartedAt);
@@ -739,7 +741,7 @@ test('builds and reconciles the FY2027 plan end to end @t1', async ({ page }) =>
 
   // A control total may differ from the in-app records: the difference is shown
   // and the sign-off records the reason instead of blocking the save.
-  await expect(page.getByText('difference', { exact: true }).first()).toBeVisible();
+  await expect(page.locator('tbody').getByText('difference', { exact: true }).first()).toBeVisible();
 
   const signOffForm = page
     .locator('form')
@@ -797,7 +799,7 @@ test('builds and reconciles the FY2027 plan end to end @t1', async ({ page }) =>
   await page.locator('select[name="cf"]').selectOption({ label: 'Delivery note' });
   await page.locator('input[name="cv"]').fill('phased');
   await page.getByRole('button', { name: 'Apply filter' }).click();
-  await expect(page.getByText('PRJ-2027-001').first()).toBeVisible();
+  await expect(page.locator('tbody').getByText('PRJ-2027-001').first()).toBeVisible();
   await expect(
     page.getByText('Totals cover the whole report, not only the filtered rows.'),
   ).toBeVisible();
@@ -807,21 +809,21 @@ test('builds and reconciles the FY2027 plan end to end @t1', async ({ page }) =>
   await page.locator('input[name="cv"]').fill('open');
   await page.getByRole('button', { name: 'Apply filter' }).click();
   await expect(page.locator('a[aria-label^="Remove filter"]')).toHaveCount(2);
-  await expect(page.getByText('PRJ-2027-001').first()).toBeVisible();
+  await expect(page.locator('tbody').getByText('PRJ-2027-001').first()).toBeVisible();
   // the imported project matches the procurement filter but not the delivery one
-  await expect(page.getByText('Imported project 01')).toHaveCount(0);
+  await expect(page.locator('tbody').getByText('Imported project 01')).toHaveCount(0);
   // the URL carries both pairs, so a reload rebuilds the same AND view
   await page.reload();
-  await expect(page.getByText('PRJ-2027-001').first()).toBeVisible();
-  await expect(page.getByText('Imported project 01')).toHaveCount(0);
+  await expect(page.locator('tbody').getByText('PRJ-2027-001').first()).toBeVisible();
+  await expect(page.locator('tbody').getByText('Imported project 01')).toHaveCount(0);
   // removing one filter widens the rows without losing the other filter
   await page.locator('a[aria-label^="Remove filter"]').first().click();
   await expect(page.locator('a[aria-label^="Remove filter"]')).toHaveCount(1);
-  await expect(page.getByText('Imported project 01').first()).toBeVisible();
+  await expect(page.locator('tbody').getByText('Imported project 01').first()).toBeVisible();
   // clear all drops the remaining filter and restores every row
   await page.getByRole('link', { name: 'Clear all' }).click();
   await expect(page.locator('a[aria-label^="Remove filter"]')).toHaveCount(0);
-  await expect(page.getByText('Imported project 01').first()).toBeVisible();
+  await expect(page.locator('tbody').getByText('Imported project 01').first()).toBeVisible();
   await page.locator('select[name="cf"]').selectOption({ label: 'Delivery note' });
   await page.locator('input[name="cv"]').fill('no such value');
   await page.getByRole('button', { name: 'Apply filter' }).click();
@@ -1130,7 +1132,7 @@ test('builds and reconciles the FY2027 plan end to end @t1', async ({ page }) =>
   await commitmentEditForm.locator('textarea[name="reason"]').fill('Record the commitment note.');
   await commitmentEditForm.getByRole('button', { name: 'Save commitment' }).click();
   await expect(page.getByText(/Commitment PO-2027-001 updated\./)).toBeVisible();
-  await expect(commitmentEntries.getByText('Covers the first milestone.')).toBeVisible();
+  await expect(commitmentEntries.locator('tbody').getByText('Covers the first milestone.')).toBeVisible();
   await page.goto('/admin/audit?entityType=commitment_entry');
   const commitmentAuditRow = page
     .locator('tbody tr')
@@ -1160,7 +1162,7 @@ test('builds and reconciles the FY2027 plan end to end @t1', async ({ page }) =>
   await spendEditForm.locator('textarea[name="reason"]').fill('Record the spend note.');
   await spendEditForm.getByRole('button', { name: 'Save spend' }).click();
   await expect(page.getByText(/Spend entry INV-2027-0001 updated\./)).toBeVisible();
-  await expect(spendEntries.getByText('Invoice settled against the PO.')).toBeVisible();
+  await expect(spendEntries.locator('tbody').getByText('Invoice settled against the PO.')).toBeVisible();
   await page.goto('/admin/audit?entityType=spend_entry');
   const spendAuditRow = page.locator('tbody tr').filter({ hasText: 'Record the spend note.' });
   await spendAuditRow.getByText('Show values').click();
@@ -1172,13 +1174,13 @@ test('builds and reconciles the FY2027 plan end to end @t1', async ({ page }) =>
 
   await page.goto('/reports/si-five-year');
   await expect(page.getByRole('heading', { name: 'SI five-year view' })).toBeVisible();
-  await expect(page.getByText('Portfolio total')).toBeVisible();
+  await expect(page.getByText('Whole report total — all rows')).toBeVisible();
 
   await page.goto('/reports/annual-plan');
   await expect(page.getByRole('heading', { name: 'Annual plan by SI and program' })).toBeVisible();
 
   await page.goto('/reports/project-register');
-  await expect(page.getByText('PRJ-2027-001').first()).toBeVisible();
+  await expect(page.locator('tbody').getByText('PRJ-2027-001').first()).toBeVisible();
 
   await page.goto('/reports/budget-vs-actual');
   await expect(page.getByRole('heading', { name: 'Budget versus actual' })).toBeVisible();
@@ -1233,7 +1235,7 @@ test('builds and reconciles the FY2027 plan end to end @t1', async ({ page }) =>
   await createMember.locator('input[name="password"]').fill('another strong password');
   await page.getByRole('button', { name: 'Create member' }).click();
   await expect(page.getByText(/Member Second Admin created\./)).toBeVisible();
-  await expect(page.getByText('second-admin@strapla.test')).toBeVisible();
+  await expect(page.locator('tbody').getByText('second-admin@strapla.test')).toBeVisible();
 
   const memberRow = page.locator('tbody tr', { hasText: 'second-admin@strapla.test' });
   await memberRow.locator('summary', { hasText: 'Manage' }).click();
@@ -1403,7 +1405,9 @@ test('builds and reconciles the FY2027 plan end to end @t1', async ({ page }) =>
   await expect(
     receiptsCard.locator('tbody tr').filter({ hasText: 'PRG-2027-001' }).first(),
   ).toContainText('Rp 100.000.000');
-  await expect(receiptsCard.getByText(/E2E-CLOSE-FY2027/).first()).toBeVisible();
+  await expect(
+    receiptsCard.locator('tbody').getByText(/E2E-CLOSE-FY2027/).first(),
+  ).toBeVisible();
 
   // carry-in landed on the FY2028 continuation program and the thread is visible
   await page.goto('/plan/annual');
@@ -1434,7 +1438,7 @@ test('builds and reconciles the FY2027 plan end to end @t1', async ({ page }) =>
   const capexMoneyLine = page.locator('tbody tr').filter({ hasText: 'Capex' }).first();
   await expect(capexMoneyLine).toContainText('Rp 100.000.000');
   await expect(page.getByText('Carry-in receipts (ledger)')).toBeVisible();
-  await expect(page.getByText('E2E-CLOSE-FY2027').first()).toBeVisible();
+  await expect(page.locator('tbody').getByText('E2E-CLOSE-FY2027').first()).toBeVisible();
   // #173: the carry-in receipt link lands on the Overview tab's anchor.
   const carryReceiptLink = page.getByRole('link', { name: /^1 receipt$/ }).first();
   await expect(carryReceiptLink).toHaveAttribute(
@@ -1458,7 +1462,7 @@ test('builds and reconciles the FY2027 plan end to end @t1', async ({ page }) =>
 
   // ------------------------------------------------------ plan is persisted
   await page.goto('/plan/strategic');
-  await expect(page.getByText('SI-01 · Digital Workplace')).toBeVisible();
+  await expect(page.locator('tbody').getByText('SI-01 · Digital Workplace')).toBeVisible();
 
   // The t2 and t3 projects reuse this signed-in state instead of replaying setup.
   await page.context().storageState({ path: 'e2e/.auth/admin.json' });

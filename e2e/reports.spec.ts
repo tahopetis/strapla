@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type APIResponse, type Page } from '@playwright/test';
 import ExcelJS from 'exceljs';
 import type { CellValue } from 'exceljs';
-import { openDialog, openRowDialog, rowByText } from './support/dialogs';
+import { openDialog, openRowDialog, rowByText, searchTable } from './support/dialogs';
 import { rp } from './support/money';
 import { createProject } from './support/projects';
 import { openAnnualPlanTab } from './support/plan-views';
@@ -136,7 +136,7 @@ test('renders all five reports with the live portfolio figures @t2', async ({ pa
   await expect(initiativeRow).toContainText(rp(1_000_000_000));
   await expect(initiativeRow).toContainText(rp(600_000_000));
   await expect(initiativeRow).toContainText(rp(150_000_000));
-  await expect(page.locator('tfoot').getByText('Portfolio total')).toBeVisible();
+  await expect(page.locator('tfoot').getByText('Whole report total — all rows')).toBeVisible();
 
   // ------------------------------- Annual plan by SI and program
   await page.goto('/reports/annual-plan');
@@ -599,6 +599,7 @@ test('adds the custom fields and values that the report filters match @t2', asyn
 
   // The values are persisted on the record the report filter will read: the
   // project page's edit disclosure carries the same custom-field inputs.
+  await searchTable(page, 'Report filters probe 2028');
   await Promise.all([
     page.waitForURL(/\/plan\/projects\/[0-9a-f-]+$/),
     page
@@ -681,11 +682,27 @@ test('filters each report by custom fields, stacks filters and clears them @t2',
   await expect(page.locator('a[aria-label^="Remove filter"]')).toHaveCount(1);
   await expect(page.locator('tbody tr')).toHaveCount(1);
   await expect(page.locator('tbody tr', { hasText: 'Report filters probe 2028' })).toBeVisible();
+  // The shared table filter bar narrows on top of the custom-field filter.
+  const registerFilters = page.getByRole('group', { name: 'Table filters' });
+  await registerFilters.getByLabel('Search').fill('zzz-no-such-project-174');
+  await expect(page.locator('tbody tr:visible')).toHaveCount(0);
+  await expect(page.getByText('No rows match the current filters.')).toBeVisible();
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await expect(page.locator('tbody tr:visible')).toHaveCount(1);
+  await expect(page.locator('tbody tr', { hasText: 'Report filters probe 2028' })).toBeVisible();
+  // A custom-field filter change keeps the table's own URL state intact.
+  await registerFilters.getByLabel('Search').fill('Report filters probe');
+  await expect(page).toHaveURL(/report-project-register\.q=Report/);
   await applyFilter(page, 'Delivery note (renamed)', 'filter-delivery');
+  await expect(page).toHaveURL(/report-project-register\.q=Report/);
   await expect(page.locator('a[aria-label^="Remove filter"]')).toHaveCount(2);
   await expect(page.locator('tbody tr')).toHaveCount(1);
   await page.getByRole('link', { name: 'Clear all' }).click();
   await expect(page.locator('a[aria-label^="Remove filter"]')).toHaveCount(0);
+  await expect(page).toHaveURL(/report-project-register\.q=Report/);
+  await expect(page.locator('tbody tr:visible')).toHaveCount(1);
+  await expect(page.locator('tbody tr:visible')).toContainText('Report filters probe 2028');
+  await registerFilters.getByRole('button', { name: 'Clear', exact: true }).click();
   await expect(page.locator('tbody tr').filter({ hasText: 'PRJ-2027-001' })).toBeVisible();
 
   // The "no rows match" state is an empty table body plus the whole-report note.

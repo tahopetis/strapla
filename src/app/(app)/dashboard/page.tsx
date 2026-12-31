@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { and, eq, isNull, sql } from 'drizzle-orm';
-import { AnnualPlanBadge, Badge, Card, Money, PageHeader, Stat, StatusBadge, Table, Td, Th } from '@/components/ui';
+import { DataTable } from '@/components/data-table';
+import { AnnualPlanBadge, Badge, Card, Money, PageHeader, Stat, StatusBadge, Td, Th } from '@/components/ui';
 import { getDb } from '@/db/client';
 import {
   annualPlans,
@@ -291,7 +292,7 @@ export default async function DashboardPage() {
         title="Plan versus execution"
         description="Effective budget plus carry-in, per component; remaining excludes open commitments, which are not carry-over."
       >
-        <Table>
+        <DataTable tableKey="dashboard-execution">
           <thead>
             <tr>
               <Th>Component</Th>
@@ -328,7 +329,7 @@ export default async function DashboardPage() {
               </tr>
             ))}
           </tbody>
-        </Table>
+        </DataTable>
         <p className="mt-3 text-xs text-slate-500">
           Effective budget is the initial budget plus posted revisions; available adds carry-in and
           allocated includes allocation carry-in. Cross-year settlement portions{' '}

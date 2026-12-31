@@ -31,8 +31,69 @@ dialog:modal {
   margin-inline: auto;
 }
 
+/*
+ * Shared data-table shell (#174). The scroll box pins the header row while the
+ * table scrolls in either direction; tables shorter than the box do not scroll.
+ * Filtered rows stay in the DOM for the screen; off-page rows are only hidden
+ * on screen so printing can show every matching row across all pages.
+ */
+.data-table-scroll {
+  max-height: 70vh;
+  overflow: auto;
+}
+
+.data-table-scroll thead th {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background-color: #ffffff;
+  box-shadow: inset 0 -1px 0 #e2e8f0;
+}
+
+.data-table-row-filtered {
+  display: none;
+}
+
+.data-table-row-page-off {
+  display: none;
+}
+
 /* Print-friendly report views: hide application chrome, keep tables intact. */
 @media print {
+  .data-table-scroll {
+    max-height: none;
+    overflow: visible;
+  }
+
+  .data-table-scroll thead {
+    display: table-header-group;
+  }
+
+  .data-table-scroll thead th {
+    position: static;
+    box-shadow: none;
+  }
+
+  .data-table-scroll tfoot {
+    display: table-row-group;
+  }
+
+  .data-table-scroll tr {
+    break-inside: avoid;
+  }
+
+  .data-table-row-filtered {
+    display: none !important;
+  }
+
+  tr.data-table-row-page-off {
+    display: table-row !important;
+  }
+
+  tbody.data-table-row-page-off {
+    display: table-row-group !important;
+  }
+
   @page {
     size: A4 landscape;
     margin: 10mm;

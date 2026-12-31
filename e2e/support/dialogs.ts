@@ -28,6 +28,13 @@ export function rowByText(page: Page, text: string | RegExp): Locator {
   return page.locator('tbody tr').filter({ hasText: text });
 }
 
+/** Fills the page's table search box so a row beyond the current page is shown. */
+export async function searchTable(page: Page, text: string): Promise<void> {
+  const search = page.getByRole('group', { name: 'Table filters' }).getByLabel('Search').first();
+  await expect(search).toBeVisible();
+  await search.fill(text);
+}
+
 /** One cell of a register row, 0-based (the primary cell is 0). */
 export function rowCell(row: Locator, column: number): Locator {
   return row.getByRole('cell').nth(column);

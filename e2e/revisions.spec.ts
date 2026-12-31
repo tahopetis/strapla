@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { openDialog, openRowDialog, rowByText, rowCell } from './support/dialogs';
+import { openDialog, openRowDialog, rowByText, rowCell, searchTable } from './support/dialogs';
 import { rp } from './support/money';
 import { activatePlan, openAnnualPlanTab } from './support/plan-views';
 import { createProject } from './support/projects';
@@ -168,6 +168,7 @@ const createFloorAllocation = async (page: Page): Promise<void> => {
     fullLife: 20_000_000,
   });
 
+  await searchTable(page, FLOOR_PROJECT.name);
   await rowByText(page, FLOOR_PROJECT.name).getByRole('link', { name: 'Open' }).click();
   const allocationForm = page
     .locator('form')
@@ -357,6 +358,7 @@ test('imports a draft fiscal year\'s plan data through the three-step wizard @t2
   // The project is created with its ijin prinsip record and its custom-field
   // value: both are visible on the project page afterwards.
   await page.goto('/plan/projects');
+  await searchTable(page, IMPORTED_PROJECT.name);
   await page
     .locator('tbody tr', { hasText: IMPORTED_PROJECT.code })
     .getByRole('link', { name: 'Open' })
@@ -428,6 +430,7 @@ test('imports a draft fiscal year\'s plan data through the three-step wizard @t2
 
   // The allocation ties the new project to the imported program in its year.
   await page.goto('/plan/projects');
+  await searchTable(page, IMPORTED_PROJECT.name);
   await page
     .locator('tbody tr', { hasText: IMPORTED_PROJECT.code })
     .getByRole('link', { name: 'Open' })

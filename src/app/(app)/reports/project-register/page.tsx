@@ -14,6 +14,7 @@ import {
 } from '@/server/plan/report-custom-fields';
 import { getCurrentStrategicPlan } from '@/server/plan/queries';
 import { CorrectionBadge, CorrectionNote } from '../correction-marker';
+import { DataTable } from '@/components/data-table';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Project register report' };
@@ -82,8 +83,7 @@ export default async function ProjectRegisterReportPage({
       ) : null}
 
       <Card title="Projects" description="Full-life figures, allocations and funding flags.">
-        <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-slate-200 text-sm">
+        <DataTable tableKey="report-project-register">
             <thead>
               <tr>
                 <th className={th}>Project</th>
@@ -179,7 +179,7 @@ export default async function ProjectRegisterReportPage({
             <tfoot className="border-t-2 border-slate-300 font-medium">
               <tr>
                 <td className="py-3 pr-4" colSpan={3}>
-                  Total
+                  Whole report total — all rows
                 </td>
                 <td className="py-3 pr-4 whitespace-nowrap">
                   <Money value={report.totals.fullLifeAllocated} />
@@ -211,8 +211,7 @@ export default async function ProjectRegisterReportPage({
                 ))}
               </tr>
             </tfoot>
-          </table>
-        </div>
+        </DataTable>
         {filters.length > 0 ? (
           <p className="mt-3 text-xs text-slate-500">
             Totals cover the whole report, not only the filtered rows.

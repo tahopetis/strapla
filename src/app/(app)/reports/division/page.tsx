@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
+import { DataTable } from '@/components/data-table';
 import { ReportNote, ReportShell } from '@/components/report-shell';
-import { Card, Money, Table, Td, Th } from '@/components/ui';
+import { Card, Money, Td, Th } from '@/components/ui';
 import {
   type DivisionBudgetOwnedRow,
   type DivisionProgramComponent,
@@ -122,7 +123,7 @@ export default async function DivisionReportPage() {
         title="Budget owned"
         description="Annual programs and recurring ops by owner and fiscal year. A blank owner is Unassigned."
       >
-        <Table>
+        <DataTable tableKey="division-budget-owned">
           <thead>
             <tr>
               <Th>Owner</Th>
@@ -157,20 +158,20 @@ export default async function DivisionReportPage() {
           </tbody>
           <tfoot className="border-t-2 border-slate-300 font-medium">
             <tr>
-              <Td colSpan={2}>Total</Td>
+              <Td colSpan={2}>Whole report total — all rows</Td>
               <ProgramCells values={report.totals.budgetOwned.programs.capex} />
               <ProgramCells values={report.totals.budgetOwned.programs.opex} />
               <RecurringCells values={report.totals.budgetOwned.recurringOps} />
             </tr>
           </tfoot>
-        </Table>
+        </DataTable>
       </Card>
 
       <Card
         title="Projects run"
         description="Project year allocations, commitments and spend by project owner and allocation fiscal year. No remaining column: the budget belongs to the program owner."
       >
-        <Table>
+        <DataTable tableKey="division-projects-run">
           <thead>
             <tr>
               <Th>Owner</Th>
@@ -203,12 +204,12 @@ export default async function DivisionReportPage() {
           </tbody>
           <tfoot className="border-t-2 border-slate-300 font-medium">
             <tr>
-              <Td colSpan={2}>Total</Td>
+              <Td colSpan={2}>Whole report total — all rows</Td>
               <ProjectCells values={report.totals.projectsRun.capex} />
               <ProjectCells values={report.totals.projectsRun.opex} />
             </tr>
           </tfoot>
-        </Table>
+        </DataTable>
       </Card>
 
       {hasCorrections ? <CorrectionNote /> : null}

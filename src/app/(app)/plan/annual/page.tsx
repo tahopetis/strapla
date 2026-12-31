@@ -10,11 +10,11 @@ import {
   Flash,
   PageHeader,
   StatusBadge,
-  Table,
   Td,
   Th,
   primaryButtonClass,
 } from '@/components/ui';
+import { DataTable } from '@/components/data-table';
 import { planYears } from '@/domain/plan';
 import { createAnnualPlanAction } from '@/server/plan/annual-actions';
 import { listAnnualPlans } from '@/server/plan/annual-queries';
@@ -130,7 +130,7 @@ export default async function AnnualPlansPage({
         {rows.length === 0 ? (
           <EmptyState>No annual plans yet.</EmptyState>
         ) : (
-          <Table>
+          <DataTable tableKey="annual-plans">
             <thead>
               <tr>
                 <Th>Fiscal year</Th>
@@ -161,7 +161,7 @@ export default async function AnnualPlansPage({
                 </tr>
               ))}
             </tbody>
-          </Table>
+          </DataTable>
         )}
       </Card>
 

@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { openDialog, rowByText, rowCell } from './support/dialogs';
+import { openDialog, rowByText, rowCell, searchTable } from './support/dialogs';
 import { rp } from './support/money';
 import { createProgramFixture } from './support/programs';
 import { createProject } from './support/projects';
@@ -61,6 +61,7 @@ const programOptionLabel = (program: ProgramRef): string =>
 
 const openProject = async (page: Page, project: ProjectRef): Promise<void> => {
   await page.goto('/plan/projects');
+  await searchTable(page, project.name);
   await rowByText(page, project.name).getByRole('link', { name: 'Open' }).click();
   await expect(
     page.getByRole('heading', { name: `${project.code} · ${project.name}` }),
@@ -269,6 +270,7 @@ test('cancels a project with a reason and audits it @t2', async ({ page }) => {
 
   // the register flags the cancelled project
   await page.goto('/plan/projects');
+  await searchTable(page, 'VOID-PRJ-3');
   await expect(
     page.locator('tbody tr', { hasText: 'VOID-PRJ-3' }).getByText('cancelled', { exact: true }),
   ).toBeVisible();

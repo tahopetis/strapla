@@ -171,19 +171,23 @@ test('sweeps reports, administration and help routes @t3', async ({ page }) => {
 
   await page.goto('/reports/annual-plan');
   await expect(page.getByRole('heading', { name: 'Annual plan by SI and program' })).toBeVisible();
-  await expect(page.getByText('SI-01 · PRG-2027-001')).toBeVisible();
+  await expect(
+    page.locator('tbody tr', { hasText: 'SI-01 · PRG-2027-001' }).first(),
+  ).toBeVisible();
   await expect(exportControl(page, 'CSV').first()).toBeVisible();
   await expect(exportControl(page, 'XLSX').first()).toBeVisible();
 
   await page.goto('/reports/project-register');
   await expect(page.getByRole('heading', { name: 'Project register', exact: true })).toBeVisible();
-  await expect(page.getByText('PRJ-2027-001')).toBeVisible();
+  await expect(page.locator('tbody tr', { hasText: 'PRJ-2027-001' }).first()).toBeVisible();
   await expect(exportControl(page, 'CSV').first()).toBeVisible();
   await expect(exportControl(page, 'XLSX').first()).toBeVisible();
 
   await page.goto('/reports/budget-vs-actual');
   await expect(page.getByRole('heading', { name: 'Budget versus actual' })).toBeVisible();
-  await expect(page.getByText('SI-01 · PRG-2027-001')).toBeVisible();
+  await expect(
+    page.locator('tbody tr', { hasText: 'SI-01 · PRG-2027-001' }).first(),
+  ).toBeVisible();
   await expect(exportControl(page, 'CSV').first()).toBeVisible();
   await expect(exportControl(page, 'XLSX').first()).toBeVisible();
 
@@ -193,7 +197,7 @@ test('sweeps reports, administration and help routes @t3', async ({ page }) => {
   ).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Budget owned', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Projects run', exact: true })).toBeVisible();
-  await expect(page.getByText('Unassigned').first()).toBeVisible();
+  await expect(page.locator('tbody tr', { hasText: 'Unassigned' }).first()).toBeVisible();
   await expect(exportControl(page, 'CSV').first()).toBeVisible();
   await expect(exportControl(page, 'XLSX').first()).toBeVisible();
 
@@ -204,12 +208,15 @@ test('sweeps reports, administration and help routes @t3', async ({ page }) => {
 
   await page.goto('/admin/members');
   await expect(page.getByRole('heading', { name: 'Members', exact: true })).toBeVisible();
-  await expect(page.getByText('e2e-owner@strapla.test', { exact: true })).toBeVisible();
-  await expect(page.getByText('this is you')).toBeVisible();
+  await expect(
+    page.locator('tbody').getByText('e2e-owner@strapla.test', { exact: true }),
+  ).toBeVisible();
+  await expect(page.locator('tbody').getByText('this is you', { exact: true })).toBeVisible();
 
   await page.goto('/admin/audit');
   await expect(page.getByRole('heading', { name: 'Audit trail', exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Search and filter' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Entries', exact: true })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Table filters' })).toBeVisible();
   await expect(page.locator('tbody tr').first()).toBeVisible();
   await expect(page.getByRole('link', { name: 'Export CSV' })).toBeVisible();
 
@@ -236,6 +243,224 @@ test('sweeps reports, administration and help routes @t3', async ({ page }) => {
   await page.goto('/funding');
   await expect(page.getByRole('heading', { name: 'Funding', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Project year allocations' })).toBeVisible();
+});
+
+test('filters, paginates, sticks and prints the shared data tables @t3', async ({ page }) => {
+  // ---- Auto-derived dropdown, URL state and Clear on the annual plans list.
+  await page.goto('/plan/annual');
+  const plansCard = page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: 'Annual plans', exact: true }) });
+  const planFilters = plansCard.getByRole('group', { name: 'Table filters' });
+  await expect(planFilters).toBeVisible();
+  await expect(planFilters.getByLabel('Status')).toBeVisible();
+  await planFilters.getByLabel('Status').selectOption('closed');
+  await expect(page).toHaveURL(/annual-plans\.status=closed/);
+  await expect(plansCard.locator('tbody tr:visible')).toHaveCount(1);
+  await expect(plansCard.locator('tbody tr:visible')).toContainText('FY2027');
+  await planFilters.getByRole('button', { name: 'Clear' }).click();
+  await expect(page).not.toHaveURL(/annual-plans\.status/);
+  await expect(plansCard.locator('tbody tr:visible').first()).toBeVisible();
+
+  // ---- Multi-table page: each table has its own URL slice and filter state.
+  await page.goto('/reports/annual-plan');
+  const programCard = page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: 'Annual programs', exact: true }) });
+  const recurringCard = page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: 'Recurring operations', exact: true }) });
+  await expect(programCard.getByLabel('Search')).toBeVisible();
+  await expect(recurringCard.getByLabel('Search')).toBeVisible();
+  const recurringRowsBefore = await recurringCard.locator('tbody tr:visible').count();
+  expect(recurringRowsBefore).toBeGreaterThan(0);
+  await programCard.getByLabel('Search').fill('zzz-no-such-program-174');
+  await expect(page).toHaveURL(/report-programs\.q=zzz-no-such-program-174/);
+  await expect(programCard.getByText('No rows match the current filters.')).toBeVisible();
+  await expect(recurringCard.locator('tbody tr:visible')).toHaveCount(recurringRowsBefore);
+  await programCard.getByRole('button', { name: 'Clear filters' }).click();
+  await expect(page).not.toHaveURL(/report-programs\.q/);
+
+  // ---- Opening balances has several independent tables on one page.
+  await page.goto('/plan/opening-balances');
+  const initiativesCard = page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: 'Initiatives — envelope reconciliation' }) });
+  const openingProjectsCard = page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: 'Projects — opening position' }) });
+  await expect(initiativesCard.getByLabel('Search')).toBeVisible();
+  await expect(openingProjectsCard.getByLabel('Search')).toBeVisible();
+  const openingProjectRows = await openingProjectsCard.locator('tbody tr:visible').count();
+  expect(openingProjectRows).toBeGreaterThan(0);
+  await initiativesCard.getByLabel('Search').fill('zzz-no-such-initiative');
+  await expect(page).toHaveURL(/opening-initiatives\.q=zzz-no-such-initiative/);
+  await expect(initiativesCard.getByText('No rows match the current filters.')).toBeVisible();
+  await expect(openingProjectsCard.locator('tbody tr:visible')).toHaveCount(openingProjectRows);
+  await initiativesCard.getByRole('button', { name: 'Clear filters' }).click();
+  await expect(page).not.toHaveURL(/opening-initiatives\.q/);
+
+  // ---- Division report has two tables with separate filter slices.
+  await page.goto('/reports/division');
+  const budgetOwnedCard = page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: 'Budget owned', exact: true }) });
+  const projectsRunCard = page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: 'Projects run', exact: true }) });
+  await expect(budgetOwnedCard.getByLabel('Search')).toBeVisible();
+  await expect(projectsRunCard.getByLabel('Search')).toBeVisible();
+  const projectsRunRows = await projectsRunCard.locator('tbody tr:visible').count();
+  expect(projectsRunRows).toBeGreaterThan(0);
+  await budgetOwnedCard.getByLabel('Search').fill('zzz-no-such-owner');
+  await expect(page).toHaveURL(/division-budget-owned\.q=zzz-no-such-owner/);
+  await expect(budgetOwnedCard.getByText('No rows match the current filters.')).toBeVisible();
+  await expect(projectsRunCard.locator('tbody tr:visible')).toHaveCount(projectsRunRows);
+  await budgetOwnedCard.getByRole('button', { name: 'Clear filters' }).click();
+  await expect(page).not.toHaveURL(/division-budget-owned\.q/);
+
+  // ---- Budget versus actual has the programs table and, when reserves exist,
+  // the post-close reserves table; they filter independently.
+  await page.goto('/reports/budget-vs-actual');
+  const actualFilters = page.getByRole('group', { name: 'Table filters' });
+  await expect(actualFilters.first().getByLabel('Search')).toBeVisible();
+  const reserveTables = page.locator('.data-table-scroll');
+  const hasReserveTable = (await reserveTables.count()) > 1;
+  const reserveRowsBefore = hasReserveTable
+    ? await reserveTables.nth(1).locator('tbody tr:visible').count()
+    : 0;
+  await actualFilters.first().getByLabel('Search').fill('zzz-no-such-program');
+  await expect(page).toHaveURL(/report-budget-vs-actual\.q=zzz-no-such-program/);
+  await expect(page.getByText('No rows match the current filters.')).toBeVisible();
+  if (hasReserveTable) {
+    await expect(reserveTables.nth(1).locator('tbody tr:visible')).toHaveCount(reserveRowsBefore);
+  }
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await expect(page).not.toHaveURL(/report-budget-vs-actual\.q/);
+
+  // ---- Report table: 25-row pagination, back/forward, sticky header, search,
+  // whole-report totals and print showing every filtered row across pages.
+  await page.goto('/reports/project-register');
+  const table = page.locator('.report-body table').first();
+  const reportFilters = page.getByRole('group', { name: 'Table filters' });
+  const reportSearch = reportFilters.getByLabel('Search');
+  await expect(reportSearch).toBeVisible();
+  const pager = page.getByRole('group', { name: 'Pagination' });
+  await expect(pager).toBeVisible();
+  await expect(table.locator('tbody tr:visible')).toHaveCount(25);
+  const scrollBox = await table.evaluate((element) => {
+    const parent = element.parentElement;
+    if (!parent) return null;
+    const style = getComputedStyle(parent);
+    return { overflowY: style.overflowY, maxHeight: style.maxHeight };
+  });
+  expect(scrollBox?.overflowY).toBe('auto');
+  expect(scrollBox?.maxHeight).not.toBe('none');
+
+  // Page-size selector is URL state; choosing 10 shrinks the page, 25 clears it.
+  const sizeSelect = page.getByLabel('Rows per page');
+  await sizeSelect.selectOption('10');
+  await expect(page).toHaveURL(/report-project-register\.size=10/);
+  await expect(table.locator('tbody tr:visible')).toHaveCount(10);
+  await sizeSelect.selectOption('25');
+  await expect(page).not.toHaveURL(/report-project-register\.size=/);
+  await expect(table.locator('tbody tr:visible')).toHaveCount(25);
+
+  const firstCode = table.locator('tbody tr:visible').first().locator('td').first().locator('p').first();
+  const firstPageFirstCode = await firstCode.innerText();
+  await pager.getByRole('button', { name: '2', exact: true }).click();
+  await expect(page).toHaveURL(/report-project-register\.page=2/);
+  const secondPageFirstCode = await table
+    .locator('tbody tr:visible')
+    .first()
+    .locator('td')
+    .first()
+    .locator('p')
+    .first()
+    .innerText();
+  expect(secondPageFirstCode).not.toBe(firstPageFirstCode);
+  await page.goBack();
+  await expect(page).not.toHaveURL(/report-project-register\.page=2/);
+  await expect(
+    table.locator('tbody tr:visible').first().locator('td').first().locator('p').first(),
+  ).toHaveText(firstPageFirstCode);
+
+  const stickyPosition = await table
+    .locator('thead th')
+    .first()
+    .evaluate((element) => getComputedStyle(element).position);
+  expect(stickyPosition).toBe('sticky');
+
+  await reportSearch.fill('PRJ-2027-001');
+  await expect(page).toHaveURL(/report-project-register\.q=PRJ-2027-001/);
+  await expect(table.locator('tbody tr:visible')).toHaveCount(1);
+  await expect(table.locator('tbody tr:visible')).toContainText('PRJ-2027-001');
+  await expect(table.locator('tfoot')).toContainText('Whole report total — all rows');
+
+  // An active search that still spans two pages prints every matching row,
+  // while filtered-out rows stay hidden; screen page 2 shows only its tail.
+  await reportSearch.fill('PRJ-2027');
+  await expect(page).toHaveURL(/report-project-register\.q=PRJ-2027/);
+  await expect(pager).toContainText('Showing 1–25 of 26');
+  await pager.getByRole('button', { name: '2', exact: true }).click();
+  await expect(page).toHaveURL(/report-project-register\.page=2/);
+  await expect(table.locator('tbody tr:visible')).toHaveCount(1);
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.getByRole('group', { name: 'Table filters' })).toBeHidden();
+  await expect(table.locator('tbody tr:visible')).toHaveCount(26);
+  await expect(table.locator('tbody tr', { hasText: 'PC-SETTLE-PRJ-1' })).toBeHidden();
+  const printHeader = await table
+    .locator('thead th')
+    .first()
+    .evaluate((element) => getComputedStyle(element).position);
+  expect(printHeader).toBe('static');
+  const printHeadingDisplay = await table
+    .locator('thead')
+    .evaluate((element) => getComputedStyle(element).display);
+  expect(printHeadingDisplay).toBe('table-header-group');
+  const printTotalsDisplay = await table
+    .locator('tfoot')
+    .evaluate((element) => getComputedStyle(element).display);
+  expect(printTotalsDisplay).toBe('table-row-group');
+  await page.emulateMedia({ media: 'screen' });
+
+  // ---- Audit trail: true server-side paging, immediate filtering and export
+  // link carrying the active filter.
+  await page.goto('/admin/audit');
+  const auditFilters = page.getByRole('group', { name: 'Table filters' });
+  await expect(auditFilters).toBeVisible();
+  await expect(page.locator('tbody tr').first()).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Pagination' })).toBeVisible();
+  const normalize = (value: string) => value.replace(/\s+/g, ' ').trim();
+  const firstAuditRow = normalize(await page.locator('tbody tr').first().innerText());
+  await expect(
+    page.getByRole('group', { name: 'Pagination' }).getByRole('button', { name: 'Prev' }),
+  ).toBeDisabled();
+  await page.getByRole('group', { name: 'Pagination' }).getByRole('button', { name: 'Next' }).click();
+  await expect(page).toHaveURL(/audit\.page=2/);
+  await expect
+    .poll(async () => normalize(await page.locator('tbody tr').first().innerText()))
+    .not.toBe(firstAuditRow);
+  await page.goBack();
+  await expect(page).not.toHaveURL(/audit\.page=2/);
+  await expect
+    .poll(async () => normalize(await page.locator('tbody tr').first().innerText()))
+    .toBe(firstAuditRow);
+
+  await auditFilters.getByLabel('Entity type').selectOption('user');
+  await expect(page).toHaveURL(/audit\.entityType=user/);
+  await expect(page.getByRole('link', { name: 'Export CSV' })).toHaveAttribute(
+    'href',
+    /entityType=user/,
+  );
+
+  await auditFilters.getByLabel('Search').fill('zzz-no-such-entry-174');
+  await expect(page).toHaveURL(/audit\.q=zzz-no-such-entry-174/);
+  await expect(page.getByText('No audit entries match the filter.')).toBeVisible();
+  await auditFilters.getByRole('button', { name: 'Clear' }).click();
+  await expect(page).not.toHaveURL(/audit\.q=/);
+  await expect(page.getByText('No audit entries match the filter.')).toHaveCount(0);
+  await expect(page.locator('tbody tr').first()).toBeVisible();
 });
 
 test.describe('unauthenticated boundaries', () => {

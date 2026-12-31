@@ -11,6 +11,7 @@ import { getCloseState } from '@/server/plan/close-queries';
 import { listCarryRegister, type CarryRegisterRow } from '@/server/plan/carry-queries';
 import { listPlanCorrections, type PlanCorrection } from '@/server/plan/correction-queries';
 import { getInstanceSettings } from '@/server/settings/instance';
+import { DataTable } from '@/components/data-table';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Close fiscal year' };
@@ -140,8 +141,7 @@ export default async function CloseYearPage({
               {state.snapshots.length === 0 ? (
                 <p className="text-sm text-slate-600">No snapshot rows were recorded for this close.</p>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="min-w-full divide-y divide-slate-200 text-sm">
+                <DataTable tableKey="close-snapshot">
                     <thead>
                       <tr>
                         <th className={th}>Entity</th>
@@ -212,8 +212,7 @@ export default async function CloseYearPage({
                         );
                       })}
                     </tbody>
-                  </table>
-                </div>
+                </DataTable>
               )}
             </Card>
           </div>
@@ -258,8 +257,7 @@ export default async function CloseYearPage({
               {receipts.length === 0 ? (
                 <p className="text-sm text-slate-600">No carry-over entries were recorded at close.</p>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="min-w-full divide-y divide-slate-200 text-sm">
+                <DataTable tableKey="close-receipts">
                     <thead>
                       <tr>
                         <th className={th}>Source entity</th>
@@ -307,8 +305,7 @@ export default async function CloseYearPage({
                         </tr>
                       ))}
                     </tbody>
-                  </table>
-                </div>
+                </DataTable>
               )}
             </Card>
           </div>

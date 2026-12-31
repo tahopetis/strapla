@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { openDialog, openRowDialog, rowByText, rowCell } from './support/dialogs';
+import { openDialog, openRowDialog, rowByText, rowCell, searchTable } from './support/dialogs';
 import { rp } from './support/money';
 import { createProgramFixture } from './support/programs';
 import { createProject } from './support/projects';
@@ -82,6 +82,7 @@ async function addRecurringCustomField(
 
 const openProject = async (page: Page, project: ProjectRef): Promise<void> => {
   await page.goto('/plan/projects');
+  await searchTable(page, project.name);
   await rowByText(page, project.name).getByRole('link', { name: 'Open' }).click();
   await expect(
     page.getByRole('heading', { name: `${project.code} · ${project.name}` }),

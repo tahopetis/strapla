@@ -12,6 +12,7 @@ import { getCarryInForPlan, listCarryRegister } from '@/server/plan/carry-querie
 import { loadExecutionAggregates } from '@/server/plan/execution-aggregates';
 import { getProgramThread } from '@/server/plan/program-queries';
 import { listRevisions } from '@/server/plan/revision-queries';
+import { DataTable } from '@/components/data-table';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Program thread' };
@@ -117,8 +118,7 @@ export default async function ProgramThreadPage({ params }: { params: Promise<{ 
           description="A program continues into the next annual plan; program-level carry-over lands as carry-in on the continuation program."
           actions={<Badge>{thread.entries.length} year{thread.entries.length === 1 ? '' : 's'}</Badge>}
         >
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200 text-sm">
+          <DataTable tableKey="program-thread">
               <thead>
                 <tr>
                   <th className={th}>Fiscal year</th>
@@ -180,8 +180,7 @@ export default async function ProgramThreadPage({ params }: { params: Promise<{ 
                   );
                 })}
               </tbody>
-            </table>
-          </div>
+          </DataTable>
         </Card>
 
         <Card
@@ -194,8 +193,7 @@ export default async function ProgramThreadPage({ params }: { params: Promise<{ 
               balances.
             </p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-slate-200 text-sm">
+            <DataTable tableKey="program-carry-receipts">
                 <thead>
                   <tr>
                     <th className={th}>Target year</th>
@@ -239,8 +237,7 @@ export default async function ProgramThreadPage({ params }: { params: Promise<{ 
                     );
                   })}
                 </tbody>
-              </table>
-            </div>
+            </DataTable>
           )}
         </Card>
 
@@ -253,8 +250,7 @@ export default async function ProgramThreadPage({ params }: { params: Promise<{ 
             </AnnualPlanBadge>
           }
         >
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200 text-sm">
+          <DataTable tableKey="program-money-line">
               <thead>
                 <tr>
                   <th className={th}>Component</th>
@@ -333,8 +329,7 @@ export default async function ProgramThreadPage({ params }: { params: Promise<{ 
                   </tr>
                 ))}
               </tbody>
-            </table>
-          </div>
+          </DataTable>
           <p className="mt-3 text-xs text-slate-500">
             Effective budget = initial budget + posted revisions; available = effective budget +
             carry-in (capex <Money value={moneyLine.capex.available} /> · opex{' '}

@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { PlanNav } from '@/components/plan-nav';
-import { Card, EmptyState, PageHeader, Table, Td, Th } from '@/components/ui';
+import { DataTable } from '@/components/data-table';
+import { Card, EmptyState, PageHeader, Td, Th } from '@/components/ui';
 import { formatDate } from '@/lib/format';
 import { listArchivedPlans } from '@/server/plan/queries';
 import { getInstanceSettings } from '@/server/settings/instance';
@@ -32,7 +33,7 @@ export default async function ArchivedPlansPage() {
         {rows.length === 0 ? (
           <EmptyState>No archived strategic plans.</EmptyState>
         ) : (
-          <Table>
+          <DataTable tableKey="archived-plans">
             <thead>
               <tr>
                 <Th>Name</Th>
@@ -59,7 +60,7 @@ export default async function ArchivedPlansPage() {
                 </tr>
               ))}
             </tbody>
-          </Table>
+          </DataTable>
         )}
       </Card>
     </div>

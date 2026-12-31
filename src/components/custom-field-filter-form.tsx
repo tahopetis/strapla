@@ -1,6 +1,6 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import type { FormEvent } from 'react';
 import { inputClass, labelClass, secondaryButtonClass } from '@/components/ui';
 import type { CustomFieldDefinition, CustomFieldFilter } from '@/domain/custom-fields';
@@ -38,6 +38,13 @@ export function CustomFieldFilterForm({
   columnSelection?: readonly string[];
 }) {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const preservedParams: [string, string][] = [];
+  searchParams.forEach((value, key) => {
+    if (key !== 'cf' && key !== 'cv' && key !== 'columns') {
+      preservedParams.push([key, value]);
+    }
+  });
   if (fields.length === 0) return null;
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -57,10 +64,10 @@ export function CustomFieldFilterForm({
 
     // The pair now lives in the chips; clear the inputs so the next filter starts fresh.
     form.reset();
-    router.push(customFieldFilterHref(action, nextFilters, columnSelection));
+    router.push(customFieldFilterHref(action, nextFilters, columnSelection, undefined, preservedParams));
   }
 
-  const clearHref = customFieldFilterHref(action, [], columnSelection);
+  const clearHref = customFieldFilterHref(action, [], columnSelection, undefined, preservedParams);
 
   return (
     <div className="space-y-3">
@@ -76,7 +83,7 @@ export function CustomFieldFilterForm({
                 {filter.field.name}: “{filter.query}”
               </span>
               <a
-                href={customFieldFilterHref(action, filters, columnSelection, index)}
+                href={customFieldFilterHref(action, filters, columnSelection, index, preservedParams)}
                 aria-label={`Remove filter ${filter.field.name} “${filter.query}”`}
                 className="rounded-full px-1.5 py-0.5 text-slate-500 hover:bg-slate-200 hover:text-slate-800"
               >
@@ -94,6 +101,9 @@ export function CustomFieldFilterForm({
       ) : null}
 
       <form method="get" action={action} onSubmit={handleSubmit} className="flex flex-wrap items-end gap-3">
+        {preservedParams.map(([name, value], index) => (
+          <input key={`${name}-${index}`} type="hidden" name={name} value={value} />
+        ))}
         {columnSelection !== undefined ? (
           <>
             {/* Present even when nothing is ticked, so "no extra columns" stays expressible. */}
