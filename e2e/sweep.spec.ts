@@ -171,19 +171,23 @@ test('sweeps reports, administration and help routes @t3', async ({ page }) => {
 
   await page.goto('/reports/annual-plan');
   await expect(page.getByRole('heading', { name: 'Annual plan by SI and program' })).toBeVisible();
-  await expect(page.getByText('SI-01 · PRG-2027-001')).toBeVisible();
+  await expect(
+    page.locator('tbody tr', { hasText: 'SI-01 · PRG-2027-001' }).first(),
+  ).toBeVisible();
   await expect(exportControl(page, 'CSV').first()).toBeVisible();
   await expect(exportControl(page, 'XLSX').first()).toBeVisible();
 
   await page.goto('/reports/project-register');
   await expect(page.getByRole('heading', { name: 'Project register', exact: true })).toBeVisible();
-  await expect(page.getByText('PRJ-2027-001')).toBeVisible();
+  await expect(page.locator('tbody tr', { hasText: 'PRJ-2027-001' }).first()).toBeVisible();
   await expect(exportControl(page, 'CSV').first()).toBeVisible();
   await expect(exportControl(page, 'XLSX').first()).toBeVisible();
 
   await page.goto('/reports/budget-vs-actual');
   await expect(page.getByRole('heading', { name: 'Budget versus actual' })).toBeVisible();
-  await expect(page.getByText('SI-01 · PRG-2027-001')).toBeVisible();
+  await expect(
+    page.locator('tbody tr', { hasText: 'SI-01 · PRG-2027-001' }).first(),
+  ).toBeVisible();
   await expect(exportControl(page, 'CSV').first()).toBeVisible();
   await expect(exportControl(page, 'XLSX').first()).toBeVisible();
 
@@ -193,7 +197,7 @@ test('sweeps reports, administration and help routes @t3', async ({ page }) => {
   ).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Budget owned', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Projects run', exact: true })).toBeVisible();
-  await expect(page.getByText('Unassigned').first()).toBeVisible();
+  await expect(page.locator('tbody tr', { hasText: 'Unassigned' }).first()).toBeVisible();
   await expect(exportControl(page, 'CSV').first()).toBeVisible();
   await expect(exportControl(page, 'XLSX').first()).toBeVisible();
 
@@ -204,7 +208,9 @@ test('sweeps reports, administration and help routes @t3', async ({ page }) => {
 
   await page.goto('/admin/members');
   await expect(page.getByRole('heading', { name: 'Members', exact: true })).toBeVisible();
-  await expect(page.getByText('e2e-owner@strapla.test', { exact: true })).toBeVisible();
+  await expect(
+    page.locator('tbody').getByText('e2e-owner@strapla.test', { exact: true }),
+  ).toBeVisible();
   await expect(page.getByText('this is you')).toBeVisible();
 
   await page.goto('/admin/audit');

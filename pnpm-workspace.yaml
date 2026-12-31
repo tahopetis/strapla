@@ -8,9 +8,11 @@ allowBuilds:
 #   glob 7.2.3        CVE-2026-144291  medium  (ignore-pattern bypass)
 # The versions are exact rather than ranges on purpose: pnpm's built-in
 # release-age cutoff (1440 minutes) refuses lockfile entries published too
-# recently. glob 14.0.6 predates the cutoff. minimatch is pinned to 11.0.25,
-# the first release patched for CVE-2026-162207 (published 2026-12-25, past
-# the cutoff), rather than a newer 11.0.x still inside it.
+# recently. glob 15.0.20 predates the cutoff and covers the 2026-12-29 glob
+# advisories (CVE-2026-162268/162270/162274/162277; all patched by 15.0.14).
+# js-yaml 4.3.3 is the first release patched for CVE-2026-162278. minimatch is
+# pinned to 11.0.25, the first release patched for CVE-2026-162207 (published
+# 2026-12-25, past the cutoff), rather than a newer 11.0.x still inside it.
 overrides:
   "uuid@<11.1.1": "^11.1.1"
   "minimatch@^10.2.6": "11.0.25"
@@ -18,7 +20,8 @@ overrides:
   "minimatch@^11.0.5": "11.0.25"
   "esbuild@<0.25.0": "^0.25.0"
   "unzipper@<0.12.4": "^0.12.5"
-  "glob@<14.0.6": "14.0.6"
+  "glob@<15.0.20": "15.0.20"
+  "js-yaml@<4.3.3": "4.3.3"
   # Advisories published 2026-12-23 (CVE-2026-140097 vite dev-server RCE,
   # CVE-2026-137201 node-semver ReDoS). vite reaches the tree as vitest's peer.
   "vite@<8.3.7": "8.4.4"
