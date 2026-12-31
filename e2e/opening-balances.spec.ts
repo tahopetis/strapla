@@ -113,7 +113,7 @@ test('shows the signed-off reconciliation with read-only control totals @t2', as
   // unreachable in this signed-off state (the form that could write a matching
   // total is gone).
   await expect(card.getByText('Rp 0', { exact: true })).toHaveCount(10);
-  await expect(card.getByText('difference', { exact: true })).toHaveCount(10);
+  await expect(card.locator('tbody').getByText('difference', { exact: true })).toHaveCount(10);
 
   // Sign-off is final: the reconciliation forms are not rendered at all.
   await expect(card.locator('form')).toHaveCount(0);

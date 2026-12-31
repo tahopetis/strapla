@@ -234,6 +234,7 @@ test('flags an over-allocated program, over-committed contract and envelope over
   // the full-life overrun, and reports the same lifetime figure: the project
   // page and the register must not disagree (#101).
   await page.goto('/reports/project-register');
+  await searchTable(page, 'Allocation flags probe 2028');
   const registerRow = page.locator('tbody tr').filter({ hasText: 'Allocation flags probe 2028' });
   const registerHeaders = await page.locator('thead th').allTextContents();
   const lifetimeColumn = registerHeaders.indexOf('Lifetime commitments');
